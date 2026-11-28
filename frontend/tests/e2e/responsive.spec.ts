@@ -84,7 +84,7 @@ for (const lang of ["en", "ar"] as const) {
         await expect(page.getByTestId("desktop-links")).toBeVisible({ visible: desktop });
         await expect(page.getByTestId("mobile-menu-button")).toBeVisible({ visible: !desktop });
         await expect(page.getByTestId("theme-toggle")).toBeVisible();
-        const signIn = header.getByRole("button", { name: lang === "en" ? "Sign in" : "تسجيل الدخول" });
+        const signIn = header.getByRole("link", { name: lang === "en" ? "Sign in" : "تسجيل الدخول" });
         await expect(signIn).toBeVisible({ visible: vp.width >= MD });
 
         // Logo sits at the start edge: left in English, right in Arabic.
