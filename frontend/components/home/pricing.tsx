@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/home/section-header";
 import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n-config";
 import { revealDelay } from "@/lib/motion";
+import { signupPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 /** Which plan in `pricing.plans` gets the "Most popular" badge and the highlighted outline. */
@@ -13,7 +16,7 @@ const POPULAR_PLAN_INDEX = 1;
 type Plan = Dictionary["pricing"]["plans"][number];
 
 /** "Pricing" section: three plan cards. Stacked on phones and tablets, side by side on desktop. */
-export function Pricing({ dict }: { dict: Dictionary }) {
+export function Pricing({ dict, lang }: { dict: Dictionary; lang: Locale }) {
   const content = dict.pricing;
 
   return (
@@ -34,6 +37,7 @@ export function Pricing({ dict }: { dict: Dictionary }) {
               popularLabel={content.popular}
               isPopular={index === POPULAR_PLAN_INDEX}
               revealAfter={index * 120}
+              signupHref={signupPath(lang)}
             />
           ))}
         </div>
@@ -48,9 +52,11 @@ type PricingCardProps = {
   isPopular: boolean;
   /** How long to wait (ms) before the card fades in, so the cards appear one by one. */
   revealAfter: number;
+  /** Where the plan's button goes. Every plan starts by creating an account. */
+  signupHref: string;
 };
 
-function PricingCard({ plan, popularLabel, isPopular, revealAfter }: PricingCardProps) {
+function PricingCard({ plan, popularLabel, isPopular, revealAfter, signupHref }: PricingCardProps) {
   return (
     <div
       data-testid="pricing-card"
@@ -80,8 +86,9 @@ function PricingCard({ plan, popularLabel, isPopular, revealAfter }: PricingCard
         size="lg"
         variant={isPopular ? "default" : "outline"}
         className="mt-7 h-auto min-h-12 w-full py-2 text-base whitespace-normal"
+        asChild
       >
-        {plan.cta}
+        <Link href={signupHref}>{plan.cta}</Link>
       </Button>
 
       <ul className="mt-8 space-y-3.5 border-t pt-7">

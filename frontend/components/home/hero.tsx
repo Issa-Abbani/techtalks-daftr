@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -5,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { DashboardPreview } from "@/components/home/dashboard-preview";
 import { ForwardArrow } from "@/components/home/forward-arrow";
 import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n-config";
 import { revealDelay } from "@/lib/motion";
+import { signupPath } from "@/lib/routes";
 
 type HeroProps = {
   dict: Dictionary;
+  lang: Locale;
 };
 
 /**
@@ -17,7 +21,7 @@ type HeroProps = {
  *
  * Each block fades in a little after the one above it (see `revealDelay`).
  */
-export function Hero({ dict }: HeroProps) {
+export function Hero({ dict, lang }: HeroProps) {
   const content = dict.hero;
 
   return (
@@ -54,9 +58,11 @@ export function Hero({ dict }: HeroProps) {
             style={revealDelay(300)}
             className="mt-10 flex flex-col justify-center gap-3 sm:flex-row"
           >
-            <Button size="lg" className="h-12 px-7 text-base">
-              {content.primaryCta}
-              <ForwardArrow />
+            <Button size="lg" className="h-12 px-7 text-base" asChild>
+              <Link href={signupPath(lang)}>
+                {content.primaryCta}
+                <ForwardArrow />
+              </Link>
             </Button>
             <Button variant="outline" size="lg" className="h-12 px-7 text-base" asChild>
               <a href="#pricing">{content.secondaryCta}</a>

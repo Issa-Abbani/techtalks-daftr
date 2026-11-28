@@ -15,6 +15,7 @@ import { Logo } from "@/components/home/logo";
 import { getSectionLinks } from "@/components/home/section-links";
 import type { Dictionary } from "@/lib/i18n";
 import { getDirection, type Locale } from "@/lib/i18n-config";
+import { loginPath, signupPath } from "@/lib/routes";
 
 type MobileMenuProps = {
   dict: Dictionary;
@@ -71,11 +72,11 @@ export function MobileMenu({ dict, lang }: MobileMenuProps) {
 
         <div className="mt-auto flex flex-col gap-2 border-t p-4">
           <LanguageSwitcher lang={lang} label={text.switchLanguage} className="justify-start" />
-          <Button variant="outline" size="lg" className="h-11">
-            {text.signIn}
+          <Button variant="outline" size="lg" className="h-11" asChild>
+            <Link href={loginPath(lang)}>{text.signIn}</Link>
           </Button>
-          <Button size="lg" className="h-11">
-            {text.signUp}
+          <Button size="lg" className="h-11" asChild>
+            <Link href={signupPath(lang)}>{text.signUp}</Link>
           </Button>
         </div>
       </SheetContent>

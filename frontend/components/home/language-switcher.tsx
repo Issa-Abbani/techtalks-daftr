@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Languages } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -14,17 +17,25 @@ type LanguageSwitcherProps = {
 };
 
 /**
- * A link to the same page in the other language.
- * On the English page it says "العربية"; on the Arabic page it says "English".
+ * A link to the same page in the other language: /en/login <-> /ar/login.
+ * On an English page it says "العربية"; on an Arabic page it says "English".
+ *
+ * It's a client component because it needs the current address (`usePathname`),
+ * which server components can't read.
  */
 export function LanguageSwitcher({ lang, label, className }: LanguageSwitcherProps) {
   // We only have two languages, so "the other one" is whichever isn't current.
   const otherLanguage = locales.find((locale) => locale !== lang) ?? lang;
 
+  // Swap the language at the start of the address and keep the rest of it.
+  const currentPath = usePathname() ?? `/${lang}`;
+  const restOfPath = currentPath.replace(new RegExp(`^/${lang}(?=/|$)`), "");
+  const href = `/${otherLanguage}${restOfPath}`;
+
   return (
     <Button variant="ghost" size="lg" className={cn("h-11 gap-2 px-3", className)} asChild>
       <Link
-        href={`/${otherLanguage}`}
+        href={href}
         hrefLang={otherLanguage}
         lang={otherLanguage}
         aria-label={label}

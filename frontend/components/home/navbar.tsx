@@ -9,6 +9,7 @@ import { getSectionLinks } from "@/components/home/section-links";
 import { ThemeToggle } from "@/components/home/theme-toggle";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
+import { loginPath, signupPath } from "@/lib/routes";
 
 type NavbarProps = {
   dict: Dictionary;
@@ -54,12 +55,14 @@ export function Navbar({ dict, lang }: NavbarProps) {
           <ThemeToggle label={text.toggleTheme} />
 
           <div className="ms-2 hidden items-center gap-2 md:flex">
-            <Button variant="outline" size="lg" className="h-11 px-4 text-[15px]">
-              {text.signIn}
+            <Button variant="outline" size="lg" className="h-11 px-4 text-[15px]" asChild>
+              <Link href={loginPath(lang)}>{text.signIn}</Link>
             </Button>
-            <Button size="lg" className="h-11 px-4 text-[15px]">
-              {text.signUp}
-              <ForwardArrow />
+            <Button size="lg" className="h-11 px-4 text-[15px]" asChild>
+              <Link href={signupPath(lang)}>
+                {text.signUp}
+                <ForwardArrow />
+              </Link>
             </Button>
           </div>
 

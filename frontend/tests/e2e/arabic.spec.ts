@@ -99,7 +99,7 @@ for (const theme of ["light", "dark"] as const) {
 
 test.describe("fonts", () => {
   // Elements whose text we check, covering headings, buttons, links, labels and body text.
-  const samples = ["h1", "h2", "#features h3", "#pricing button", "#about table th", "#contact label", "footer p"];
+  const samples = ["h1", "h2", "#features h3", "#pricing a", "#about table th", "#contact label", "footer p"];
 
   /** Asks Chrome which fonts it actually used to draw an element's text. */
   async function fontsUsedFor(page: Page, selector: string) {
@@ -108,6 +108,7 @@ test.describe("fonts", () => {
     await session.send("CSS.enable");
     const { root } = await session.send("DOM.getDocument", { depth: -1 });
     const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    if (!nodeId) throw new Error(`No element matches "${selector}"`);
     const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
     return fonts.map((font) => font.familyName);
   }

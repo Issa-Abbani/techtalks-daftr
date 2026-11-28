@@ -30,11 +30,11 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
       <Navbar dict={dict} lang={lang} />
 
       <main className="flex-1">
-        <Hero dict={dict} />
+        <Hero dict={dict} lang={lang} />
         <BusinessTypes dict={dict} />
         <Features dict={dict} />
         <HowItWorks dict={dict} />
-        <Pricing dict={dict} />
+        <Pricing dict={dict} lang={lang} />
         <About dict={dict} />
         <Contact dict={dict} />
       </main>

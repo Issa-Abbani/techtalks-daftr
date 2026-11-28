@@ -6,6 +6,7 @@ import { LanguageSwitcher } from "@/components/home/language-switcher";
 import { Logo } from "@/components/home/logo";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
+import { loginPath, signupPath } from "@/lib/routes";
 
 type FooterProps = {
   dict: Dictionary;
@@ -17,7 +18,7 @@ type FooterProps = {
  * of links, and the copyright line.
  *
  * Links with href "#" are placeholders for pages that don't exist yet
- * (dashboard, privacy policy, terms, sign in, sign up).
+ * (dashboard, privacy policy, terms).
  */
 export function Footer({ dict, lang }: FooterProps) {
   const content = dict.footer;
@@ -45,8 +46,8 @@ export function Footer({ dict, lang }: FooterProps) {
     {
       title: content.columns.account,
       links: [
-        { label: nav.signIn, href: "#" },
-        { label: nav.signUp, href: "#" },
+        { label: nav.signIn, href: loginPath(lang) },
+        { label: nav.signUp, href: signupPath(lang) },
       ],
     },
   ];
@@ -54,7 +55,7 @@ export function Footer({ dict, lang }: FooterProps) {
   return (
     <footer className="border-t">
       <div className="shell py-16 sm:py-20">
-        <SignUpBanner dict={dict} />
+        <SignUpBanner dict={dict} lang={lang} />
 
         <div data-reveal className="mt-16 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(3,1fr)]">
           <div className="max-w-xs sm:col-span-2 lg:col-span-1">
@@ -100,7 +101,7 @@ export function Footer({ dict, lang }: FooterProps) {
  * Its buttons are drawn in the reverse of the usual colours (`on-primary` as the
  * fill), so they stand out against the coloured background in both themes.
  */
-function SignUpBanner({ dict }: { dict: Dictionary }) {
+function SignUpBanner({ dict, lang }: FooterProps) {
   const content = dict.footer;
 
   return (
@@ -117,9 +118,11 @@ function SignUpBanner({ dict }: { dict: Dictionary }) {
         </div>
 
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Button size="lg" className="h-12 bg-on-primary px-7 text-base text-primary hover:bg-primary-soft">
-            {content.ctaPrimary}
-            <ForwardArrow />
+          <Button size="lg" className="h-12 bg-on-primary px-7 text-base text-primary hover:bg-primary-soft" asChild>
+            <Link href={signupPath(lang)}>
+              {content.ctaPrimary}
+              <ForwardArrow />
+            </Link>
           </Button>
           <Button
             size="lg"
