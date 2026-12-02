@@ -1,0 +1,17 @@
+[
+  {
+    "id": "teal",
+    "light": { "primary": "#0b6b63", "onPrimary": "#ffffff" },
+    "dark": { "primary": "#4fc1b4", "onPrimary": "#062420" }
+  },
+  {
+    "id": "blue",
+    "light": { "primary": "#1d4ed8", "onPrimary": "#ffffff" },
+    "dark": { "primary": "#7ea6f8", "onPrimary": "#0a1a3d" }
+  },
+  {
+    "id": "purple",
+    "light": { "primary": "#7c3aad", "onPrimary": "#ffffff" },
+    "dark": { "primary": "#c4a1f2", "onPrimary": "#2a0f45" }
+  }
+]
