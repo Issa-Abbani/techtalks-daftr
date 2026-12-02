@@ -1,4 +1,4 @@
-import { supabase } from "../config/supabase.js";
+import { supabase, createRecoveryClient  } from "../config/supabase.js";
 
 interface SignUpData {
   email: string;
@@ -37,4 +37,38 @@ export async function loginUser({
     email,
     password,
   });
+}
+
+export async function requestPasswordReset(email: string) {
+  return await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${process.env.FRONTEND_URL}/reset-password`,
+  });
+}
+
+// Verify recovery token and update password
+export async function completePasswordReset(
+  tokenHash: string,
+  newPassword: string
+) {
+  const recoveryClient = createRecoveryClient();
+
+  // Verify the recovery token
+  const { data, error } = await recoveryClient.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: "recovery",
+  });
+
+  if (error || !data.session) {
+    return {
+      error: error ?? new Error("Could not establish recovery session"),
+    };
+  }
+
+  // Update password using the recovery session
+  const { error: updateError } =
+    await recoveryClient.auth.updateUser({
+      password: newPassword,
+    });
+
+  return { error: updateError };
 }
