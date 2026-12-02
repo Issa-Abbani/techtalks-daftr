@@ -250,5 +250,54 @@
       "resendPrompt": "No email? Check your spam folder.",
       "resendButton": "Send a new code"
     }
+  },
+  "appNav": {
+    "label": "Main",
+    "home": "Home",
+    "products": "Products",
+    "sales": "Sales",
+    "more": "More",
+    "account": "Account",
+    "sampleShopName": "Buzzy Beans"
+  },
+  "settings": {
+    "metaTitle": "Settings | Daftr",
+    "heading": "Settings",
+    "back": "Back to settings",
+    "profile": {
+      "title": "Your profile",
+      "description": "Your name and email",
+      "metaTitle": "Your profile | Daftr",
+      "nameLabel": "Your name",
+      "nameHint": "People you work with see this name.",
+      "nameRequired": "Enter your name.",
+      "emailLabel": "Email",
+      "emailHint": "You log in with this email.",
+      "save": "Save changes",
+      "sampleName": "Rana Haddad",
+      "sampleEmail": "rana@buzzybeans.com"
+    },
+    "business": {
+      "title": "Your business",
+      "description": "Name, description and brand colour",
+      "metaTitle": "Your business | Daftr",
+      "nameLabel": "Business name",
+      "nameHint": "The name your customers know.",
+      "nameRequired": "Enter your business name.",
+      "descriptionLabel": "Description",
+      "optional": "(optional)",
+      "descriptionHint": "What you sell, in a sentence or two.",
+      "colourLabel": "Brand colour",
+      "colourHint": "Colours your main buttons and links. Each one is easy to read in light and dark mode.",
+      "colours": {
+        "teal": "Teal",
+        "blue": "Blue",
+        "purple": "Purple"
+      },
+      "readOnlyTitle": "You can't change these details",
+      "readOnlyLine": "Ask the business owner if something needs updating.",
+      "save": "Save changes",
+      "sampleDescription": "Coffee, fresh juice and pastries."
+    }
   }
 }

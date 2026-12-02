@@ -1,0 +1,123 @@
+/*
+ * The signed-in app frame (navbar) and the settings pages.
+ *
+ * - Phones and tablets get the top bar and four bottom tabs; from 1024px the side rail instead.
+ * - The current section is marked for screen readers too: More on phones, Account on the rail.
+ * - Settings lists Your profile and Your business; each opens its own page with one form.
+ * - Field errors follow Ledger: message under the field, focus moved to it, cleared on typing.
+ * - Every page fits a 375px phone with 44px tap targets, and the Arabic pages have no English left.
+ */
+
+import { expect, test } from "@playwright/test";
+
+import en from "../../locales/en.json" with { type: "json" };
+import ar from "../../locales/ar.json" with { type: "json" };
+import { auditLayout } from "./helpers";
+
+const dictionaries = { en, ar } as const;
+const languages = ["en", "ar"] as const;
+const settingsPages = ["settings", "settings/profile", "settings/business"];
+
+for (const lang of languages) {
+  const t = dictionaries[lang];
+
+  test.describe(`${lang}: app navbar on phones`, () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test("top bar and four tabs, with More marked on settings", async ({ page }) => {
+      await page.goto(`/${lang}/settings`);
+      // The rail is hidden at this size, so the tabs are the only visible main navigation.
+      const tabs = page.getByRole("navigation", { name: t.appNav.label });
+      await expect(tabs).toHaveCount(1);
+      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.products, t.appNav.sales, t.appNav.more]);
+      await expect(tabs.getByRole("link", { name: t.appNav.more })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("banner").getByText(t.appNav.sampleShopName)).toBeVisible();
+      await expect(page.getByRole("link", { name: t.appNav.account })).toHaveAttribute("href", `/${lang}/settings`);
+    });
+
+    for (const path of settingsPages) {
+      test(`/${lang}/${path} fits a phone`, async ({ page }) => {
+        await page.goto(`/${lang}/${path}`);
+        const audit = await auditLayout(page, { minTarget: 44 });
+        expect(audit.pageOverflow.scrollWidth).toBe(audit.pageOverflow.clientWidth);
+        expect(audit.leaking).toEqual([]);
+        expect(audit.overflowingText).toEqual([]);
+        expect(audit.smallTargets).toEqual([]);
+        expect(audit.smallText).toEqual([]);
+        expect(audit.smallInputs).toEqual([]);
+      });
+    }
+  });
+
+  test.describe(`${lang}: app navbar from 1024px`, () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test("side rail instead of the phone bars, with Account marked on settings", async ({ page }) => {
+      await page.goto(`/${lang}/settings/profile`);
+      const rail = page.getByRole("navigation", { name: t.appNav.label });
+      await expect(rail).toHaveCount(1);
+      await expect(rail.getByRole("link", { name: t.appNav.account })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("banner")).toHaveCount(0);
+    });
+  });
+
+  test.describe(`${lang}: settings`, () => {
+    test("the list opens each settings page, and Back returns to it", async ({ page }) => {
+      await page.goto(`/${lang}/settings`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.settings.heading);
+
+      await page.getByRole("link", { name: t.settings.profile.title }).click();
+      await expect(page).toHaveURL(`/${lang}/settings/profile`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.settings.profile.title);
+
+      await page.getByRole("link", { name: t.settings.back }).click();
+      await expect(page).toHaveURL(`/${lang}/settings`);
+
+      await page.getByRole("link", { name: t.settings.business.title }).click();
+      await expect(page).toHaveURL(`/${lang}/settings/business`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.settings.business.title);
+    });
+
+    test("profile: saving an empty name shows the error on the field and clears it on typing", async ({ page }) => {
+      await page.goto(`/${lang}/settings/profile`);
+      const name = page.getByLabel(t.settings.profile.nameLabel);
+      await name.fill("");
+      await page.getByRole("button", { name: t.settings.profile.save }).click();
+
+      await expect(name).toBeFocused();
+      await expect(name).toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByText(t.settings.profile.nameRequired)).toBeVisible();
+
+      await name.fill("R");
+      await expect(name).not.toHaveAttribute("aria-invalid");
+    });
+
+    test("business: brand colour is a radio group, teal first, and arrow keys move the choice", async ({ page }) => {
+      await page.goto(`/${lang}/settings/business`);
+      const { teal, blue } = t.settings.business.colours;
+      await expect(page.getByRole("radio")).toHaveCount(3);
+      await expect(page.getByRole("radio", { name: teal })).toBeChecked();
+
+      await page.getByRole("radio", { name: teal }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: blue })).toBeChecked();
+    });
+  });
+}
+
+test.describe("ar: settings pages are fully translated", () => {
+  for (const path of settingsPages) {
+    test(`/ar/${path} has no English left`, async ({ page }) => {
+      await page.goto(`/ar/${path}`);
+      const text = await page.evaluate(() => {
+        const copy = document.body.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll("script, style").forEach((element) => element.remove());
+        const labels = [...copy.querySelectorAll("[aria-label]")].map((element) => element.getAttribute("aria-label"));
+        return [copy.textContent ?? "", ...labels, document.title].join("\n");
+      });
+      // The sample email is the same in both languages.
+      const latin = text.replaceAll(ar.settings.profile.sampleEmail, "").match(/[A-Za-z]+/g) ?? [];
+      expect(latin).toEqual([]);
+    });
+  }
+});

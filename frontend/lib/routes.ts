@@ -15,3 +15,40 @@ export function loginPath(lang: Locale) {
 export function signupPath(lang: Locale) {
   return `/${lang}/signup`;
 }
+
+// Pages inside the signed-in app (the (app) folder), in the order the navbar shows them.
+
+/** The dashboard, which the navbar's "Home" tab opens, e.g. "/en/dashboard". */
+export function dashboardPath(lang: Locale) {
+  return `/${lang}/dashboard`;
+}
+
+/** The products list, e.g. "/en/products". */
+export function productsPath(lang: Locale) {
+  return `/${lang}/products`;
+}
+
+/** Sales, e.g. "/en/sales". */
+export function salesPath(lang: Locale) {
+  return `/${lang}/sales`;
+}
+
+/** The "More" tab on phones: settings, help and log out, e.g. "/en/more". */
+export function morePath(lang: Locale) {
+  return `/${lang}/more`;
+}
+
+/** Settings, which the account button opens, e.g. "/en/settings". */
+export function settingsPath(lang: Locale) {
+  return `/${lang}/settings`;
+}
+
+/** Settings > Your profile, e.g. "/en/settings/profile". */
+export function profileSettingsPath(lang: Locale) {
+  return `/${lang}/settings/profile`;
+}
+
+/** Settings > Your business, e.g. "/en/settings/business". */
+export function businessSettingsPath(lang: Locale) {
+  return `/${lang}/settings/business`;
+}
