@@ -250,5 +250,54 @@
       "resendPrompt": "لم يصلك البريد؟ تحقّق من مجلد الرسائل غير المرغوب فيها.",
       "resendButton": "أرسل رمزًا جديدًا"
     }
+  },
+  "appNav": {
+    "label": "القائمة الرئيسية",
+    "home": "الرئيسية",
+    "products": "المنتجات",
+    "sales": "المبيعات",
+    "more": "المزيد",
+    "account": "الحساب",
+    "sampleShopName": "مقهى الزاوية"
+  },
+  "settings": {
+    "metaTitle": "الإعدادات | دفتر",
+    "heading": "الإعدادات",
+    "back": "العودة إلى الإعدادات",
+    "profile": {
+      "title": "ملفك الشخصي",
+      "description": "اسمك وبريدك الإلكتروني",
+      "metaTitle": "ملفك الشخصي | دفتر",
+      "nameLabel": "اسمك",
+      "nameHint": "يظهر هذا الاسم لمن يعمل معك.",
+      "nameRequired": "أدخل اسمك.",
+      "emailLabel": "البريد الإلكتروني",
+      "emailHint": "تسجّل الدخول بهذا البريد الإلكتروني.",
+      "save": "حفظ التغييرات",
+      "sampleName": "رنا حداد",
+      "sampleEmail": "rana@buzzybeans.com"
+    },
+    "business": {
+      "title": "عملك",
+      "description": "الاسم والوصف ولون العلامة التجارية",
+      "metaTitle": "عملك | دفتر",
+      "nameLabel": "اسم العمل",
+      "nameHint": "الاسم الذي يعرفه زبائنك.",
+      "nameRequired": "أدخل اسم عملك.",
+      "descriptionLabel": "الوصف",
+      "optional": "(اختياري)",
+      "descriptionHint": "ما تبيعه، في جملة أو جملتين.",
+      "colourLabel": "لون العلامة التجارية",
+      "colourHint": "يلوّن أزرارك الرئيسية والروابط. كل لون هنا سهل القراءة في الوضعين الفاتح والداكن.",
+      "colours": {
+        "teal": "فيروزي",
+        "blue": "أزرق",
+        "purple": "بنفسجي"
+      },
+      "readOnlyTitle": "لا يمكنك تغيير هذه البيانات",
+      "readOnlyLine": "اطلب من صاحب العمل تحديثها إذا لزم الأمر.",
+      "save": "حفظ التغييرات",
+      "sampleDescription": "قهوة وعصير طازج ومعجنات."
+    }
   }
 }

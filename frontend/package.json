@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/unit/translations.test.mts tests/unit/ledger-colors.test.mts",
+    "test": "node --test tests/unit/translations.test.mts tests/unit/ledger-colors.test.mts tests/unit/brand-colours.test.mts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
