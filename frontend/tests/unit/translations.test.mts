@@ -67,7 +67,8 @@ describe("locale files", () => {
       .filter((l) => !LANGUAGE_NEUTRAL.has(l.path))
       .filter((l) => {
         const v = String(l.value);
-        return !ARABIC.test(v) || LATIN.test(v) || v === enMap.get(l.path);
+        // Placeholders like {time} are filled in by the code, so their Latin names don't count as English.
+        return !ARABIC.test(v) || LATIN.test(v.replace(/\{\w+\}/g, "")) || v === enMap.get(l.path);
       })
       .map((l) => `${l.path}: "${l.value}"`);
     assert.deepEqual(untranslated, [], "Arabic values that are missing Arabic text or still contain English");
@@ -87,7 +88,7 @@ describe("locale files", () => {
 
 // Source scan: any user-visible text written directly in JSX bypasses the locale files.
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const SCANNED_DIRS = ["app", "components/home", "components/auth", "components/app", "components/settings"];
+const SCANNED_DIRS = ["app", "components/home", "components/auth", "components/app", "components/settings", "components/dashboard"];
 const TRANSLATABLE_ATTRS = new Set(["aria-label", "placeholder", "title", "alt"]);
 
 function tsxFiles(dir: string): string[] {
