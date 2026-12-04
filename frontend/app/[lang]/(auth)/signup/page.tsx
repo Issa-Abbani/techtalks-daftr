@@ -31,6 +31,7 @@ export default async function SignupPage({ params }: PageProps<"/[lang]/signup">
         <p className="text-base text-muted-foreground">{signup.subheading}</p>
       </div>
       <SignupForm
+        lang={lang}
         strings={{
           ...fields,
           ...errors,

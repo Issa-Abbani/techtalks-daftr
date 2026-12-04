@@ -37,6 +37,7 @@ export default async function LoginPage({ params }: PageProps<"/[lang]/login">) 
           emailRequired: errors.emailRequired,
           emailInvalid: errors.emailInvalid,
           passwordRequired: errors.passwordRequired,
+          requestFailed: errors.requestFailed,
           passwordPlaceholder: login.passwordPlaceholder,
           submit: login.submit,
           forgotPassword: login.forgotPassword,
