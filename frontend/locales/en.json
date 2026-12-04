@@ -376,5 +376,153 @@
       "juice": "Orange juice 1L",
       "syrup": "Vanilla syrup"
     }
+  },
+  "products": {
+    "metaTitle": "Products | Daftr",
+    "heading": "Products",
+    "subheading": "Everything on your shelves, and how much of it is left.",
+    "add": "Add product",
+    "listTitle": "Your products",
+    "searchLabel": "Search products",
+    "searchPlaceholder": "Product name",
+    "categoryFilterLabel": "Category",
+    "allCategories": "All categories",
+    "columns": {
+      "product": "Product",
+      "inStock": "In stock",
+      "reorderAt": "Reorder at",
+      "price": "Price",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "editButton": "Edit",
+    "deleteButton": "Delete",
+    "editLabel": "Edit {product}",
+    "deleteLabel": "Delete {product}",
+    "categories": {
+      "coffee": "Coffee and tea",
+      "dairy": "Dairy",
+      "bakery": "Bakery",
+      "drinks": "Drinks",
+      "snacks": "Snacks",
+      "other": "Other"
+    },
+    "units": {
+      "pcs": {
+        "label": "Pieces (pcs)",
+        "amount": {
+          "zero": "{n} pcs",
+          "one": "{n} pc",
+          "two": "{n} pcs",
+          "few": "{n} pcs",
+          "many": "{n} pcs",
+          "other": "{n} pcs"
+        }
+      },
+      "packs": {
+        "label": "Packs",
+        "amount": {
+          "zero": "{n} packs",
+          "one": "{n} pack",
+          "two": "{n} packs",
+          "few": "{n} packs",
+          "many": "{n} packs",
+          "other": "{n} packs"
+        }
+      },
+      "boxes": {
+        "label": "Boxes",
+        "amount": {
+          "zero": "{n} boxes",
+          "one": "{n} box",
+          "two": "{n} boxes",
+          "few": "{n} boxes",
+          "many": "{n} boxes",
+          "other": "{n} boxes"
+        }
+      },
+      "kg": {
+        "label": "Kilograms (kg)",
+        "amount": {
+          "zero": "{n} kg",
+          "one": "{n} kg",
+          "two": "{n} kg",
+          "few": "{n} kg",
+          "many": "{n} kg",
+          "other": "{n} kg"
+        }
+      },
+      "litres": {
+        "label": "Litres (L)",
+        "amount": {
+          "zero": "{n} L",
+          "one": "{n} L",
+          "two": "{n} L",
+          "few": "{n} L",
+          "many": "{n} L",
+          "other": "{n} L"
+        }
+      }
+    },
+    "empty": {
+      "title": "No products yet",
+      "line": "Add your first product to start tracking what's on your shelves."
+    },
+    "noMatch": {
+      "title": "No products match \"{query}\"",
+      "line": "Check the spelling or try a shorter word.",
+      "button": "Clear search"
+    },
+    "noneInCategory": {
+      "title": "No products in {category}",
+      "line": "Choose another category, or add a product to this one.",
+      "button": "Show all categories"
+    },
+    "form": {
+      "addTitle": "Add product",
+      "editTitle": "Edit product",
+      "addLine": "Fill in what you have on the shelf now.",
+      "editLine": "Change any details, then save.",
+      "nameLabel": "Product name",
+      "namePlaceholder": "Oat milk 1L",
+      "categoryLabel": "Category",
+      "categoryPlaceholder": "Choose a category",
+      "quantityLabel": "In stock",
+      "quantityHint": "How much you have right now.",
+      "unitLabel": "Counted in",
+      "reorderLabel": "Reorder level",
+      "reorderHint": "At or below this, the product shows Low stock.",
+      "costLabel": "Cost price ($)",
+      "costHint": "What you pay for one.",
+      "priceLabel": "Selling price ($)",
+      "priceHint": "What customers pay for one.",
+      "submitAdd": "Add product",
+      "submitEdit": "Save changes",
+      "cancel": "Cancel",
+      "errors": {
+        "nameRequired": "Enter the product name.",
+        "nameTaken": "You already have a product called {product}.",
+        "categoryRequired": "Choose a category.",
+        "quantityRequired": "Enter how much you have.",
+        "reorderRequired": "Enter a reorder level.",
+        "amountInvalid": "Use a number of 0 or more, like 12 or 2.5.",
+        "wholeNumber": "Use a whole number, like 12.",
+        "priceRequired": "Enter a price.",
+        "priceInvalid": "Use a price of 0 or more, like 2.50.",
+        "tooBig": "That number is too big. Check it and try again."
+      }
+    },
+    "deleteDialog": {
+      "title": "Delete {product}?",
+      "line": "This removes the product and its stock count from Daftr. You can't undo this.",
+      "confirm": "Delete product",
+      "cancel": "Cancel"
+    },
+    "close": "Close",
+    "messages": {
+      "added": "{product} added.",
+      "saved": "Changes to {product} saved.",
+      "deleted": "{product} deleted."
+    }
   }
 }

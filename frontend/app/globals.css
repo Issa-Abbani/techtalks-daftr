@@ -76,6 +76,19 @@
   --l-chart-3: #9085e9;
 }
 
+/*
+ * Backdrop behind modals. Not part of Ledger (it has no modals yet), so it sits apart from the
+ * copied values above. It darkens the page in both themes, so the dialog stands out.
+ */
+
+:root {
+  --scrim: rgb(20 24 31 / 0.45);
+}
+
+.dark {
+  --scrim: rgb(0 0 0 / 0.6);
+}
+
 /* ---------- 3. shadcn colours ----------
  *
  * shadcn components use names like `primary`, `muted` and `card`. Pointing them
@@ -159,6 +172,7 @@
   --color-danger-soft: var(--l-danger-soft);
   --color-danger-solid: var(--l-danger-solid);
   --color-on-danger: var(--l-on-danger);
+  --color-scrim: var(--scrim);
 
   /* Corner sizes, all based on --radius: rounded-sm, rounded-lg, rounded-xl, ... */
   --radius-sm: calc(var(--radius) * 0.6);

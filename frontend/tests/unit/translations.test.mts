@@ -88,7 +88,7 @@ describe("locale files", () => {
 
 // Source scan: any user-visible text written directly in JSX bypasses the locale files.
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const SCANNED_DIRS = ["app", "components/home", "components/auth", "components/app", "components/settings", "components/dashboard"];
+const SCANNED_DIRS = ["app", "components/home", "components/auth", "components/app", "components/settings", "components/dashboard", "components/products"];
 const TRANSLATABLE_ATTRS = new Set(["aria-label", "placeholder", "title", "alt"]);
 
 function tsxFiles(dir: string): string[] {
