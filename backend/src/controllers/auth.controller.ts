@@ -1,5 +1,10 @@
 import type { Request, Response, NextFunction } from "express";
-import { signUpUser, loginUser, requestPasswordReset, completePasswordReset } from "../services/auth.services.js";
+import {
+  signUpUser,
+  loginUser,
+  requestPasswordReset,
+  completePasswordReset,
+} from "../services/auth.services.js";
 
 interface SignUpBody {
   email: string;
@@ -29,10 +34,13 @@ interface ResetPasswordBody {
 export async function signUp(
   req: Request<{}, {}, SignUpBody>,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   try {
     const { email, password, fullName } = req.body;
+
+    console.log("Signup");
+    console.log(email, password);
 
     const { data, error } = await signUpUser({
       email,
@@ -61,10 +69,13 @@ export async function signUp(
 export async function login(
   req: Request<{}, {}, LoginBody>,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   try {
     const { email, password } = req.body;
+
+    console.log("Login");
+    console.log(email, password);
 
     const { data, error } = await loginUser({
       email,
@@ -92,7 +103,7 @@ export async function login(
 export async function forgotPassword(
   req: Request<{}, {}, ForgotPasswordBody>,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   try {
     const { email } = req.body;
@@ -126,7 +137,7 @@ export async function forgotPassword(
 export async function resetPassword(
   req: Request<{}, {}, ResetPasswordBody>,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   try {
     const { token_hash, newPassword } = req.body;
@@ -149,10 +160,7 @@ export async function resetPassword(
       return;
     }
 
-    const { error } = await completePasswordReset(
-      token_hash,
-      newPassword
-    );
+    const { error } = await completePasswordReset(token_hash, newPassword);
 
     if (error) {
       res.status(400).json({

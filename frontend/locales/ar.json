@@ -209,7 +209,8 @@
       "passwordRequired": "أدخل كلمة المرور.",
       "passwordTooShort": "استخدم 8 أحرف على الأقل.",
       "businessNameRequired": "أدخل اسم عملك.",
-      "codeIncomplete": "أدخل الأرقام الستة كلها."
+      "codeIncomplete": "أدخل الأرقام الستة كلها.",
+      "requestFailed": "تعذّر إكمال الطلب. يُرجى المحاولة مرة أخرى."
     },
     "login": {
       "metaTitle": "تسجيل الدخول | دفتر",

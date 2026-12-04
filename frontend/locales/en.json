@@ -209,7 +209,8 @@
       "passwordRequired": "Enter your password.",
       "passwordTooShort": "Use at least 8 characters.",
       "businessNameRequired": "Enter your business name.",
-      "codeIncomplete": "Enter all 6 digits."
+      "codeIncomplete": "Enter all 6 digits.",
+      "requestFailed": "We couldn't complete your request. Please try again."
     },
     "login": {
       "metaTitle": "Log in | Daftr",
