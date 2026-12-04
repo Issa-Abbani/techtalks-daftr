@@ -40,6 +40,26 @@ export function formatMoney(amount: number) {
   return moneyFormat.format(amount);
 }
 
+const priceFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+/**
+ * A single product's price, with cents only when it has them: "$30", "$2.50".
+ * (formatMoney rounds to whole dollars, which suits totals but would turn $2.50 into "$3".)
+ */
+export function formatPrice(amount: number) {
+  return Number.isInteger(amount) ? formatMoney(amount) : priceFormat.format(amount);
+}
+
+const quantityFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+
+/**
+ * An amount with its unit, in the right plural form, with thousands separators:
+ * "1,200 pcs", "2.5 kg", "قطعتان". Like plural(), but formats the number first.
+ */
+export function formatQuantity(lang: Locale, n: number, forms: PluralForms) {
+  return fill(forms[new Intl.PluralRules(formatLocales[lang]).select(n)], { n: quantityFormat.format(n) });
+}
+
 /** When numbers were true, in Lebanon's time zone: "4 Dec, 10:42" / "4 كانون الأول، 10:42". */
 export function formatAsOf(lang: Locale, date: Date) {
   return new Intl.DateTimeFormat(formatLocales[lang], {

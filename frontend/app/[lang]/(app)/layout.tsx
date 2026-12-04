@@ -13,14 +13,26 @@ import { hasLocale } from "@/lib/i18n-config";
 export default async function AppLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { appNav, brand } = getDictionary(lang);
+  const { appNav, brand, nav } = getDictionary(lang);
 
   // Phones and tablets show the top bar and bottom tabs; from 1024px (lg) those hide and the
   // side rail shows instead, next to the page. Each component hides itself at the right size.
   return (
     <div className="min-h-dvh bg-canvas lg:flex">
-      <AppTopBar lang={lang} shopName={appNav.sampleShopName} accountLabel={appNav.account} />
-      <AppRail lang={lang} labels={appNav} brand={brand} />
+      <AppTopBar
+        lang={lang}
+        shopName={appNav.sampleShopName}
+        accountLabel={appNav.account}
+        switchLanguageLabel={nav.switchLanguage}
+        toggleThemeLabel={nav.toggleTheme}
+      />
+      <AppRail
+        lang={lang}
+        labels={appNav}
+        brand={brand}
+        switchLanguageLabel={nav.switchLanguage}
+        toggleThemeLabel={nav.toggleTheme}
+      />
       {/* Below 1024px the bottom padding leaves room for the tabs (61px), their gesture-bar gap, and 24px. */}
       <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-6 pb-[calc(85px+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pb-6">
         {children}

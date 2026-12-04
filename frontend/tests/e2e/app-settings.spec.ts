@@ -111,7 +111,8 @@ test.describe("ar: settings pages are fully translated", () => {
       await page.goto(`/ar/${path}`);
       const text = await page.evaluate(() => {
         const copy = document.body.cloneNode(true) as HTMLElement;
-        copy.querySelectorAll("script, style").forEach((element) => element.remove());
+        // The language switcher names the other language in that language ("English" on the Arabic page) on purpose; it is marked data-i18n-ignore.
+        copy.querySelectorAll("[data-i18n-ignore], script, style").forEach((element) => element.remove());
         const labels = [...copy.querySelectorAll("[aria-label]")].map((element) => element.getAttribute("aria-label"));
         return [copy.textContent ?? "", ...labels, document.title].join("\n");
       });
