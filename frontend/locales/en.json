@@ -299,5 +299,81 @@
       "save": "Save changes",
       "sampleDescription": "Coffee, fresh juice and pastries."
     }
+  },
+  "stockStatus": {
+    "healthy": "Healthy",
+    "low": "Low stock",
+    "out": "Out of stock",
+    "expired": "Expired"
+  },
+  "dashboard": {
+    "metaTitle": "Home | Daftr",
+    "heading": "Your shop today",
+    "sampleData": "Sample data",
+    "products": {
+      "zero": "{n} products",
+      "one": "{n} product",
+      "two": "{n} products",
+      "few": "{n} products",
+      "many": "{n} products",
+      "other": "{n} products"
+    },
+    "days": {
+      "zero": "{n} days",
+      "one": "{n} day",
+      "two": "{n} days",
+      "few": "{n} days",
+      "many": "{n} days",
+      "other": "{n} days"
+    },
+    "stockValue": {
+      "label": "Total stock value",
+      "note": "Across {products}, as of {time}",
+      "link": "View products"
+    },
+    "sold": {
+      "label": "Sold this week",
+      "note": "Last 7 days, as of {time}",
+      "link": "View sales"
+    },
+    "lowCount": {
+      "label": "Products running low",
+      "note": "Need reordering, as of {time}",
+      "link": "See which products"
+    },
+    "runningLow": {
+      "title": "Running low",
+      "left": "{qty} left, reorder at {level}",
+      "emptyTitle": "Nothing is running low",
+      "emptyLine": "Every product is above its reorder level."
+    },
+    "daysLeft": {
+      "title": "When will each product run out?",
+      "summary": "Based on the last 7 days of sales, as of {time}. {product} runs out first ({days}).",
+      "axis": "Days",
+      "valueHeader": "Days left",
+      "emptyTitle": "No sales yet",
+      "emptyLine": "This chart fills in after a week of sales."
+    },
+    "topSellers": {
+      "title": "What sold best this week?",
+      "summary": "Sales in the last 7 days, as of {time}. {product} sold the most ({amount}).",
+      "axis": "Sales",
+      "valueHeader": "Sales",
+      "emptyTitle": "No sales yet",
+      "emptyLine": "Your best sellers show up here after your first sales."
+    },
+    "productHeader": "Product",
+    "showTable": "Show as table",
+    "sampleProducts": {
+      "espresso": "Espresso beans 1kg",
+      "croissant": "Butter croissant",
+      "milk": "Whole milk 1L",
+      "water": "Bottled water",
+      "oatMilk": "Oat milk 1L",
+      "chocolate": "Chocolate bar",
+      "juice": "Orange juice 1L",
+      "syrup": "Vanilla syrup"
+    }
   }
 }
