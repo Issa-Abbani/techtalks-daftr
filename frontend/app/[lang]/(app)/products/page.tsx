@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ProductsManager } from "@/components/products/products-manager";
 import { getDictionary } from "@/lib/i18n";
 import { hasLocale } from "@/lib/i18n-config";
-import { sampleProductList } from "@/lib/sample-products";
+import { sampleProductData } from "@/lib/sample-products";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/products">): Promise<Metadata> {
   const { lang } = await params;
@@ -17,11 +17,11 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/products">
 }
 
 /**
- * The Products screen (the navbar's Products tab): what's on the shelves, with search,
- * a category filter, and adding, editing and deleting products.
+ * The Products screen (the navbar's Products tab): what's on the shelves, 10 products per
+ * page, with search, a category filter, and adding, editing and deleting products.
  *
- * It starts from the sample products (the same shop as the dashboard) until the backend
- * sends the shop's real ones; ProductsManager does the rest in the browser.
+ * It starts from the sample shop (the dashboard's shop, plus more products) until the backend
+ * has a products API; ProductsManager does the rest in the browser.
  */
 export default async function ProductsPage({ params }: PageProps<"/[lang]/products">) {
   const { lang } = await params;
@@ -32,7 +32,7 @@ export default async function ProductsPage({ params }: PageProps<"/[lang]/produc
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <ProductsManager
         lang={lang}
-        initialProducts={sampleProductList(dict)}
+        seed={sampleProductData(dict)}
         strings={dict.products}
         statusWords={dict.stockStatus}
         countForms={dict.dashboard.products}

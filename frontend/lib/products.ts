@@ -1,15 +1,14 @@
 import type { StockLevel } from "@/lib/stock-status";
 
 /*
- * The rules behind the Products screen: what a product is, how search and the
- * category filter pick products, and how the add/edit form is checked.
- * Pure functions with no React and no wording: the screen turns the error codes
- * below into sentences from the locale files ("products.form.errors").
+ * The rules behind the Products screen: what a product and a category are, how search and
+ * the category filter pick products, and how the add/edit form is checked.
+ * Pure functions with no React and no wording: the screen turns the error codes below into
+ * sentences from the locale files ("products.form.errors").
+ *
+ * The shapes follow the database (supabase/migrations/..._tables.sql): each shop has its own
+ * categories (a name of up to 60 characters), and a product belongs to one of them.
  */
-
-/** The categories a product can be in. Their names live in the locale files ("products.categories"). */
-export const CATEGORY_IDS = ["coffee", "dairy", "bakery", "drinks", "snacks", "other"] as const;
-export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 /** What a product is counted in. Their names live in the locale files ("products.units"). */
 export const UNIT_IDS = ["pcs", "packs", "boxes", "kg", "litres"] as const;
@@ -18,21 +17,27 @@ export type UnitId = (typeof UNIT_IDS)[number];
 /** Units you can only have whole amounts of: 2.5 kg makes sense, 2.5 boxes doesn't. */
 const WHOLE_UNITS: readonly UnitId[] = ["pcs", "packs", "boxes"];
 
+/** Longest names the database accepts (product.name and category.name). */
+export const PRODUCT_NAME_MAX = 200;
+export const CATEGORY_NAME_MAX = 60;
+
+/** One of the shop's own categories, like "Drinks". Owners add them as they go. */
+export type Category = {
+  id: string;
+  name: string;
+};
+
 export type Product = StockLevel & {
   id: string;
   /** What the owner calls it. Stays exactly as typed, in whatever language they typed it. */
   name: string;
-  category: CategoryId;
+  categoryId: string;
   unit: UnitId;
   /** What one unit cost the shop, in dollars. */
   unitCost: number;
   /** What one unit sells for, in dollars. */
   unitPrice: number;
 };
-
-function isCategoryId(value: string): value is CategoryId {
-  return (CATEGORY_IDS as readonly string[]).includes(value);
-}
 
 function isUnitId(value: string): value is UnitId {
   return (UNIT_IDS as readonly string[]).includes(value);
@@ -58,22 +63,29 @@ export function normalizeForSearch(text: string) {
 
 /** The category filter's "All categories" option. */
 export const ALL_CATEGORIES = "all";
-export type CategoryFilter = CategoryId | typeof ALL_CATEGORIES;
+/** A category id, or "all". */
+export type CategoryFilter = string;
 
 /** The products whose name contains the search text and that are in the chosen category. */
-export function filterProducts(products: Product[], query: string, category: CategoryFilter) {
+export function filterProducts(products: Product[], query: string, categoryFilter: CategoryFilter) {
   const wanted = normalizeForSearch(query);
   return products.filter(
     (product) =>
-      (category === ALL_CATEGORIES || product.category === category) &&
+      (categoryFilter === ALL_CATEGORIES || product.categoryId === categoryFilter) &&
       (wanted === "" || normalizeForSearch(product.name).includes(wanted))
   );
 }
 
 /** Alphabetical by name, the way the page's language sorts (Arabic order on the Arabic page). */
-export function sortByName(products: Product[], lang: string) {
+export function sortByName<T extends { name: string }>(items: T[], lang: string) {
   const collator = new Intl.Collator(lang, { sensitivity: "base", numeric: true });
-  return [...products].sort((a, b) => collator.compare(a.name, b.name));
+  return [...items].sort((a, b) => collator.compare(a.name, b.name));
+}
+
+/** The existing category with this name, ignoring case, accents and extra spaces, if there is one. */
+export function findCategory(categories: Category[], name: string) {
+  const wanted = normalizeForSearch(name);
+  return categories.find((category) => normalizeForSearch(category.name) === wanted);
 }
 
 /* ---------- Reading numbers ---------- */
@@ -106,7 +118,7 @@ export function parseAmount(raw: string): number | null {
 
 /* ---------- The add/edit form ---------- */
 
-/** What the form fields hold, as typed. */
+/** What the form fields hold, as typed. The category is its name, picked or typed. */
 export type ProductFormValues = {
   name: string;
   category: string;
@@ -123,7 +135,9 @@ export type ProductFormField = keyof ProductFormValues;
 type ProductFormError =
   | "nameRequired"
   | "nameTaken"
+  | "nameTooLong"
   | "categoryRequired"
+  | "categoryTooLong"
   | "quantityRequired"
   | "reorderRequired"
   | "amountInvalid"
@@ -133,6 +147,14 @@ type ProductFormError =
   | "tooBig";
 
 export type ProductFormErrors = Partial<Record<ProductFormField, ProductFormError>>;
+
+/**
+ * A checked product, ready to save. Its category is either one the shop has (`id`), or a new
+ * name the owner typed (`newName`), which becomes a category when the product is saved.
+ */
+export type ProductDetails = Omit<Product, "id" | "categoryId"> & {
+  category: { id: string } | { newName: string };
+};
 
 /** Anything bigger is almost certainly a typing mistake. */
 const MAX_AMOUNT = 1_000_000_000;
@@ -148,24 +170,32 @@ export const FORM_FIELD_ORDER: ProductFormField[] = [
   "unitPrice",
 ];
 
+/** Trims and turns runs of spaces into one: "  Oat   milk " -> "Oat milk". */
+const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
+
 /**
- * Checks the add/edit form. Returns the errors by field, or the finished product
- * details when everything is right.
+ * Checks the add/edit form. Returns the errors by field, or the finished product details.
  *
- * `otherNames` are the names of the shop's other products, so two products can't
- * share a name (it would make search and the delete confirmation ambiguous).
+ * - `otherNames`: the names of the shop's other products, so two products can't share a name
+ *   (it would make search and the delete confirmation ambiguous).
+ * - `categories`: the shop's categories. A typed category matching one of them (ignoring case
+ *   and spacing) uses it; anything else becomes a new category.
  */
 export function validateProductForm(
   values: ProductFormValues,
-  otherNames: string[]
-): { errors: ProductFormErrors } | { errors: null; product: Omit<Product, "id"> } {
+  { otherNames, categories }: { otherNames: string[]; categories: Category[] }
+): { errors: ProductFormErrors } | { errors: null; product: ProductDetails } {
   const errors: ProductFormErrors = {};
 
-  const name = values.name.trim().replace(/\s+/g, " ");
+  const name = tidy(values.name);
   if (!name) errors.name = "nameRequired";
+  else if (name.length > PRODUCT_NAME_MAX) errors.name = "nameTooLong";
   else if (otherNames.some((other) => normalizeForSearch(other) === normalizeForSearch(name))) errors.name = "nameTaken";
 
-  if (!isCategoryId(values.category)) errors.category = "categoryRequired";
+  const categoryName = tidy(values.category);
+  const existingCategory = categoryName ? findCategory(categories, categoryName) : undefined;
+  if (!categoryName) errors.category = "categoryRequired";
+  else if (!existingCategory && categoryName.length > CATEGORY_NAME_MAX) errors.category = "categoryTooLong";
 
   // The unit always has a value (it's a list with a default), but check anyway.
   const unit: UnitId = isUnitId(values.unit) ? values.unit : "pcs";
@@ -199,7 +229,7 @@ export function validateProductForm(
     errors: null,
     product: {
       name,
-      category: values.category as CategoryId,
+      category: existingCategory ? { id: existingCategory.id } : { newName: categoryName },
       unit,
       quantity: quantity as number,
       reorderLevel: reorderLevel as number,
@@ -210,13 +240,13 @@ export function validateProductForm(
 }
 
 /** The form's starting values: empty for a new product, the product's details when editing. */
-export function formValuesFor(product?: Product): ProductFormValues {
+export function formValuesFor(product: Product | undefined, categories: Category[]): ProductFormValues {
   if (!product) {
     return { name: "", category: "", unit: "pcs", quantity: "", reorderLevel: "", unitCost: "", unitPrice: "" };
   }
   return {
     name: product.name,
-    category: product.category,
+    category: categories.find((category) => category.id === product.categoryId)?.name ?? "",
     unit: product.unit,
     quantity: String(product.quantity),
     reorderLevel: String(product.reorderLevel),
