@@ -1,0 +1,192 @@
+erDiagram
+    ORGANIZATION {
+        uuid id PK
+        text name
+        text slug UK
+        char3 currency "USD or LBP"
+        plan_tier plan "limits products, users, locations"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+
+    ORG_THEME {
+        uuid org_id PK, FK
+        text primary_color
+        theme_mode mode
+        text logo_file_key "Supabase Storage path"
+        jsonb extra_settings
+        timestamptz updated_at
+    }
+
+    LOCATION {
+        uuid id PK
+        uuid org_id FK
+        text name "UK with org_id"
+        text address "nullable"
+        timestamptz archived_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    AUTH_USERS {
+        uuid id PK "managed by Supabase Auth"
+        text email UK
+        text encrypted_password "Supabase stores the password"
+    }
+
+    PROFILES {
+        uuid id PK, FK "same id as auth.users"
+        uuid org_id FK
+        uuid group_id FK "nullable, same org, NULL for owner"
+        text email UK "lowercase, copied from auth.users"
+        member_role role "one OWNER per org"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    ORG_INVITATION {
+        uuid id PK
+        uuid org_id FK
+        uuid group_id FK "same org"
+        uuid invited_by FK "profiles.id"
+        text email "lowercase"
+        text token_hash UK
+        timestamptz expires_at
+        timestamptz accepted_at "nullable"
+        timestamptz created_at
+    }
+
+    PERMISSION_GROUP {
+        uuid id PK
+        uuid org_id FK
+        text name "UK with org_id"
+        text description "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    PERMISSION {
+        text key PK "e.g. products.edit"
+        text description
+    }
+
+    GROUP_PERMISSION {
+        uuid group_id PK, FK
+        text permission_key PK, FK
+        timestamptz created_at
+    }
+
+    CATEGORY {
+        uuid id PK
+        uuid org_id FK
+        text name "UK with org_id"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    PRODUCT {
+        uuid id PK
+        uuid org_id FK
+        uuid category_id FK "nullable, same org"
+        text sku "nullable, UK per org among active"
+        text name
+        text name_normalized "generated, UK per org among active"
+        text unit "pcs, kg, L, carton"
+        qty reorder_level "nullable"
+        amount cost_price
+        amount sell_price
+        date expires_at "nullable"
+        timestamptz archived_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    PRODUCT_STOCK {
+        uuid org_id FK
+        uuid location_id PK, FK "same org"
+        uuid product_id PK, FK "same org"
+        qty quantity_on_hand "changed only by functions"
+        timestamptz updated_at
+    }
+
+    SALE {
+        uuid id PK
+        uuid org_id FK
+        uuid location_id FK "same org"
+        uuid user_id FK "profiles.id"
+        sale_status status
+        amount total_amount "set by record_sale()"
+        timestamptz sold_at
+        timestamptz created_at
+        timestamptz voided_at "nullable"
+        uuid voided_by FK "nullable, profiles.id"
+        text void_reason "nullable"
+    }
+
+    SALE_ITEM {
+        uuid id PK
+        uuid org_id FK
+        uuid sale_id FK "same org"
+        uuid product_id FK "same org"
+        qty quantity
+        amount unit_price
+        amount unit_cost "cost at time of sale"
+    }
+
+    STOCK_MOVEMENT {
+        uuid id PK
+        uuid org_id FK
+        uuid location_id FK "same org"
+        uuid product_id FK "same org"
+        uuid user_id FK "profiles.id"
+        uuid sale_id FK "nullable, same org"
+        movement_type type
+        qty quantity_delta
+        text reason "nullable"
+        timestamptz created_at
+    }
+
+    AUDIT_LOG {
+        uuid id PK
+        uuid org_id FK
+        uuid user_id FK "nullable, NULL for system"
+        text entity_type
+        uuid entity_id
+        text action
+        jsonb changes
+        timestamptz created_at "append-only, filled by triggers"
+    }
+
+    ORGANIZATION ||--|| ORG_THEME : "customizes with"
+    ORGANIZATION ||--o{ LOCATION : "has"
+    ORGANIZATION ||--o{ PROFILES : has
+    ORGANIZATION ||--o{ ORG_INVITATION : "invites via"
+    ORGANIZATION ||--o{ PERMISSION_GROUP : defines
+    ORGANIZATION ||--o{ CATEGORY : owns
+    ORGANIZATION ||--o{ PRODUCT : owns
+    ORGANIZATION ||--o{ SALE : owns
+    ORGANIZATION ||--o{ STOCK_MOVEMENT : owns
+    ORGANIZATION ||--o{ AUDIT_LOG : owns
+
+    AUTH_USERS ||--|| PROFILES : "signs in as"
+    PERMISSION_GROUP |o--o{ PROFILES : "assigned to"
+    PERMISSION_GROUP ||--o{ ORG_INVITATION : "joins into"
+    PROFILES ||--o{ ORG_INVITATION : sends
+    PERMISSION_GROUP ||--o{ GROUP_PERMISSION : grants
+    PERMISSION ||--o{ GROUP_PERMISSION : "granted through"
+
+    CATEGORY |o--o{ PRODUCT : groups
+    PRODUCT ||--o{ PRODUCT_STOCK : "stocked as"
+    LOCATION ||--o{ PRODUCT_STOCK : holds
+    PRODUCT ||--o{ SALE_ITEM : "sold as"
+    PRODUCT ||--o{ STOCK_MOVEMENT : "has history"
+    LOCATION ||--o{ SALE : "sells at"
+    LOCATION ||--o{ STOCK_MOVEMENT : "moves at"
+
+    PROFILES ||--o{ SALE : records
+    PROFILES ||--o{ STOCK_MOVEMENT : performs
+    PROFILES |o--o{ AUDIT_LOG : "acts in"
+
+    SALE ||--|{ SALE_ITEM : contains
+    SALE |o--o{ STOCK_MOVEMENT : causes
