@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { CircleUser } from "lucide-react";
 
 import { isCurrent, mainNavItems, type AppNavLabels, type NavItem } from "@/components/app/nav-items";
+import { LanguageSwitcher } from "@/components/home/language-switcher";
 import { Logo } from "@/components/home/logo";
+import { ThemeToggle } from "@/components/home/theme-toggle";
 import type { Locale } from "@/lib/i18n-config";
 import { dashboardPath, settingsPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -15,14 +17,19 @@ type AppRailProps = {
   labels: AppNavLabels;
   /** "Daftr" or "دفتر", for the logo. */
   brand: string;
+  /** Screen-reader name of the language switcher, e.g. "Switch language". */
+  switchLanguageLabel: string;
+  /** Screen-reader name of the light/dark button, e.g. "Toggle light and dark mode". */
+  toggleThemeLabel: string;
 };
 
 /**
  * Ledger AppNav side rail, from 1024px up (phones and tablets get the top bar and bottom tabs instead).
  * Logo at the top, then the same destinations as the tabs, with Account last instead of More.
+ * The language switcher and the light/dark button sit at the bottom, out of the way of the destinations.
  * It stays in place while the page scrolls, and sits on the right in Arabic.
  */
-export function AppRail({ lang, labels, brand }: AppRailProps) {
+export function AppRail({ lang, labels, brand, switchLanguageLabel, toggleThemeLabel }: AppRailProps) {
   const pathname = usePathname();
   const items: NavItem[] = [
     ...mainNavItems(lang, labels),
@@ -55,6 +62,11 @@ export function AppRail({ lang, labels, brand }: AppRailProps) {
           </Link>
         );
       })}
+      {/* mt-auto pushes these to the bottom of the rail. */}
+      <div className="mt-auto flex items-center justify-between gap-1 pt-4">
+        <LanguageSwitcher lang={lang} label={switchLanguageLabel} className="min-w-0 flex-1 justify-start" />
+        <ThemeToggle label={toggleThemeLabel} />
+      </div>
     </nav>
   );
 }

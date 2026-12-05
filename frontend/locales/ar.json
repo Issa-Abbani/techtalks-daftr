@@ -376,5 +376,153 @@
       "juice": "عصير برتقال 1 لتر",
       "syrup": "شراب الفانيليا"
     }
+  },
+  "products": {
+    "metaTitle": "المنتجات | دفتر",
+    "heading": "المنتجات",
+    "subheading": "كل ما على رفوفك، وكم بقي منه.",
+    "add": "إضافة منتج",
+    "listTitle": "منتجاتك",
+    "searchLabel": "ابحث في المنتجات",
+    "searchPlaceholder": "اسم المنتج",
+    "categoryFilterLabel": "الفئة",
+    "allCategories": "كل الفئات",
+    "columns": {
+      "product": "المنتج",
+      "inStock": "في المخزون",
+      "reorderAt": "إعادة الطلب عند",
+      "price": "السعر",
+      "status": "الحالة",
+      "actions": "الإجراءات"
+    },
+    "editButton": "تعديل",
+    "deleteButton": "حذف",
+    "editLabel": "تعديل {product}",
+    "deleteLabel": "حذف {product}",
+    "categories": {
+      "coffee": "قهوة وشاي",
+      "dairy": "ألبان",
+      "bakery": "مخبوزات",
+      "drinks": "مشروبات",
+      "snacks": "وجبات خفيفة",
+      "other": "أخرى"
+    },
+    "units": {
+      "pcs": {
+        "label": "قطع",
+        "amount": {
+          "zero": "{n} قطعة",
+          "one": "قطعة واحدة",
+          "two": "قطعتان",
+          "few": "{n} قطع",
+          "many": "{n} قطعةً",
+          "other": "{n} قطعة"
+        }
+      },
+      "packs": {
+        "label": "علب",
+        "amount": {
+          "zero": "{n} علبة",
+          "one": "علبة واحدة",
+          "two": "علبتان",
+          "few": "{n} علب",
+          "many": "{n} علبةً",
+          "other": "{n} علبة"
+        }
+      },
+      "boxes": {
+        "label": "صناديق",
+        "amount": {
+          "zero": "{n} صندوق",
+          "one": "صندوق واحد",
+          "two": "صندوقان",
+          "few": "{n} صناديق",
+          "many": "{n} صندوقًا",
+          "other": "{n} صندوق"
+        }
+      },
+      "kg": {
+        "label": "كيلوغرام (كغ)",
+        "amount": {
+          "zero": "{n} كغ",
+          "one": "{n} كغ",
+          "two": "{n} كغ",
+          "few": "{n} كغ",
+          "many": "{n} كغ",
+          "other": "{n} كغ"
+        }
+      },
+      "litres": {
+        "label": "لتر",
+        "amount": {
+          "zero": "{n} لتر",
+          "one": "لتر واحد",
+          "two": "لتران",
+          "few": "{n} لترات",
+          "many": "{n} لترًا",
+          "other": "{n} لتر"
+        }
+      }
+    },
+    "empty": {
+      "title": "لا توجد منتجات بعد",
+      "line": "أضف منتجك الأول لتبدأ بمتابعة ما على رفوفك."
+    },
+    "noMatch": {
+      "title": "لا توجد منتجات تطابق «{query}»",
+      "line": "تحقق من الإملاء أو جرّب كلمة أقصر.",
+      "button": "مسح البحث"
+    },
+    "noneInCategory": {
+      "title": "لا توجد منتجات في {category}",
+      "line": "اختر فئة أخرى، أو أضف منتجًا إليها.",
+      "button": "عرض كل الفئات"
+    },
+    "form": {
+      "addTitle": "إضافة منتج",
+      "editTitle": "تعديل المنتج",
+      "addLine": "املأ ما لديك على الرف الآن.",
+      "editLine": "غيّر ما تريد من التفاصيل، ثم احفظ.",
+      "nameLabel": "اسم المنتج",
+      "namePlaceholder": "حليب الشوفان 1 لتر",
+      "categoryLabel": "الفئة",
+      "categoryPlaceholder": "اختر فئة",
+      "quantityLabel": "الكمية في المخزون",
+      "quantityHint": "الكمية الموجودة لديك الآن.",
+      "unitLabel": "وحدة العدّ",
+      "reorderLabel": "حدّ إعادة الطلب",
+      "reorderHint": "عند هذا الحدّ أو أقل، يظهر المنتج «مخزون منخفض».",
+      "costLabel": "سعر الشراء ($)",
+      "costHint": "ما تدفعه مقابل الواحدة.",
+      "priceLabel": "سعر البيع ($)",
+      "priceHint": "ما يدفعه الزبون مقابل الواحدة.",
+      "submitAdd": "إضافة المنتج",
+      "submitEdit": "حفظ التغييرات",
+      "cancel": "إلغاء",
+      "errors": {
+        "nameRequired": "أدخل اسم المنتج.",
+        "nameTaken": "لديك منتج باسم {product} بالفعل.",
+        "categoryRequired": "اختر فئة.",
+        "quantityRequired": "أدخل الكمية الموجودة لديك.",
+        "reorderRequired": "أدخل حدّ إعادة الطلب.",
+        "amountInvalid": "استخدم رقمًا يساوي 0 أو أكثر، مثل 12 أو 2.5.",
+        "wholeNumber": "استخدم عددًا صحيحًا، مثل 12.",
+        "priceRequired": "أدخل السعر.",
+        "priceInvalid": "استخدم سعرًا يساوي 0 أو أكثر، مثل 2.50.",
+        "tooBig": "هذا الرقم كبير جدًا. تحقق منه وحاول مجددًا."
+      }
+    },
+    "deleteDialog": {
+      "title": "حذف {product}؟",
+      "line": "سيُزال المنتج وكمية مخزونه من دفتر. لا يمكن التراجع عن ذلك.",
+      "confirm": "حذف المنتج",
+      "cancel": "إلغاء"
+    },
+    "close": "إغلاق",
+    "messages": {
+      "added": "تمت إضافة {product}.",
+      "saved": "تم حفظ التغييرات على {product}.",
+      "deleted": "تم حذف {product}."
+    }
   }
 }

@@ -13,6 +13,11 @@ type LanguageSwitcherProps = {
   lang: Locale;
   /** Text for screen readers, e.g. "Switch language". */
   label: string;
+  /**
+   * Below 400px wide, show only the icon (the button still has its spoken name).
+   * For tight spots like the app's top bar on small phones.
+   */
+  compact?: boolean;
   className?: string;
 };
 
@@ -23,7 +28,7 @@ type LanguageSwitcherProps = {
  * It's a client component because it needs the current address (`usePathname`),
  * which server components can't read.
  */
-export function LanguageSwitcher({ lang, label, className }: LanguageSwitcherProps) {
+export function LanguageSwitcher({ lang, label, compact = false, className }: LanguageSwitcherProps) {
   // We only have two languages, so "the other one" is whichever isn't current.
   const otherLanguage = locales.find((locale) => locale !== lang) ?? lang;
 
@@ -33,7 +38,7 @@ export function LanguageSwitcher({ lang, label, className }: LanguageSwitcherPro
   const href = `/${otherLanguage}${restOfPath}`;
 
   return (
-    <Button variant="ghost" size="lg" className={cn("h-11 gap-2 px-3", className)} asChild>
+    <Button variant="ghost" size="lg" className={cn("h-11 min-w-11 gap-2 px-3", className)} asChild>
       <Link
         href={href}
         hrefLang={otherLanguage}
@@ -49,7 +54,7 @@ export function LanguageSwitcher({ lang, label, className }: LanguageSwitcherPro
           translation tests this is expected. `font-sans` makes it pick up the font
           for its own language (the link has lang="ar" or lang="en").
         */}
-        <span data-i18n-ignore className="font-sans">
+        <span data-i18n-ignore className={cn("font-sans", compact && "max-[399px]:sr-only")}>
           {localeNames[otherLanguage]}
         </span>
       </Link>

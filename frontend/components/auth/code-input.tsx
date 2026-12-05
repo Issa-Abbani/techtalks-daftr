@@ -68,7 +68,9 @@ export function CodeInput({ legend, digitLabels, value, onChange, onComplete, er
     <fieldset>
       <legend className="mb-2 text-sm font-medium text-ink">{legend}</legend>
       {/* Codes read left to right in every language. */}
-      <div dir="ltr" className="grid grid-cols-6 gap-2">
+      {/* Six boxes of at least 44px (Ledger tap-min) need about 316px, so below 320px they sit in two
+          rows of three. Phones get 4px gaps so each box still clears 44px at 320px. */}
+      <div dir="ltr" className="grid grid-cols-3 gap-2 min-[320px]:grid-cols-6 min-[320px]:gap-1 sm:gap-2">
         {digitLabels.slice(0, CODE_LENGTH).map((label, index) => (
           <input
             key={label}
