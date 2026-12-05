@@ -1,4 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
+import { z } from "zod";
+import { HttpError } from "../lib/http-error.js";
+import { emailSchema, parse } from "../lib/validate.js";
+import { lookupInvitation } from "../services/invitations.services.js";
 import {
   signUpUser,
   loginUser,
@@ -6,11 +10,27 @@ import {
   completePasswordReset,
 } from "../services/auth.services.js";
 
-interface SignUpBody {
-  email: string;
-  password: string;
-  fullName: string;
-}
+const signUpSchema = z
+  .object({
+    email: emailSchema,
+    password: z
+      .string({ error: "Enter a password." })
+      .min(8, { error: "Password must contain at least 8 characters." })
+      .max(72, { error: "Use 72 characters or fewer." }),
+    organizationName: z.string().trim().max(120, { error: "Use 120 characters or fewer." }).optional(),
+    // Older name for organizationName, still sent by the current sign-up form.
+    fullName: z.string().trim().max(120, { error: "Use 120 characters or fewer." }).optional(),
+    currency: z.enum(["USD", "LBP"], { error: "Currency must be USD or LBP." }).optional(),
+    inviteToken: z.string().trim().min(1).max(200).optional(),
+  })
+  .transform(({ fullName, organizationName, ...rest }) => ({
+    ...rest,
+    organizationName: organizationName || fullName || undefined,
+  }))
+  .refine((b) => Boolean(b.organizationName) !== Boolean(b.inviteToken), {
+    error: "Enter your business name, or open the invitation link you were sent.",
+    path: ["organizationName"],
+  });
 
 interface LoginBody {
   email: string;
@@ -26,43 +46,44 @@ interface ResetPasswordBody {
   newPassword: string;
 }
 
-//Note that this is just a basic version until we determine how auth will interact with db schema. Make sure to adjust later
+// POST /api/auth/signup
+// { email, password, organizationName, currency? }  creates a new business, owned by this user.
+// { email, password, inviteToken }                  joins the business that sent the invitation.
+export async function signUp(req: Request, res: Response) {
+  const body = parse(signUpSchema, req.body);
 
-//Note 2: We have not implemented ZOD validation
-
-// POST /api/auth/signUp
-export async function signUp(
-  req: Request<{}, {}, SignUpBody>,
-  res: Response,
-  next: NextFunction,
-) {
-  try {
-    const { email, password, fullName } = req.body;
-
-    console.log("Signup");
-    console.log(email, password);
-
-    const { data, error } = await signUpUser({
-      email,
-      password,
-      fullName,
-    });
-
-    if (error) {
-      res.status(400).json({
-        message: error.message,
-      });
-      return;
+  // Check the invitation here: if the database trigger rejects it, Supabase
+  // only reports "Database error creating new user".
+  if (body.inviteToken) {
+    const invitation = await lookupInvitation(body.inviteToken);
+    if (invitation.email !== body.email) {
+      throw new HttpError(400, `This invitation was sent to ${invitation.email}. Sign up with that email.`, "invitation_email_mismatch");
     }
-
-    res.status(201).json({
-      message: "Registration successful",
-      user: data.user,
-      session: data.session,
-    });
-  } catch (error) {
-    next(error);
   }
+
+  const { data, error } = await signUpUser(
+    body.inviteToken
+      ? { email: body.email, password: body.password, inviteToken: body.inviteToken }
+      : { email: body.email, password: body.password, organizationName: body.organizationName!, currency: body.currency },
+  );
+
+  if (error) {
+    if (error.code === "user_already_exists" || error.code === "email_exists") {
+      throw new HttpError(409, "An account with this email already exists.", "already_exists");
+    }
+    if (error.code === "weak_password") {
+      throw new HttpError(400, error.message, "weak_password");
+    }
+    // Anything else (including a trigger failure) is ours, not the user's.
+    console.error("signUp failed:", error.code, error.message);
+    throw new HttpError(500, "Could not create your account. Please try again.", "signup_failed");
+  }
+
+  res.status(201).json({
+    message: "Registration successful",
+    user: data.user,
+    session: data.session,
+  });
 }
 
 // POST /api/auth/login
@@ -74,11 +95,13 @@ export async function login(
   try {
     const { email, password } = req.body;
 
-    console.log("Login");
-    console.log(email, password);
+    if (typeof email !== "string" || typeof password !== "string") {
+      res.status(400).json({ message: "Email and password are required" });
+      return;
+    }
 
     const { data, error } = await loginUser({
-      email,
+      email: email.trim().toLowerCase(),
       password,
     });
 
