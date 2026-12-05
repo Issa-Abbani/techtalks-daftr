@@ -1,39 +1,34 @@
-import { supabase, createRecoveryClient  } from "../config/supabase.js";
+import { supabase, createAuthClient, createRecoveryClient } from "../config/supabase.js";
 
-interface SignUpData {
-  email: string;
-  password: string;
-  fullName: string;
-}
+// Exactly one of organizationName / inviteToken. The database trigger reads
+// these from the user's metadata: organization_name creates a new business
+// with this user as owner; invite_token joins the business that invited them.
+type SignUpData =
+  | { email: string; password: string; organizationName: string; currency?: "USD" | "LBP" | undefined }
+  | { email: string; password: string; inviteToken: string };
 
 interface LoginData {
   email: string;
   password: string;
 }
 
-//Note that this is just a basic version until we determine how auth will interact with db schema. Make sure to adjust later
+export async function signUpUser(input: SignUpData) {
+  const data =
+    "inviteToken" in input
+      ? { invite_token: input.inviteToken }
+      : { organization_name: input.organizationName, currency: input.currency ?? "USD" };
 
-export async function signUpUser({
-  email,
-  password,
-  fullName,
-}: SignUpData) {
-  return await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: fullName,
-      },
-    },
+  // A fresh client per call: signUp and signInWithPassword store the session on
+  // the client, and the shared admin client must never hold a user's session.
+  return await createAuthClient().auth.signUp({
+    email: input.email,
+    password: input.password,
+    options: { data },
   });
 }
 
-export async function loginUser({
-  email,
-  password,
-}: LoginData) {
-  return await supabase.auth.signInWithPassword({
+export async function loginUser({ email, password }: LoginData) {
+  return await createAuthClient().auth.signInWithPassword({
     email,
     password,
   });

@@ -1,0 +1,10 @@
+{
+  // Type-checks the tests together with the code they import (npm run test:typecheck).
+  // Separate from ../tsconfig.json so tests never end up in dist/.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true
+  },
+  "include": ["../src", "."]
+}
