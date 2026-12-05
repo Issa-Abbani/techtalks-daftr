@@ -27,8 +27,8 @@ type ModalProps = {
  * stays there, Escape and the X close it, the page behind is hidden from screen readers
  * and can't scroll. On close, focus goes back to the button that opened it (see returnFocus).
  *
- * Styled like a Ledger card: `surface`, 1px border, 12px corners, no shadow. On short
- * screens (a phone with the keyboard open) the content scrolls inside the modal.
+ * Styled like a Ledger card: `surface`, 1px border, 12px corners, no shadow. Phones get tighter
+ * margins and spacing. On short screens (a phone with the keyboard open) the content scrolls inside.
  * Focus starts on the first thing you can tap inside `children`, so put the safe choice first.
  */
 export function Modal({ open, onOpenChange, title, description, closeLabel, onCloseAutoFocus, children }: ModalProps) {
@@ -58,11 +58,11 @@ export function Modal({ open, onOpenChange, title, description, closeLabel, onCl
           onCloseAutoFocus={returnFocus}
           // Without a description, tell Radix there's none on purpose (it warns otherwise).
           {...(description ? {} : { "aria-describedby": undefined })}
-          className="fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-lg border border-border bg-surface p-4 text-ink sm:p-6 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95"
+          className="fixed inset-x-3 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-1.5rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-surface p-4 text-ink sm:inset-x-4 sm:max-h-[calc(100dvh-2rem)] sm:gap-5 sm:p-6 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95"
         >
           {/* pe-12 keeps a long title clear of the close button in the corner. */}
           <div className="flex flex-col gap-1 pe-12">
-            <Dialog.Title className="text-xl font-semibold text-ink">{title}</Dialog.Title>
+            <Dialog.Title className="text-lg font-semibold text-ink sm:text-xl">{title}</Dialog.Title>
             {description ? (
               <Dialog.Description className="text-sm text-muted-foreground">{description}</Dialog.Description>
             ) : null}

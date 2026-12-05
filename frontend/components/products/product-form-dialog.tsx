@@ -1,37 +1,42 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { TextField } from "@/components/auth/text-field";
 import { mainButtonClass } from "@/components/app/button-styles";
+import { ComboField } from "@/components/app/combo-field";
 import { Modal } from "@/components/app/modal";
 import { SelectField } from "@/components/app/select-field";
 import { Button } from "@/components/ui/button";
 import { fill } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import {
-  CATEGORY_IDS,
+  CATEGORY_NAME_MAX,
   FORM_FIELD_ORDER,
+  PRODUCT_NAME_MAX,
   UNIT_IDS,
   formValuesFor,
   validateProductForm,
+  type Category,
   type Product,
+  type ProductDetails,
   type ProductFormErrors,
   type ProductFormField,
   type ProductFormValues,
 } from "@/lib/products";
+import { cn } from "@/lib/utils";
 
 type ProductFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The product being edited, or undefined to add a new one. */
   product?: Product;
-  /** Names of every other product, so two products can't share a name. */
-  otherNames: string[];
+  /** The shop's categories: suggested in the category field, and matched by name. */
+  categories: Category[];
   strings: Dictionary["products"];
-  /** Called with the checked details when the form is valid. */
-  onSave: (details: Omit<Product, "id">) => void;
+  /** Saves the checked details. Resolves to "nameTaken" if another product already has the name. */
+  onSave: (details: ProductDetails) => Promise<"nameTaken" | void>;
   onCloseAutoFocus?: (event: Event) => void;
 };
 
@@ -43,7 +48,7 @@ export function ProductFormDialog({
   open,
   onOpenChange,
   product,
-  otherNames,
+  categories,
   strings,
   onSave,
   onCloseAutoFocus,
@@ -63,7 +68,7 @@ export function ProductFormDialog({
       <ProductForm
         key={product?.id ?? "new"}
         product={product}
-        otherNames={otherNames}
+        categories={categories}
         strings={strings}
         onSave={onSave}
         onCancel={() => onOpenChange(false)}
@@ -72,16 +77,21 @@ export function ProductFormDialog({
   );
 }
 
-type ProductFormProps = Pick<ProductFormDialogProps, "product" | "otherNames" | "strings" | "onSave"> & {
+type ProductFormProps = Pick<ProductFormDialogProps, "product" | "categories" | "strings" | "onSave"> & {
   onCancel: () => void;
 };
 
-function ProductForm({ product, otherNames, strings, onSave, onCancel }: ProductFormProps) {
+// Phones get 44px fields (still Ledger's tap-min) so the whole form fits; 52px from 640px.
+const fieldHeight = "h-11 sm:h-13";
+
+function ProductForm({ product, categories, strings, onSave, onCancel }: ProductFormProps) {
   const form = strings.form;
-  const start = formValuesFor(product);
+  const start = formValuesFor(product, categories);
   const [errors, setErrors] = useState<ProductFormErrors>({});
   // The name as it was when the form was last checked, for "You already have a product called {product}."
   const [checkedName, setCheckedName] = useState("");
+  // Ignores a second tap on Save while the first save is still running.
+  const saving = useRef(false);
 
   // An error is a code like "wholeNumber"; this turns it into a sentence in the page's language.
   function message(field: ProductFormField) {
@@ -93,25 +103,35 @@ function ProductForm({ product, otherNames, strings, onSave, onCancel }: Product
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function showErrors(formElement: HTMLFormElement, found: ProductFormErrors, name: string) {
+    // Show the errors first, so a screen reader hears the message when focus lands on the field.
+    flushSync(() => {
+      setErrors(found);
+      setCheckedName(name);
+    });
+    const firstWrong = FORM_FIELD_ORDER.find((field) => found[field]);
+    formElement.querySelector<HTMLElement>(`[name="${firstWrong}"]`)?.focus();
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    if (saving.current) return;
+    const formElement = event.currentTarget;
+    const data = new FormData(formElement);
     const values = Object.fromEntries(
       FORM_FIELD_ORDER.map((field) => [field, String(data.get(field) ?? "")])
     ) as ProductFormValues;
 
-    const result = validateProductForm(values, otherNames);
-    if (result.errors) {
-      // Show the errors first, so a screen reader hears the message when focus lands on the field.
-      flushSync(() => {
-        setErrors(result.errors);
-        setCheckedName(values.name.trim());
-      });
-      const firstWrong = FORM_FIELD_ORDER.find((field) => result.errors[field]);
-      event.currentTarget.querySelector<HTMLElement>(`[name="${firstWrong}"]`)?.focus();
-      return;
+    // Duplicate names are checked by the API, which can see every product (this page only has 10).
+    const result = validateProductForm(values, { otherNames: [], categories });
+    if (result.errors) return showErrors(formElement, result.errors, values.name.trim());
+
+    saving.current = true;
+    try {
+      if ((await onSave(result.product)) === "nameTaken") showErrors(formElement, { name: "nameTaken" }, result.product.name);
+    } finally {
+      saving.current = false;
     }
-    onSave(result.product);
   }
 
   const amountProps = {
@@ -120,38 +140,42 @@ function ProductForm({ product, otherNames, strings, onSave, onCancel }: Product
     autoComplete: "off",
     // Numbers read left to right even on the Arabic page; text-end keeps them under their label.
     dir: "ltr",
-    className: "tabular-nums rtl:text-end",
+    className: cn(fieldHeight, "tabular-nums rtl:text-end"),
   };
 
   return (
-    <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3 sm:gap-4">
       <TextField
         label={form.nameLabel}
         name="name"
         defaultValue={start.name}
         placeholder={form.namePlaceholder}
         autoComplete="off"
+        maxLength={PRODUCT_NAME_MAX}
+        className={fieldHeight}
         error={message("name")}
         onChange={() => clearError("name")}
       />
-      <SelectField
+      <ComboField
         label={form.categoryLabel}
         name="category"
         defaultValue={start.category}
         placeholder={form.categoryPlaceholder}
-        options={CATEGORY_IDS.map((id) => ({ value: id, label: strings.categories[id] }))}
+        hint={form.categoryHint}
+        maxLength={CATEGORY_NAME_MAX}
+        suggestions={categories.map((category) => category.name)}
+        className={fieldHeight}
         error={message("category")}
         onChange={() => clearError("category")}
       />
 
-      {/* Amount and unit side by side from 640px: "In stock: 12" next to "Counted in: Pieces". */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Side by side even on phones, to keep the form short: "In stock: 12" next to "Counted in: Pieces". */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <TextField
           {...amountProps}
           label={form.quantityLabel}
           name="quantity"
           defaultValue={start.quantity}
-          hint={form.quantityHint}
           error={message("quantity")}
           onChange={() => clearError("quantity")}
         />
@@ -160,6 +184,7 @@ function ProductForm({ product, otherNames, strings, onSave, onCancel }: Product
           name="unit"
           defaultValue={start.unit}
           options={UNIT_IDS.map((id) => ({ value: id, label: strings.units[id].label }))}
+          className={fieldHeight}
           // A new unit can make a typed amount valid or not (2.5 kg is fine, 2.5 boxes isn't).
           onChange={() => setErrors((current) => ({ ...current, quantity: undefined, reorderLevel: undefined }))}
         />
@@ -173,13 +198,12 @@ function ProductForm({ product, otherNames, strings, onSave, onCancel }: Product
         error={message("reorderLevel")}
         onChange={() => clearError("reorderLevel")}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <TextField
           {...amountProps}
           label={form.costLabel}
           name="unitCost"
           defaultValue={start.unitCost}
-          hint={form.costHint}
           error={message("unitCost")}
           onChange={() => clearError("unitCost")}
         />
@@ -188,28 +212,18 @@ function ProductForm({ product, otherNames, strings, onSave, onCancel }: Product
           label={form.priceLabel}
           name="unitPrice"
           defaultValue={start.unitPrice}
-          hint={form.priceHint}
           error={message("unitPrice")}
           onChange={() => clearError("unitPrice")}
         />
       </div>
 
-      {/* Ledger: one main button, full width on phones. Cancel comes after it on phones (thumb
-          reaches the main action first) and before it from 640px, where buttons sit at the end. */}
-      <div className="flex flex-col gap-2 pt-1 sm:flex-row-reverse sm:justify-start">
-        <Button
-          type="submit"
-          className={mainButtonClass}
-        >
-          {product ? form.submitEdit : form.submitAdd}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          className={mainButtonClass}
-        >
+      {/* Cancel and the main button share a row, the main one at the end (right, or left in Arabic). */}
+      <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:justify-end">
+        <Button type="button" variant="outline" onClick={onCancel} className={cn(mainButtonClass, "h-11 px-4 sm:h-13 sm:px-6")}>
           {form.cancel}
+        </Button>
+        <Button type="submit" className={cn(mainButtonClass, "h-11 px-4 sm:h-13 sm:px-6")}>
+          {product ? form.submitEdit : form.submitAdd}
         </Button>
       </div>
     </form>

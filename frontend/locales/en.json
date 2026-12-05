@@ -399,14 +399,6 @@
     "deleteButton": "Delete",
     "editLabel": "Edit {product}",
     "deleteLabel": "Delete {product}",
-    "categories": {
-      "coffee": "Coffee and tea",
-      "dairy": "Dairy",
-      "bakery": "Bakery",
-      "drinks": "Drinks",
-      "snacks": "Snacks",
-      "other": "Other"
-    },
     "units": {
       "pcs": {
         "label": "Pieces (pcs)",
@@ -486,31 +478,31 @@
       "nameLabel": "Product name",
       "namePlaceholder": "Oat milk 1L",
       "categoryLabel": "Category",
-      "categoryPlaceholder": "Choose a category",
+      "categoryPlaceholder": "Drinks",
       "quantityLabel": "In stock",
-      "quantityHint": "How much you have right now.",
       "unitLabel": "Counted in",
       "reorderLabel": "Reorder level",
-      "reorderHint": "At or below this, the product shows Low stock.",
-      "costLabel": "Cost price ($)",
-      "costHint": "What you pay for one.",
-      "priceLabel": "Selling price ($)",
-      "priceHint": "What customers pay for one.",
+      "reorderHint": "Shows Low stock at or below this.",
+      "costLabel": "Cost per unit ($)",
+      "priceLabel": "Price per unit ($)",
       "submitAdd": "Add product",
       "submitEdit": "Save changes",
       "cancel": "Cancel",
       "errors": {
         "nameRequired": "Enter the product name.",
         "nameTaken": "You already have a product called {product}.",
-        "categoryRequired": "Choose a category.",
+        "categoryRequired": "Enter a category, or pick one from the list.",
         "quantityRequired": "Enter how much you have.",
         "reorderRequired": "Enter a reorder level.",
         "amountInvalid": "Use a number of 0 or more, like 12 or 2.5.",
         "wholeNumber": "Use a whole number, like 12.",
         "priceRequired": "Enter a price.",
         "priceInvalid": "Use a price of 0 or more, like 2.50.",
-        "tooBig": "That number is too big. Check it and try again."
-      }
+        "tooBig": "That number is too big. Check it and try again.",
+        "nameTooLong": "Use 200 characters or fewer.",
+        "categoryTooLong": "Use 60 characters or fewer."
+      },
+      "categoryHint": "Pick one, or type a new one to add it."
     },
     "deleteDialog": {
       "title": "Delete {product}?",
@@ -522,7 +514,53 @@
     "messages": {
       "added": "{product} added.",
       "saved": "Changes to {product} saved.",
-      "deleted": "{product} deleted."
+      "deleted": "{product} deleted.",
+      "addedWithCategory": "{product} added, in the new category {category}.",
+      "savedWithCategory": "Changes to {product} saved, in the new category {category}."
+    },
+    "sampleCategories": {
+      "coffee": "Coffee and tea",
+      "dairy": "Dairy",
+      "bakery": "Bakery",
+      "drinks": "Drinks",
+      "snacks": "Snacks",
+      "other": "Other"
+    },
+    "sampleProducts": {
+      "greenTea": "Green tea bags (25)",
+      "blackTea": "Black tea 500g",
+      "groundCoffee": "Ground coffee 250g",
+      "sugar": "White sugar 1kg",
+      "cups": "Paper cups (50)",
+      "napkins": "Napkins (100)",
+      "muffin": "Blueberry muffin",
+      "bagel": "Sesame bagel",
+      "bread": "White bread loaf",
+      "halloumi": "Halloumi cheese 250g",
+      "yogurt": "Plain yogurt 500g",
+      "labneh": "Labneh 400g",
+      "butter": "Butter 200g",
+      "cola": "Cola can 330ml",
+      "lemonade": "Lemonade 1L",
+      "sparkling": "Sparkling water 500ml",
+      "icedTea": "Iced tea 500ml",
+      "energy": "Energy drink 250ml",
+      "chips": "Salted chips 45g",
+      "cookies": "Chocolate chip cookies",
+      "nuts": "Mixed nuts 200g",
+      "crackers": "Cheese crackers",
+      "gum": "Mint chewing gum",
+      "honey": "Honey jar 350g",
+      "lids": "Cup lids (50)",
+      "flour": "Flour",
+      "olives": "Green olives"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}",
+      "range": "{from}–{to} of {products}"
     }
   }
 }

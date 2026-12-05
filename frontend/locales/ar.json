@@ -399,14 +399,6 @@
     "deleteButton": "حذف",
     "editLabel": "تعديل {product}",
     "deleteLabel": "حذف {product}",
-    "categories": {
-      "coffee": "قهوة وشاي",
-      "dairy": "ألبان",
-      "bakery": "مخبوزات",
-      "drinks": "مشروبات",
-      "snacks": "وجبات خفيفة",
-      "other": "أخرى"
-    },
     "units": {
       "pcs": {
         "label": "قطع",
@@ -486,31 +478,31 @@
       "nameLabel": "اسم المنتج",
       "namePlaceholder": "حليب الشوفان 1 لتر",
       "categoryLabel": "الفئة",
-      "categoryPlaceholder": "اختر فئة",
+      "categoryPlaceholder": "مشروبات",
       "quantityLabel": "الكمية في المخزون",
-      "quantityHint": "الكمية الموجودة لديك الآن.",
       "unitLabel": "وحدة العدّ",
       "reorderLabel": "حدّ إعادة الطلب",
-      "reorderHint": "عند هذا الحدّ أو أقل، يظهر المنتج «مخزون منخفض».",
-      "costLabel": "سعر الشراء ($)",
-      "costHint": "ما تدفعه مقابل الواحدة.",
-      "priceLabel": "سعر البيع ($)",
-      "priceHint": "ما يدفعه الزبون مقابل الواحدة.",
+      "reorderHint": "يظهر «مخزون منخفض» عند هذا الحدّ أو أقل.",
+      "costLabel": "سعر الشراء للواحدة ($)",
+      "priceLabel": "سعر البيع للواحدة ($)",
       "submitAdd": "إضافة المنتج",
       "submitEdit": "حفظ التغييرات",
       "cancel": "إلغاء",
       "errors": {
         "nameRequired": "أدخل اسم المنتج.",
         "nameTaken": "لديك منتج باسم {product} بالفعل.",
-        "categoryRequired": "اختر فئة.",
+        "categoryRequired": "أدخل فئة، أو اختر واحدة من القائمة.",
         "quantityRequired": "أدخل الكمية الموجودة لديك.",
         "reorderRequired": "أدخل حدّ إعادة الطلب.",
         "amountInvalid": "استخدم رقمًا يساوي 0 أو أكثر، مثل 12 أو 2.5.",
         "wholeNumber": "استخدم عددًا صحيحًا، مثل 12.",
         "priceRequired": "أدخل السعر.",
         "priceInvalid": "استخدم سعرًا يساوي 0 أو أكثر، مثل 2.50.",
-        "tooBig": "هذا الرقم كبير جدًا. تحقق منه وحاول مجددًا."
-      }
+        "tooBig": "هذا الرقم كبير جدًا. تحقق منه وحاول مجددًا.",
+        "nameTooLong": "استخدم 200 حرف أو أقل.",
+        "categoryTooLong": "استخدم 60 حرفًا أو أقل."
+      },
+      "categoryHint": "اختر فئة، أو اكتب اسم فئة جديدة لإضافتها."
     },
     "deleteDialog": {
       "title": "حذف {product}؟",
@@ -522,7 +514,53 @@
     "messages": {
       "added": "تمت إضافة {product}.",
       "saved": "تم حفظ التغييرات على {product}.",
-      "deleted": "تم حذف {product}."
+      "deleted": "تم حذف {product}.",
+      "addedWithCategory": "تمت إضافة {product} ضمن الفئة الجديدة {category}.",
+      "savedWithCategory": "تم حفظ التغييرات على {product} ضمن الفئة الجديدة {category}."
+    },
+    "sampleCategories": {
+      "coffee": "قهوة وشاي",
+      "dairy": "ألبان",
+      "bakery": "مخبوزات",
+      "drinks": "مشروبات",
+      "snacks": "وجبات خفيفة",
+      "other": "أخرى"
+    },
+    "sampleProducts": {
+      "greenTea": "أكياس شاي أخضر (25)",
+      "blackTea": "شاي أسود 500 غ",
+      "groundCoffee": "قهوة مطحونة 250 غ",
+      "sugar": "سكر أبيض 1 كغ",
+      "cups": "أكواب ورقية (50)",
+      "napkins": "مناديل (100)",
+      "muffin": "مافن بالتوت",
+      "bagel": "كعكة بالسمسم",
+      "bread": "رغيف خبز أبيض",
+      "halloumi": "جبنة حلوم 250 غ",
+      "yogurt": "لبن زبادي 500 غ",
+      "labneh": "لبنة 400 غ",
+      "butter": "زبدة 200 غ",
+      "cola": "علبة كولا 330 مل",
+      "lemonade": "ليموناضة 1 لتر",
+      "sparkling": "مياه غازية 500 مل",
+      "icedTea": "شاي مثلج 500 مل",
+      "energy": "مشروب طاقة 250 مل",
+      "chips": "رقائق بطاطا مملحة 45 غ",
+      "cookies": "كوكيز برقائق الشوكولاتة",
+      "nuts": "مكسرات مشكلة 200 غ",
+      "crackers": "مقرمشات بالجبنة",
+      "gum": "علكة بالنعناع",
+      "honey": "مرطبان عسل 350 غ",
+      "lids": "أغطية أكواب (50)",
+      "flour": "طحين",
+      "olives": "زيتون أخضر"
+    },
+    "pagination": {
+      "label": "الصفحات",
+      "previous": "السابق",
+      "next": "التالي",
+      "pageOf": "الصفحة {page} من {pages}",
+      "range": "{from}–{to} من {products}"
     }
   }
 }

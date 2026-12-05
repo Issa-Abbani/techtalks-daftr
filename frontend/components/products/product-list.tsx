@@ -18,6 +18,8 @@ type ProductListProps = {
   rows: ProductRow[];
   strings: Dictionary["products"];
   statusWords: Dictionary["stockStatus"];
+  /** The shop's category names by id. */
+  categoryNames: Record<string, string>;
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
 };
@@ -28,7 +30,7 @@ type ProductListProps = {
  * - tablets and up: a table, one row per product, with icon buttons to save space
  * Only one is visible at a time (the other is display: none, so screen readers skip it too).
  */
-export function ProductList({ lang, rows, strings, statusWords, onEdit, onDelete }: ProductListProps) {
+export function ProductList({ lang, rows, strings, statusWords, categoryNames, onEdit, onDelete }: ProductListProps) {
   const quantity = (row: ProductRow, n: number) => formatQuantity(lang, n, strings.units[row.unit].amount);
   // Every action button names its product for screen readers: "Edit Butter croissant", not just "Edit".
   const editLabel = (row: ProductRow) => fill(strings.editLabel, { product: row.name });
@@ -42,7 +44,7 @@ export function ProductList({ lang, rows, strings, statusWords, onEdit, onDelete
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold break-words text-ink">{row.name}</p>
-                <p className="text-sm text-muted-foreground">{strings.categories[row.category]}</p>
+                <p className="text-sm break-words text-muted-foreground">{categoryNames[row.categoryId]}</p>
               </div>
               <StatusBadge status={row.status} label={statusWords[row.status]} />
             </div>
@@ -121,7 +123,7 @@ export function ProductList({ lang, rows, strings, statusWords, onEdit, onDelete
               <tr key={row.id} className="border-b border-border last:border-0">
                 <th scope="row" className="py-3 pe-4 text-start font-normal">
                   <span className="block font-semibold break-words text-ink">{row.name}</span>
-                  <span className="block text-sm text-muted-foreground">{strings.categories[row.category]}</span>
+                  <span className="block text-sm break-words text-muted-foreground">{categoryNames[row.categoryId]}</span>
                 </th>
                 <td className="px-3 py-3 text-end whitespace-nowrap text-ink tabular-nums">
                   {quantity(row, row.quantity)}
