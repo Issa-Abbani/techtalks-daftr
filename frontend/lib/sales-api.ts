@@ -1,0 +1,136 @@
+import type { Product } from "@/lib/products";
+import {
+  daysWithSales,
+  filterSales,
+  newestFirst,
+  saleTotal,
+  type DayFilter,
+  type NewSaleItem,
+  type Sale,
+} from "@/lib/sales";
+
+/*
+ * How the Sales screen gets and changes its data, written the way a real API works (the same
+ * way as lib/products-api.ts): the screen asks for one page of sales at a time (10 per page),
+ * and recording or cancelling a sale goes through here too.
+ *
+ * The backend has no sales API yet, so createSampleSalesApi() keeps the shop's sales and stock
+ * in memory (they reset when the page reloads). When the API exists, write a version of SalesApi
+ * that calls the database's record_sale and void_sale; the screen won't need to change.
+ */
+
+/** How many sales one page shows (and one request fetches). */
+export const SALES_PAGE_SIZE = 10;
+
+export type SaleQuery = {
+  /** 1 for the first page. Pages past the end come back as the last page. */
+  page: number;
+  search: string;
+  day: DayFilter;
+};
+
+export type SalePage = {
+  /** The sales on this page: at most SALES_PAGE_SIZE, newest first. */
+  items: Sale[];
+  /** How many sales match the search and filter, across all pages. */
+  total: number;
+  /** The page these items are from (after any adjustment past the end). */
+  page: number;
+  pageCount: number;
+};
+
+export type SalesApi = {
+  listSales(query: SaleQuery): Promise<SalePage>;
+  /** The days that have sales, newest first. */
+  listDays(): Promise<string[]>;
+  /** The products you can sell, with what's in stock now. */
+  listProducts(): Promise<Product[]>;
+  /** Records a sale and takes its items out of stock, like the database's record_sale. */
+  recordSale(items: NewSaleItem[], soldAt: string): Promise<Sale>;
+  /** Cancels a sale and puts its items back in stock, like the database's void_sale. */
+  cancelSale(id: string, reason: string): Promise<Sale>;
+  /** The page a sale is on for this search and filter, or null if it doesn't match them. */
+  pageOf(id: string, query: Omit<SaleQuery, "page">): Promise<number | null>;
+};
+
+/**
+ * One page of sales, worked out from a full list. Used by the in-memory API below,
+ * and by the page's first render so the list shows before any request runs.
+ */
+export function pageOfSales(sales: Sale[], query: SaleQuery, productNames: Record<string, string>): SalePage {
+  const matching = newestFirst(filterSales(sales, query.search, query.day, productNames));
+  const pageCount = Math.max(1, Math.ceil(matching.length / SALES_PAGE_SIZE));
+  const page = Math.min(Math.max(1, Math.floor(query.page) || 1), pageCount);
+  return {
+    items: matching.slice((page - 1) * SALES_PAGE_SIZE, page * SALES_PAGE_SIZE),
+    total: matching.length,
+    page,
+    pageCount,
+  };
+}
+
+const copySale = (sale: Sale): Sale => ({ ...sale, items: sale.items.map((item) => ({ ...item })) });
+
+/** The in-memory stand-in for the sales API, starting from `seed`. */
+export function createSampleSalesApi(seed: { sales: Sale[]; products: Product[] }): SalesApi {
+  let sales = seed.sales.map(copySale);
+  let products = seed.products.map((product) => ({ ...product }));
+  let nextId = 1;
+
+  const productNames = () => Object.fromEntries(products.map((product) => [product.id, product.name]));
+
+  // Stock may go below 0, like in the database: a sale can outrun the last count.
+  function moveStock(items: NewSaleItem[], direction: -1 | 1) {
+    products = products.map((product) => {
+      const units = items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.quantity, 0);
+      return units ? { ...product, quantity: Math.round((product.quantity + direction * units) * 1000) / 1000 } : product;
+    });
+  }
+
+  return {
+    async listSales(query) {
+      const result = pageOfSales(sales, query, productNames());
+      return { ...result, items: result.items.map(copySale) };
+    },
+
+    async listDays() {
+      return daysWithSales(sales);
+    },
+
+    async listProducts() {
+      return products.map((product) => ({ ...product }));
+    },
+
+    async recordSale(items, soldAt) {
+      const sale: Sale = {
+        id: `new-sale-${nextId++}`,
+        soldAt,
+        status: "completed",
+        // What each unit cost the shop is kept with the sale, for profit (like the database's unit_cost).
+        items: items.map((item) => ({
+          ...item,
+          unitCost: products.find((product) => product.id === item.productId)?.unitCost ?? 0,
+        })),
+        total: saleTotal(items),
+      };
+      sales = [...sales, sale];
+      moveStock(items, -1);
+      return copySale(sale);
+    },
+
+    async cancelSale(id, reason) {
+      const sale = sales.find((candidate) => candidate.id === id);
+      if (!sale || sale.status === "void") throw new Error("That sale can't be cancelled.");
+      const cancelled: Sale = { ...sale, status: "void", voidReason: reason.trim() || undefined };
+      sales = sales.map((candidate) => (candidate.id === id ? cancelled : candidate));
+      moveStock(sale.items, 1);
+      return copySale(cancelled);
+    },
+
+    async pageOf(id, query) {
+      const matching = newestFirst(filterSales(sales, query.search, query.day, productNames()));
+      const index = matching.findIndex((sale) => sale.id === id);
+      return index === -1 ? null : Math.floor(index / SALES_PAGE_SIZE) + 1;
+    },
+  };
+}

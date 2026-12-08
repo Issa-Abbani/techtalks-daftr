@@ -364,6 +364,33 @@
       "emptyTitle": "لا مبيعات بعد",
       "emptyLine": "تظهر هنا منتجاتك الأكثر مبيعًا بعد أول عملية بيع."
     },
+    "profit": {
+      "label": "الربح هذا الأسبوع",
+      "note": "المبيعات ناقص كلفة المنتجات، آخر 7 أيام، حتى {time}",
+      "link": "عرض المبيعات"
+    },
+    "daily": {
+      "title": "كم بعت كل يوم؟",
+      "summary": "آخر 7 أيام، حتى {time}. أفضل يوم: {day} ({amount}).",
+      "axis": "المبيعات",
+      "emptyTitle": "لا مبيعات بعد",
+      "emptyLine": "تظهر هنا مبيعات كل يوم بعد أول عملية بيع."
+    },
+    "categories": {
+      "title": "أيّ الفئات تجلب أكثر؟",
+      "summary": "المبيعات في آخر 7 أيام، حتى {time}. الأكثر دخلًا: {category} ({amount}).",
+      "axis": "المبيعات",
+      "emptyTitle": "لا مبيعات بعد",
+      "emptyLine": "تظهر هنا فئاتك بعد أول عملية بيع."
+    },
+    "recent": {
+      "title": "آخر المبيعات",
+      "link": "عرض كل المبيعات",
+      "emptyTitle": "لا مبيعات بعد",
+      "emptyLine": "تظهر هنا المبيعات التي تسجّلها."
+    },
+    "dayHeader": "اليوم",
+    "categoryHeader": "الفئة",
     "productHeader": "المنتج",
     "showTable": "عرض كجدول",
     "sampleProducts": {
@@ -561,6 +588,93 @@
       "next": "التالي",
       "pageOf": "الصفحة {page} من {pages}",
       "range": "{from}–{to} من {products}"
+    }
+  },
+  "sales": {
+    "metaTitle": "المبيعات | دفتر",
+    "heading": "المبيعات",
+    "subheading": "كل ما بعته، الأحدث أولًا.",
+    "record": "تسجيل عملية بيع",
+    "listTitle": "مبيعاتك",
+    "searchLabel": "ابحث في المبيعات",
+    "searchPlaceholder": "اسم المنتج",
+    "dayFilterLabel": "اليوم",
+    "allDays": "كل الأيام",
+    "count": {
+      "zero": "{n} عملية بيع",
+      "one": "عملية بيع واحدة",
+      "two": "عمليتا بيع",
+      "few": "{n} عمليات بيع",
+      "many": "{n} عملية بيع",
+      "other": "{n} عملية بيع"
+    },
+    "columns": {
+      "time": "الوقت",
+      "products": "المنتجات",
+      "total": "المجموع",
+      "status": "الحالة",
+      "actions": "الإجراءات"
+    },
+    "item": "{product} ({quantity})",
+    "completed": "مكتملة",
+    "cancelled": "ملغاة",
+    "reason": "السبب: {reason}",
+    "cancelButton": "إلغاء البيع",
+    "cancelLabel": "إلغاء عملية البيع في {time}",
+    "unknownProduct": "منتج محذوف",
+    "empty": {
+      "title": "لا مبيعات بعد",
+      "line": "سجّل أول عملية بيع لتظهر هنا."
+    },
+    "noMatch": {
+      "title": "لا توجد مبيعات تتضمن «{query}»",
+      "line": "تحقق من الإملاء أو جرّب كلمة أقصر.",
+      "button": "مسح البحث"
+    },
+    "form": {
+      "title": "تسجيل عملية بيع",
+      "line": "أضف كل منتج بعته. الأسعار تأتي من منتجاتك؛ غيّر السعر إن تقاضيت مبلغًا آخر.",
+      "lineLabel": "المنتج {n}",
+      "productLabel": "المنتج",
+      "productPlaceholder": "اختر منتجًا",
+      "quantityLabel": "الكمية",
+      "priceLabel": "سعر الواحدة ($)",
+      "inStock": "في المخزون: {quantity}",
+      "remove": "إزالة",
+      "removeLabel": "إزالة المنتج {n}",
+      "addLine": "إضافة منتج آخر",
+      "totalLabel": "المجموع",
+      "submit": "تسجيل البيع",
+      "cancel": "إلغاء",
+      "errors": {
+        "productRequired": "اختر منتجًا.",
+        "quantityRequired": "أدخل الكمية المباعة.",
+        "quantityInvalid": "استخدم رقمًا أكبر من 0، مثل 2 أو 1.5.",
+        "wholeNumber": "استخدم عددًا صحيحًا، مثل 2.",
+        "priceRequired": "أدخل السعر.",
+        "priceInvalid": "استخدم سعرًا يساوي 0 أو أكثر، مثل 2.50.",
+        "tooBig": "هذا الرقم كبير جدًا. تحقق منه وحاول مجددًا."
+      }
+    },
+    "cancelDialog": {
+      "title": "إلغاء عملية البيع في {time}؟",
+      "line": "كان مجموعها {total}. تعود منتجاتها إلى المخزون، وتبقى العملية في قائمتك مع علامة «ملغاة».",
+      "reasonLabel": "السبب (اختياري)",
+      "reasonPlaceholder": "سُجّلت عن طريق الخطأ",
+      "keep": "الإبقاء على البيع",
+      "confirm": "إلغاء البيع"
+    },
+    "close": "إغلاق",
+    "messages": {
+      "recorded": "تم تسجيل عملية البيع: {total}.",
+      "cancelled": "أُلغيت عملية البيع في {time}. عادت منتجاتها إلى المخزون."
+    },
+    "pagination": {
+      "label": "الصفحات",
+      "previous": "السابق",
+      "next": "التالي",
+      "pageOf": "الصفحة {page} من {pages}",
+      "range": "{from}–{to} من {sales}"
     }
   }
 }
