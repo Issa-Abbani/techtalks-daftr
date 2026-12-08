@@ -89,6 +89,15 @@
   --scrim: rgb(0 0 0 / 0.6);
 }
 
+/*
+ * Paper: printed barcode labels are black on white in both themes, because that's what label
+ * paper is and what scanners read best. Also not part of Ledger, and the same in dark mode.
+ */
+:root {
+  --paper: #ffffff;
+  --paper-ink: #000000;
+}
+
 /* ---------- 3. shadcn colours ----------
  *
  * shadcn components use names like `primary`, `muted` and `card`. Pointing them
@@ -173,6 +182,8 @@
   --color-danger-solid: var(--l-danger-solid);
   --color-on-danger: var(--l-on-danger);
   --color-scrim: var(--scrim);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
 
   /* Corner sizes, all based on --radius: rounded-sm, rounded-lg, rounded-xl, ... */
   --radius-sm: calc(var(--radius) * 0.6);
@@ -341,5 +352,30 @@
   .lift:hover {
     translate: 0 -4px;
     border-color: var(--primary);
+  }
+}
+
+/* ---------- 7. The 404 page in two languages ---------- */
+
+/*
+ * app/global-not-found.tsx holds the page in English and Arabic, and its script sets
+ * <html lang> from the address before anything is drawn. Show only the matching one.
+ */
+html[lang="ar"] [data-page-lang="en"],
+html:not([lang="ar"]) [data-page-lang="ar"] {
+  display: none;
+}
+
+/* ---------- 8. Printing barcode labels ---------- */
+
+/* While labels are waiting to print, print only them: not the page, and not the open dialog. */
+@media print {
+  body:has(> [data-print-labels]) > :not([data-print-labels]) {
+    display: none !important;
+  }
+
+  /* The open dialog stops the page scrolling, which would otherwise cut the print to one page. */
+  body:has(> [data-print-labels]) {
+    overflow: visible !important;
   }
 }

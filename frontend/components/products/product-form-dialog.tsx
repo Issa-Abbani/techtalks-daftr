@@ -2,8 +2,10 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { ScanBarcode, WandSparkles } from "lucide-react";
 
 import { TextField } from "@/components/auth/text-field";
+import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { mainButtonClass } from "@/components/app/button-styles";
 import { ComboField } from "@/components/app/combo-field";
 import { Modal } from "@/components/app/modal";
@@ -15,6 +17,7 @@ import {
   CATEGORY_NAME_MAX,
   FORM_FIELD_ORDER,
   PRODUCT_NAME_MAX,
+  SKU_MAX,
   UNIT_IDS,
   formValuesFor,
   validateProductForm,
@@ -35,8 +38,10 @@ type ProductFormDialogProps = {
   /** The shop's categories: suggested in the category field, and matched by name. */
   categories: Category[];
   strings: Dictionary["products"];
-  /** Saves the checked details. Resolves to "nameTaken" if another product already has the name. */
-  onSave: (details: ProductDetails) => Promise<"nameTaken" | void>;
+  /** Saves the checked details. Resolves to "nameTaken" or "skuTaken" if another product already has the name or code. */
+  onSave: (details: ProductDetails) => Promise<"nameTaken" | "skuTaken" | void>;
+  /** Hands out one of the shop's own barcodes, for a product that has none. */
+  onNewBarcode: () => Promise<string>;
   onCloseAutoFocus?: (event: Event) => void;
 };
 
@@ -51,6 +56,7 @@ export function ProductFormDialog({
   categories,
   strings,
   onSave,
+  onNewBarcode,
   onCloseAutoFocus,
 }: ProductFormDialogProps) {
   const isEditing = product !== undefined;
@@ -71,20 +77,21 @@ export function ProductFormDialog({
         categories={categories}
         strings={strings}
         onSave={onSave}
+        onNewBarcode={onNewBarcode}
         onCancel={() => onOpenChange(false)}
       />
     </Modal>
   );
 }
 
-type ProductFormProps = Pick<ProductFormDialogProps, "product" | "categories" | "strings" | "onSave"> & {
+type ProductFormProps = Pick<ProductFormDialogProps, "product" | "categories" | "strings" | "onSave" | "onNewBarcode"> & {
   onCancel: () => void;
 };
 
 // Phones get 44px fields (still Ledger's tap-min) so the whole form fits; 52px from 640px.
 const fieldHeight = "h-11 sm:h-13";
 
-function ProductForm({ product, categories, strings, onSave, onCancel }: ProductFormProps) {
+function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCancel }: ProductFormProps) {
   const form = strings.form;
   const start = formValuesFor(product, categories);
   const [errors, setErrors] = useState<ProductFormErrors>({});
@@ -92,6 +99,9 @@ function ProductForm({ product, categories, strings, onSave, onCancel }: Product
   const [checkedName, setCheckedName] = useState("");
   // Ignores a second tap on Save while the first save is still running.
   const saving = useRef(false);
+  const skuInput = useRef<HTMLInputElement>(null);
+  const canScan = useCanScan();
+  const [scanning, setScanning] = useState(false);
 
   // An error is a code like "wholeNumber"; this turns it into a sentence in the page's language.
   function message(field: ProductFormField) {
@@ -122,17 +132,26 @@ function ProductForm({ product, categories, strings, onSave, onCancel }: Product
       FORM_FIELD_ORDER.map((field) => [field, String(data.get(field) ?? "")])
     ) as ProductFormValues;
 
-    // Duplicate names are checked by the API, which can see every product (this page only has 10).
+    // Duplicate names and codes are checked by the API, which can see every product (this page only has 10).
     const result = validateProductForm(values, { otherNames: [], categories });
     if (result.errors) return showErrors(formElement, result.errors, values.name.trim());
 
     saving.current = true;
     try {
-      if ((await onSave(result.product)) === "nameTaken") showErrors(formElement, { name: "nameTaken" }, result.product.name);
+      const taken = await onSave(result.product);
+      if (taken === "nameTaken") showErrors(formElement, { name: "nameTaken" }, result.product.name);
+      if (taken === "skuTaken") showErrors(formElement, { sku: "skuTaken" }, result.product.name);
     } finally {
       saving.current = false;
     }
   }
+
+  function setSku(code: string) {
+    if (skuInput.current) skuInput.current.value = code;
+    clearError("sku");
+  }
+
+  const iconButtonClass = "inline-flex size-11 items-center justify-center rounded-[8px] text-primary hover:bg-primary-soft";
 
   const amountProps = {
     // Opens the number keyboard on phones; "decimal" allows a decimal point for kg and litres.
@@ -155,6 +174,50 @@ function ProductForm({ product, categories, strings, onSave, onCancel }: Product
         className={fieldHeight}
         error={message("name")}
         onChange={() => clearError("name")}
+      />
+      <TextField
+        ref={skuInput}
+        label={form.skuLabel}
+        name="sku"
+        defaultValue={start.sku}
+        placeholder={form.skuPlaceholder}
+        hint={form.skuHint}
+        autoComplete="off"
+        maxLength={SKU_MAX}
+        // Codes read left to right even on the Arabic page.
+        dir="ltr"
+        // Room at the end for the buttons inside the field (one or two, 44px each).
+        className={cn(fieldHeight, "rtl:text-end", canScan && "pe-24")}
+        error={message("sku")}
+        onChange={() => clearError("sku")}
+        // USB and Bluetooth scanners type the code and then press Enter. Don't let that save the form.
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+        endAction={
+          <>
+            <button
+              type="button"
+              aria-label={strings.scanner.generate}
+              title={strings.scanner.generate}
+              onClick={async () => setSku(await onNewBarcode())}
+              className={iconButtonClass}
+            >
+              <WandSparkles className="size-5" aria-hidden />
+            </button>
+            {canScan ? (
+              <button
+                type="button"
+                aria-label={strings.scanner.button}
+                title={strings.scanner.button}
+                onClick={() => setScanning(true)}
+                className={iconButtonClass}
+              >
+                <ScanBarcode className="size-6" aria-hidden />
+              </button>
+            ) : null}
+          </>
+        }
       />
       <ComboField
         label={form.categoryLabel}
@@ -189,15 +252,27 @@ function ProductForm({ product, categories, strings, onSave, onCancel }: Product
           onChange={() => setErrors((current) => ({ ...current, quantity: undefined, reorderLevel: undefined }))}
         />
       </div>
-      <TextField
-        {...amountProps}
-        label={form.reorderLabel}
-        name="reorderLevel"
-        defaultValue={start.reorderLevel}
-        hint={form.reorderHint}
-        error={message("reorderLevel")}
-        onChange={() => clearError("reorderLevel")}
-      />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <TextField
+          {...amountProps}
+          label={form.reorderLabel}
+          name="reorderLevel"
+          defaultValue={start.reorderLevel}
+          hint={form.reorderHint}
+          error={message("reorderLevel")}
+          onChange={() => clearError("reorderLevel")}
+        />
+        <TextField
+          type="date"
+          label={form.expiryLabel}
+          name="expiresOn"
+          defaultValue={start.expiresOn}
+          dir="ltr"
+          className={cn(fieldHeight, "rtl:text-end")}
+          error={message("expiresOn")}
+          onChange={() => clearError("expiresOn")}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <TextField
           {...amountProps}
@@ -226,6 +301,14 @@ function ProductForm({ product, categories, strings, onSave, onCancel }: Product
           {product ? form.submitEdit : form.submitAdd}
         </Button>
       </div>
+
+      <BarcodeScanner
+        open={scanning}
+        onOpenChange={setScanning}
+        strings={strings.scanner}
+        closeLabel={strings.close}
+        onDetected={setSku}
+      />
     </form>
   );
 }

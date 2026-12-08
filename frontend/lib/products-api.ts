@@ -1,7 +1,8 @@
+import { inStoreBarcode, inStoreNumber } from "@/lib/barcode";
 import {
   filterProducts,
   findCategory,
-  normalizeForSearch,
+  normalizeName,
   sortByName,
   type Category,
   type CategoryFilter,
@@ -16,7 +17,21 @@ import {
  *
  * The backend has no products API yet, so createSampleProductsApi() keeps the shop's products
  * in memory (they reset when the page reloads). When the API exists, write a version of
- * ProductsApi that calls it; the screen won't need to change.
+ * ProductsApi that calls it; the screen won't need to change. How each call maps to the
+ * database (supabase/migrations):
+ *   listProducts   select from product (archived_at is null), joined to product_stock for the
+ *                  quantity, ordered by name, .range() for the page, count: "exact" for the total
+ *   listCategories select from category
+ *   saveProduct    insert into category first if the category is new; insert/update product;
+ *                  then adjust_stock(...) with type 'initial' for a new product's quantity, or
+ *                  'adjustment' with the difference when an edit changes it. A unique violation
+ *                  on product_org_name_active_key is "nameTaken", on product_org_sku_active_key
+ *                  is "skuTaken".
+ *   deleteProduct  delete from product (needs products.delete)
+ *   newBarcode     the next number from a per-shop counter (a new sequence or table: the schema
+ *                  has none yet), turned into a barcode with inStoreBarcode(). A counter, rather
+ *                  than "the highest code + 1", so two phones adding products at once can't get
+ *                  the same code.
  */
 
 /** How many products one page shows (and one request fetches). */
@@ -25,6 +40,7 @@ export const PAGE_SIZE = 10;
 export type ProductQuery = {
   /** 1 for the first page. Pages past the end come back as the last page. */
   page: number;
+  /** Matches product names and barcodes. */
   search: string;
   categoryId: CategoryFilter;
 };
@@ -41,8 +57,8 @@ export type ProductPage = {
 
 export type SaveResult =
   | { ok: true; product: Product; newCategory?: Category }
-  /** Another product already has this name (the database refuses duplicates). */
-  | { ok: false; error: "nameTaken" };
+  /** Another product already has this name, or this barcode (the database refuses both). */
+  | { ok: false; error: "nameTaken" | "skuTaken" };
 
 export type ProductsApi = {
   listProducts(query: ProductQuery): Promise<ProductPage>;
@@ -52,6 +68,8 @@ export type ProductsApi = {
   deleteProduct(id: string): Promise<void>;
   /** The page a product is on for this search and filter, or null if it doesn't match them. */
   pageOf(id: string, query: Omit<ProductQuery, "page">): Promise<number | null>;
+  /** A barcode for a product that has none: one of the shop's own (lib/barcode.ts), never handed out before. */
+  newBarcode(): Promise<string>;
 };
 
 /**
@@ -75,6 +93,8 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
   let products = seed.products.map((product) => ({ ...product }));
   let categories = seed.categories.map((category) => ({ ...category }));
   let nextId = 1;
+  // The shop's own barcodes carry on from the highest one already used.
+  let lastBarcode = Math.max(0, ...products.map((product) => (product.sku ? (inStoreNumber(product.sku) ?? 0) : 0)));
 
   return {
     async listProducts(query) {
@@ -87,9 +107,14 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
     },
 
     async saveProduct(details, id) {
-      const name = normalizeForSearch(details.name);
-      if (products.some((product) => product.id !== id && normalizeForSearch(product.name) === name)) {
+      const others = products.filter((product) => product.id !== id);
+      // The same checks as the database's unique indexes: names ignoring case and spacing,
+      // barcodes exactly as stored.
+      if (others.some((product) => normalizeName(product.name) === normalizeName(details.name))) {
         return { ok: false, error: "nameTaken" };
+      }
+      if (details.sku !== null && others.some((product) => product.sku === details.sku)) {
+        return { ok: false, error: "skuTaken" };
       }
 
       let categoryId: string;
@@ -111,12 +136,14 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
       const product: Product = {
         id: id ?? `product-${nextId++}`,
         name: details.name,
+        sku: details.sku,
         categoryId,
         unit: details.unit,
         quantity: details.quantity,
         reorderLevel: details.reorderLevel,
         unitCost: details.unitCost,
         unitPrice: details.unitPrice,
+        expiresOn: details.expiresOn,
       };
       products = id ? products.map((existing) => (existing.id === id ? product : existing)) : [...products, product];
       return { ok: true, product: { ...product }, newCategory: newCategory && { ...newCategory } };
@@ -130,6 +157,11 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
       const matching = sortByName(filterProducts(products, query.search, query.categoryId), lang);
       const index = matching.findIndex((product) => product.id === id);
       return index === -1 ? null : Math.floor(index / PAGE_SIZE) + 1;
+    },
+
+    async newBarcode() {
+      lastBarcode += 1;
+      return inStoreBarcode(lastBarcode);
     },
   };
 }

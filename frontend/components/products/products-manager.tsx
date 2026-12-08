@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CircleCheck, Package, Plus, SearchX } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CircleCheck, Package, Plus, ScanBarcode, SearchX } from "lucide-react";
 
+import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { mainButtonClass } from "@/components/app/button-styles";
 import { Card } from "@/components/app/card";
 import { EmptyState } from "@/components/app/empty-state";
@@ -11,16 +12,25 @@ import { SampleTag } from "@/components/app/sample-tag";
 import { SelectField } from "@/components/app/select-field";
 import { TextField } from "@/components/auth/text-field";
 import { DeleteProductDialog } from "@/components/products/delete-product-dialog";
+import { LabelPrintDialog } from "@/components/products/label-print-dialog";
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { ProductList, type ProductRow } from "@/components/products/product-list";
 import { Button } from "@/components/ui/button";
 import { fill, plural, type PluralForms } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
-import { ALL_CATEGORIES, sortByName, type Category, type CategoryFilter, type Product, type ProductDetails } from "@/lib/products";
+import {
+  ALL_CATEGORIES,
+  productStatus,
+  sortByName,
+  todayIso,
+  type Category,
+  type CategoryFilter,
+  type Product,
+  type ProductDetails,
+} from "@/lib/products";
 import { PAGE_SIZE, createSampleProductsApi, pageOfProducts, type ProductPage } from "@/lib/products-api";
 import { sampleAsOf } from "@/lib/sample-dashboard";
-import { stockStatus } from "@/lib/stock-status";
 
 type ProductsManagerProps = {
   lang: Locale;
@@ -36,6 +46,8 @@ type ProductsManagerProps = {
 /** How long typing has to pause before the search runs, so a real API isn't asked on every key. */
 const SEARCH_DELAY_MS = 250;
 
+const noChanges = () => () => {};
+
 /**
  * The Products screen: the shop's products, 10 per page, with search, a category filter,
  * and modals to add, edit and delete them.
@@ -45,6 +57,11 @@ const SEARCH_DELAY_MS = 250;
  */
 export function ProductsManager({ lang, seed, strings, statusWords, countForms, sampleLabel }: ProductsManagerProps) {
   const [api] = useState(() => createSampleProductsApi(seed, lang));
+  // Today's date on this device, for expiry. The server renders the sample data's date, and the
+  // browser switches to its own right after loading.
+  const today = useSyncExternalStore(noChanges, () => todayIso(), () => todayIso(sampleAsOf));
+  const canScan = useCanScan();
+  const [scanning, setScanning] = useState(false);
 
   // `query` is what's in the search box; `search` is what the list was last fetched for.
   const [query, setQuery] = useState("");
@@ -66,6 +83,10 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   // The delete confirmation. `deleting` stays set while the modal animates closed, so its title doesn't blank.
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState<Product>();
+
+  // Printing barcode labels. `labelFor` stays set while the modal animates closed.
+  const [labelOpen, setLabelOpen] = useState(false);
+  const [labelFor, setLabelFor] = useState<{ product: Product; ean: string }>();
 
   // "Butter croissant added." and similar, announced to screen readers and shown above the list.
   const [message, setMessage] = useState("");
@@ -132,7 +153,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     };
   }, []);
 
-  const rows: ProductRow[] = data.items.map((product) => ({ ...product, status: stockStatus(product, sampleAsOf) }));
+  const rows: ProductRow[] = data.items.map((product) => ({ ...product, status: productStatus(product, today) }));
   const categoryNames = Object.fromEntries(categories.map((category) => [category.id, category.name]));
 
   function openAdd() {
@@ -148,6 +169,11 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   function openDelete(product: Product) {
     setDeleting(product);
     setDeleteOpen(true);
+  }
+
+  function openLabel(product: Product, ean: string) {
+    setLabelFor({ product, ean });
+    setLabelOpen(true);
   }
 
   function changeCategory(next: CategoryFilter) {
@@ -206,6 +232,13 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     messageRef.current?.focus();
   }
 
+  // A scanned barcode searches straight away: it's complete, so there's no typing to wait for.
+  function searchFor(code: string) {
+    setQuery(code);
+    setSearch(code);
+    setPage(1);
+  }
+
   function clearSearch() {
     setQuery("");
     setSearch("");
@@ -249,6 +282,19 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
             placeholder={strings.searchPlaceholder}
             autoComplete="off"
             enterKeyHint="search"
+            endAction={
+              canScan ? (
+                <button
+                  type="button"
+                  aria-label={strings.scanner.searchButton}
+                  title={strings.scanner.searchButton}
+                  onClick={() => setScanning(true)}
+                  className="inline-flex size-11 items-center justify-center rounded-[8px] text-primary hover:bg-primary-soft"
+                >
+                  <ScanBarcode className="size-6" aria-hidden />
+                </button>
+              ) : null
+            }
           />
           <SelectField
             ref={categoryRef}
@@ -322,6 +368,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
               categoryNames={categoryNames}
               onEdit={openEdit}
               onDelete={openDelete}
+              onPrintLabel={openLabel}
             />
             <Pagination page={data.page} pageCount={data.pageCount} onPageChange={goToPage} labels={strings.pagination} />
           </>
@@ -335,6 +382,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         categories={categories}
         strings={strings}
         onSave={saveProduct}
+        onNewBarcode={() => api.newBarcode()}
         onCloseAutoFocus={handleModalClosed}
       />
       <DeleteProductDialog
@@ -344,6 +392,14 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         strings={strings}
         onConfirm={confirmDelete}
         onCloseAutoFocus={handleModalClosed}
+      />
+      <LabelPrintDialog open={labelOpen} onOpenChange={setLabelOpen} label={labelFor} strings={strings} />
+      <BarcodeScanner
+        open={scanning}
+        onOpenChange={setScanning}
+        onDetected={searchFor}
+        strings={strings.scanner}
+        closeLabel={strings.close}
       />
     </>
   );

@@ -384,7 +384,34 @@
     "add": "Add product",
     "listTitle": "Your products",
     "searchLabel": "Search products",
-    "searchPlaceholder": "Product name",
+    "searchPlaceholder": "Product name or barcode",
+    "scanner": {
+      "button": "Scan barcode",
+      "searchButton": "Scan a barcode to search",
+      "title": "Scan a barcode",
+      "line": "Point the camera at the barcode and hold it steady.",
+      "starting": "Starting the camera…",
+      "denied": "Daftr can't use the camera. Allow camera access in your browser settings, or type the code instead.",
+      "noCamera": "No camera was found. Type the code instead.",
+      "failed": "The camera couldn't start. Close other apps using it, or type the code instead.",
+      "cancel": "Cancel",
+      "generate": "Make a barcode for this product"
+    },
+    "labels": {
+      "buttonLabel": "Print barcode labels for {product}",
+      "title": "Print barcode labels",
+      "line": "Stick them on the product or its shelf, then scan them like any barcode.",
+      "preview": "Label preview",
+      "copiesLabel": "How many labels",
+      "sizeLabel": "Label size",
+      "sizes": {
+        "label": "40 × 30 mm labels",
+        "sheet": "A4 sheet, 24 labels"
+      },
+      "print": "Print",
+      "cancel": "Cancel",
+      "copiesInvalid": "Use a whole number from 1 to 100."
+    },
     "categoryFilterLabel": "Category",
     "allCategories": "All categories",
     "columns": {
@@ -399,6 +426,8 @@
     "deleteButton": "Delete",
     "editLabel": "Edit {product}",
     "deleteLabel": "Delete {product}",
+    "expires": "Expires {date}",
+    "expired": "Expired {date}",
     "units": {
       "pcs": {
         "label": "Pieces (pcs)",
@@ -477,12 +506,16 @@
       "editLine": "Change any details, then save.",
       "nameLabel": "Product name",
       "namePlaceholder": "Oat milk 1L",
+      "skuLabel": "Barcode or SKU (optional)",
+      "skuPlaceholder": "Scan or type the code",
+      "skuHint": "No barcode? Make one with the wand button.",
       "categoryLabel": "Category",
       "categoryPlaceholder": "Drinks",
       "quantityLabel": "In stock",
       "unitLabel": "Counted in",
-      "reorderLabel": "Reorder level",
+      "reorderLabel": "Reorder level (optional)",
       "reorderHint": "Shows Low stock at or below this.",
+      "expiryLabel": "Expiry date (optional)",
       "costLabel": "Cost per unit ($)",
       "priceLabel": "Price per unit ($)",
       "submitAdd": "Add product",
@@ -491,11 +524,14 @@
       "errors": {
         "nameRequired": "Enter the product name.",
         "nameTaken": "You already have a product called {product}.",
+        "skuTooLong": "Use 64 characters or fewer.",
+        "skuTaken": "Another product already uses this barcode or SKU.",
         "categoryRequired": "Enter a category, or pick one from the list.",
         "quantityRequired": "Enter how much you have.",
-        "reorderRequired": "Enter a reorder level.",
         "amountInvalid": "Use a number of 0 or more, like 12 or 2.5.",
         "wholeNumber": "Use a whole number, like 12.",
+        "tooManyDecimals": "Use at most 3 decimal places, like 2.125.",
+        "dateInvalid": "Enter a real date, or leave it empty.",
         "priceRequired": "Enter a price.",
         "priceInvalid": "Use a price of 0 or more, like 2.50.",
         "tooBig": "That number is too big. Check it and try again.",
@@ -561,6 +597,30 @@
       "next": "Next",
       "pageOf": "Page {page} of {pages}",
       "range": "{from}–{to} of {products}"
+    }
+  },
+  "errorPages": {
+    "notFound": {
+      "metaTitle": "Page not found | Daftr",
+      "code": "Error 404",
+      "title": "We can't find that page",
+      "line": "The address may be mistyped, or the page may have moved. Check it, or start again from one of these.",
+      "home": "Go to the homepage",
+      "dashboard": "Open your dashboard"
+    },
+    "error": {
+      "metaTitle": "Something went wrong | Daftr",
+      "title": "Something went wrong",
+      "line": "This page ran into a problem and couldn't finish loading. Try again, or come back in a few minutes.",
+      "retry": "Try again",
+      "home": "Go to the homepage",
+      "dashboard": "Open your dashboard",
+      "codeLabel": "Error code:"
+    },
+    "global": {
+      "title": "Daftr couldn't load",
+      "line": "Something went wrong while opening the app. Reload the page to try again.",
+      "retry": "Reload the page"
     }
   }
 }

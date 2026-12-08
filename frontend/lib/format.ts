@@ -60,6 +60,16 @@ export function formatQuantity(lang: Locale, n: number, forms: PluralForms) {
   return fill(forms[new Intl.PluralRules(formatLocales[lang]).select(n)], { n: quantityFormat.format(n) });
 }
 
+/** A calendar date ("YYYY-MM-DD"), such as an expiry date: "18 Dec 2026" / "18 كانون الأول 2026". */
+export function formatDate(lang: Locale, isoDate: string) {
+  return new Intl.DateTimeFormat(formatLocales[lang], {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC", // the date as written, wherever the device is
+  }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
 /** When numbers were true, in Lebanon's time zone: "4 Dec, 10:42" / "4 كانون الأول، 10:42". */
 export function formatAsOf(lang: Locale, date: Date) {
   return new Intl.DateTimeFormat(formatLocales[lang], {
