@@ -46,7 +46,7 @@ async function renderedText(page: Page) {
 // Strings that only render once the mobile menu is open; covered by the responsive suite.
 const RENDERED_LATER = new Set(["nav.menuTitle"]);
 // Sections that render on other pages (log in, sign up, the signed-in app), not on the home page.
-const OTHER_PAGES = ["auth.", "appNav.", "settings.", "stockStatus.", "dashboard.", "products.", "sales."];
+const OTHER_PAGES = ["auth.", "appNav.", "settings.", "stockStatus.", "dashboard.", "products.", "sales.", "errorPages."];
 const LATIN_ALLOWED_IN_AR = ["app.daftr.com/dashboard", "hello@daftr.app", "you@example.com"];
 
 for (const lang of ["en", "ar"] as const) {

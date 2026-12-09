@@ -25,6 +25,9 @@ NEXT_PUBLIC_API_URL=http://localhost:5000
 app/
   [lang]/layout.tsx    <html> and <body>: fonts, language, text direction
   [lang]/page.tsx      the homepage: lists the sections from top to bottom
+  [lang]/error.tsx     "Something went wrong" when a page crashes ([lang]/(app)/error.tsx inside the app)
+  global-not-found.tsx the 404 page for any address with no page, in both languages
+  global-error.tsx     last resort if the root layout itself fails
   globals.css          colours, fonts and animations (read the comments at the top)
 proxy.ts               sends "/" to "/en" or "/ar"
 locales/
@@ -34,13 +37,14 @@ lib/
   i18n.ts              loads the words for a language ("the dictionary")
   motion.ts            helpers for the fade-in animations
   routes.ts            page addresses (log in, sign up), always with the language
-  products.ts          products: categories, units, search, reading typed numbers, form checks
+  products.ts          products: fields and limits matching the database, status, search, reading typed numbers, form checks
   products-api.ts      how the Products screen gets and saves data, 10 products per page
+  barcode.ts           EAN-13 barcodes: check digits, the shop's own codes, the stripes to print
   sample-products.ts   the Products screen's sample shop (the dashboard's, plus more products)
 components/
   home/                one file per part of the homepage (navbar.tsx, hero.tsx, ...)
-  app/                 shared parts of the signed-in app: card, status badge, modal, pagination, select and combo fields, ...
-  products/            the Products screen: paged list, search, category filter, add/edit/delete modals
+  app/                 shared parts of the signed-in app: card, status badge, modal, pagination, barcode scanner, select and combo fields, ...
+  products/            the Products screen: paged list, search, category filter, add/edit/delete modals, barcode labels
   ui/                  shadcn/ui building blocks (Button, Input, Sheet, ...)
   boot-script.tsx      sets the theme before the page is drawn
 ledger/                the Ledger Clean design system the colours come from
@@ -120,7 +124,8 @@ npm run test:e2e     # browser tests (uses your installed Google Chrome)
 | `tests/e2e/i18n.spec.ts` | Every string shows up on its page; no mixed languages; redirects and the language switcher |
 | `tests/e2e/arabic.spec.ts` | Arabic looks like English, mirrored: same colours and type, right fonts, readable contrast, correct sides |
 | `tests/e2e/auth-links.spec.ts` | Sign in and sign up buttons go to the right page in the same language; auth pages are fully translated |
-| `tests/e2e/products.spec.ts` | Products: number reading (Arabic digits too), the API (10 per page, duplicate names, new categories), pagination, search and category filter, typing a new category, add/edit/delete modals with validation and focus, the compact phone form, no English on the Arabic page |
+| `tests/e2e/errors.spec.ts` | The 404 page: real 404 status, right language and theme from the server, works without JavaScript, links and language switcher; a crashing page shows the error page (inside the app, with the navbar) and Try again recovers |
+| `tests/e2e/products.spec.ts` | Products: number reading (Arabic digits too), form checks matching the database's limits, expiry status, the API (10 per page, duplicate names and barcodes, new categories), barcodes typed by a USB scanner or read by a simulated camera, generated barcodes and printed labels (which scan back to their product), pagination, search and category filter, typing a new category, add/edit/delete modals with validation and focus, the compact phone form, no English on the Arabic page |
 | `tests/e2e/app-responsive.spec.ts` | Every app and auth page at 14 screen sizes in both languages (and dark mode): nothing overflows, text fits, 44px tap targets; the language switcher keeps the page; the light/dark button; product modals on small and landscape phones |
 | `tests/e2e/theme.spec.ts` | Light and dark mode, and the theme toggle |
 | `tests/e2e/motion.spec.ts` | Fade-in animations, reduced motion, no JavaScript |
@@ -135,3 +140,7 @@ Failures name the element and what's wrong with it. Screenshots for checking by 
 - Prices, contact details and the dashboard numbers are placeholders.
 - The Products screen gets its data through `lib/products-api.ts`, one page of 10 at a time. Until the backend has a products API it uses an in-memory stand-in with sample products, so adding, editing and deleting work but a reload goes back to the sample list. To connect the real API, write a version of `ProductsApi` that calls it; the screen doesn't need to change.
 - Categories belong to each shop, as in the database: there's no fixed list. Typing a new category name while adding or editing a product creates it.
+- The product form has the database's fields and limits (`supabase/migrations`): name (unique per shop, ignoring case and spaces), barcode or SKU (optional, unique per shop), category, stock and reorder level (up to 3 decimals; the reorder level is optional), expiry date (optional), and cost and price (cents). `lib/products-api.ts` says which table, column or function each call maps to.
+- Barcodes can be typed, entered with a USB or Bluetooth scanner (it types the code; its Enter doesn't submit the form), or scanned with the camera, in the form and in search. The camera scanner uses the browser's built-in BarcodeDetector where there is one (Chrome on Android) and otherwise loads ZXing (`@zxing/browser`) the first time it's opened. Browsers only allow the camera on https pages and localhost, so the Scan button is hidden elsewhere.
+- Products without a barcode (things the shop makes or repacks) can get one with the wand button in the barcode field. These are EAN-13 codes starting with 2, which GS1 keeps for use inside one shop, so they never clash with a supplier's barcode. The products API hands out the numbers (`newBarcode`); the real backend needs a per-shop counter for it.
+- Any product with an EAN-13 (or UPC-A) barcode has a Label button that prints labels with its name, barcode and price through the browser's print dialog: 40×30 mm for a label printer, or an A4 sheet of 24 stickers. While the dialog is open, printing prints only the labels (`globals.css`, section 8).

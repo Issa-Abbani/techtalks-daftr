@@ -74,6 +74,16 @@ export function formatDay(lang: Locale, day: string, style: "long" | "short" = "
   }).format(new Date(Date.UTC(year, month - 1, date)));
 }
 
+/** A calendar date ("YYYY-MM-DD"), such as an expiry date: "18 Dec 2026" / "18 كانون الأول 2026". */
+export function formatDate(lang: Locale, isoDate: string) {
+  return new Intl.DateTimeFormat(formatLocales[lang], {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC", // the date as written, wherever the device is
+  }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
 /** A list the way the language writes it: "Tea, milk and sugar" / "شاي وحليب وسكر". */
 export function formatList(lang: Locale, items: string[]) {
   return new Intl.ListFormat(formatLocales[lang], { type: "conjunction" }).format(items);

@@ -1,17 +1,19 @@
-import { useId, useState, type ComponentProps } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CircleAlert, Eye, EyeOff } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 type TextFieldProps = Omit<ComponentProps<"input">, "id" | "type"> & {
   label: string;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "date";
   /** Help text below the input, such as a password rule. An error replaces it. */
   hint?: string;
   /** Message shown below the input; also marks the input as invalid. */
   error?: string;
   /** Words on the Show/Hide button. Required when `type` is "password". */
   toggleLabels?: { show: string; hide: string };
+  /** A small button inside the input, at its end, such as "Scan barcode". Not for password fields. */
+  endAction?: ReactNode;
 };
 
 // Ledger TextField: visible label, 52px input, hint or error below.
@@ -22,6 +24,7 @@ export function TextField({
   hint,
   error,
   toggleLabels,
+  endAction,
   className,
   ...inputProps
 }: TextFieldProps) {
@@ -50,6 +53,7 @@ export function TextField({
           className={cn(
             "h-13 w-full rounded-[8px] border border-border-strong bg-surface px-4 text-base text-ink placeholder:text-muted-foreground hover:border-ink focus-visible:border-primary aria-invalid:border-2 aria-invalid:border-danger-solid",
             isPassword && "pe-26",
+            endAction && "pe-13",
             // Inside a dir="rtl" page this lines the email up with its label on the right.
             isEmailField && "rtl:text-end",
             className
@@ -70,6 +74,7 @@ export function TextField({
             {showPassword ? toggleLabels.hide : toggleLabels.show}
           </button>
         ) : null}
+        {endAction ? <div className="absolute end-1 top-1/2 flex -translate-y-1/2">{endAction}</div> : null}
       </div>
       {error ? (
         <p id={errorId} className="flex items-start gap-2 text-sm font-medium text-danger-solid">

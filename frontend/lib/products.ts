@@ -1,4 +1,4 @@
-import type { StockLevel } from "@/lib/stock-status";
+import { stockStatus, type StockStatus } from "@/lib/stock-status";
 
 /*
  * The rules behind the Products screen: what a product and a category are, how search and
@@ -6,8 +6,18 @@ import type { StockLevel } from "@/lib/stock-status";
  * Pure functions with no React and no wording: the screen turns the error codes below into
  * sentences from the locale files ("products.form.errors").
  *
- * The shapes follow the database (supabase/migrations/..._tables.sql): each shop has its own
- * categories (a name of up to 60 characters), and a product belongs to one of them.
+ * Everything here mirrors the database (supabase/migrations/..._tables.sql), so the real
+ * products API can be dropped in without the rules changing:
+ *   product.name           text, 1-200 characters, unique per shop ignoring case and spacing
+ *   product.sku            text or null, 1-64 characters, unique per shop (exact)
+ *   product.category_id    one of the shop's categories (the screen always asks for one)
+ *   product.unit           text, 1-20 characters, default 'pcs'
+ *   product.reorder_level  numeric(12,3) >= 0, or null for "no reorder level"
+ *   product.cost_price     numeric(14,2) >= 0
+ *   product.sell_price     numeric(14,2) >= 0
+ *   product.expires_at     date or null
+ *   product_stock.quantity_on_hand  numeric(12,3), per location
+ *   category.name          text, 1-60 characters
  */
 
 /** What a product is counted in. Their names live in the locale files ("products.units"). */
@@ -17,9 +27,17 @@ export type UnitId = (typeof UNIT_IDS)[number];
 /** Units you can only have whole amounts of: 2.5 kg makes sense, 2.5 boxes doesn't. */
 export const WHOLE_UNITS: readonly UnitId[] = ["pcs", "packs", "boxes"];
 
-/** Longest names the database accepts (product.name and category.name). */
+/** Longest values the database accepts. */
 export const PRODUCT_NAME_MAX = 200;
+export const SKU_MAX = 64;
 export const CATEGORY_NAME_MAX = 60;
+
+/** numeric(12,3): stock and reorder levels stay below a billion, with at most 3 decimals. */
+export const MAX_AMOUNT = 1_000_000_000;
+const AMOUNT_DECIMALS = 3;
+/** numeric(14,2): prices stay below a trillion, with at most 2 decimals (cents). */
+const MAX_PRICE = 1_000_000_000_000;
+const PRICE_DECIMALS = 2;
 
 /** One of the shop's own categories, like "Drinks". Owners add them as they go. */
 export type Category = {
@@ -27,20 +45,52 @@ export type Category = {
   name: string;
 };
 
-export type Product = StockLevel & {
+export type Product = {
   id: string;
   /** What the owner calls it. Stays exactly as typed, in whatever language they typed it. */
   name: string;
+  /** The barcode or the shop's own product code, or null if it has none. */
+  sku: string | null;
   categoryId: string;
   unit: UnitId;
+  /** How much is on the shelf (at the shop's location). */
+  quantity: number;
+  /** At or below this the product shows Low stock; null means the owner hasn't set one. */
+  reorderLevel: number | null;
   /** What one unit cost the shop, in dollars. */
   unitCost: number;
   /** What one unit sells for, in dollars. */
   unitPrice: number;
+  /** The last day it can be sold, as "YYYY-MM-DD" (the database's date type), or null. */
+  expiresOn: string | null;
 };
 
 function isUnitId(value: string): value is UnitId {
   return (UNIT_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * The product's stock status (Ledger StatusBadge): Expired, Out of stock, Low stock or Healthy.
+ * `today` is "YYYY-MM-DD". A product with no reorder level is never "Low stock", only
+ * "Out of stock" at 0 (Ledger's handoff, "No reorder level set").
+ */
+export function productStatus(product: Product, today: string): StockStatus {
+  return stockStatus(
+    {
+      quantity: product.quantity,
+      // With no reorder level, 0 means only "Out of stock" applies (it's checked before Low stock).
+      reorderLevel: product.reorderLevel ?? 0,
+      // It can be sold until the end of its expiry day.
+      expiresAt: product.expiresOn ? new Date(`${product.expiresOn}T23:59:59.999`) : undefined,
+    },
+    // Midday today, so the comparison is about days, not hours.
+    new Date(`${today}T12:00:00`)
+  );
+}
+
+/** Today's date as "YYYY-MM-DD" in the shop owner's own time zone. */
+export function todayIso(date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
 /* ---------- Search and filter ---------- */
@@ -61,18 +111,31 @@ export function normalizeForSearch(text: string) {
     .trim();
 }
 
+/**
+ * How the database decides two product names are the same (product.name_normalized):
+ * trimmed, runs of spaces made one, lower case. Accents still count, unlike search.
+ */
+export function normalizeName(name: string) {
+  return tidy(name).toLowerCase();
+}
+
 /** The category filter's "All categories" option. */
 export const ALL_CATEGORIES = "all";
 /** A category id, or "all". */
 export type CategoryFilter = string;
 
-/** The products whose name contains the search text and that are in the chosen category. */
+/**
+ * The products in the chosen category whose name contains the search text, or whose
+ * barcode does (so scanning a barcode into the search box finds its product).
+ */
 export function filterProducts(products: Product[], query: string, categoryFilter: CategoryFilter) {
   const wanted = normalizeForSearch(query);
   return products.filter(
     (product) =>
       (categoryFilter === ALL_CATEGORIES || product.categoryId === categoryFilter) &&
-      (wanted === "" || normalizeForSearch(product.name).includes(wanted))
+      (wanted === "" ||
+        normalizeForSearch(product.name).includes(wanted) ||
+        (product.sku !== null && normalizeForSearch(product.sku).includes(wanted)))
   );
 }
 
@@ -93,15 +156,18 @@ export function findCategory(categories: Category[], name: string) {
 /** Arabic-Indic (٠-٩) and Persian (۰-۹) digits, which Arabic phone keyboards often type. */
 const EASTERN_DIGITS = /[٠-٩۰-۹]/g;
 
+/** Turns Arabic-Indic and Persian digits into 0-9, so codes and numbers read the same however they're typed. */
+export function westernDigits(text: string) {
+  return text.replace(EASTERN_DIGITS, (digit) => String(digit.charCodeAt(0) & 0xf)); // ٣ and ۳ both end in 3
+}
+
 /**
  * Reads a number the way a shop owner might type it, or returns null if it isn't one.
  * Accepts "12", "2.5", "2,5", "1,200", "$2.50", "١٢" and "٢٫٥" (Arabic digits and decimal mark).
  * Rejects negatives, letters and empty text.
  */
 export function parseAmount(raw: string): number | null {
-  let text = raw
-    .trim()
-    .replace(EASTERN_DIGITS, (digit) => String(digit.charCodeAt(0) & 0xf)) // ٣ and ۳ both end in 3
+  let text = westernDigits(raw.trim())
     .replace(/٫/g, ".") // Arabic decimal separator
     .replace(/٬/g, ",") // Arabic thousands separator
     .replace(/^\$\s*/, "")
@@ -116,15 +182,23 @@ export function parseAmount(raw: string): number | null {
   return /^\d+(\.\d+)?$/.test(text) ? Number(text) : null;
 }
 
+/** How many digits a number has after the decimal point: 2.505 -> 3. */
+function decimalPlaces(value: number) {
+  const [, decimals = ""] = String(value).split(".");
+  return /e/i.test(String(value)) ? Infinity : decimals.length;
+}
+
 /* ---------- The add/edit form ---------- */
 
 /** What the form fields hold, as typed. The category is its name, picked or typed. */
 export type ProductFormValues = {
   name: string;
+  sku: string;
   category: string;
   unit: string;
   quantity: string;
   reorderLevel: string;
+  expiresOn: string;
   unitCost: string;
   unitPrice: string;
 };
@@ -136,12 +210,15 @@ type ProductFormError =
   | "nameRequired"
   | "nameTaken"
   | "nameTooLong"
+  | "skuTooLong"
+  | "skuTaken"
   | "categoryRequired"
   | "categoryTooLong"
   | "quantityRequired"
-  | "reorderRequired"
   | "amountInvalid"
   | "wholeNumber"
+  | "tooManyDecimals"
+  | "dateInvalid"
   | "priceRequired"
   | "priceInvalid"
   | "tooBig";
@@ -156,16 +233,15 @@ export type ProductDetails = Omit<Product, "id" | "categoryId"> & {
   category: { id: string } | { newName: string };
 };
 
-/** Anything bigger is almost certainly a typing mistake. */
-export const MAX_AMOUNT = 1_000_000_000;
-
 /** The order fields appear in, so the first error found is the first one on screen. */
 export const FORM_FIELD_ORDER: ProductFormField[] = [
   "name",
+  "sku",
   "category",
   "quantity",
   "unit",
   "reorderLevel",
+  "expiresOn",
   "unitCost",
   "unitPrice",
 ];
@@ -173,11 +249,18 @@ export const FORM_FIELD_ORDER: ProductFormField[] = [
 /** Trims and turns runs of spaces into one: "  Oat   milk " -> "Oat milk". */
 const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
 
+/** True for a real calendar date written "YYYY-MM-DD" (what a date field gives). */
+function isIsoDate(text: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
 /**
  * Checks the add/edit form. Returns the errors by field, or the finished product details.
  *
- * - `otherNames`: the names of the shop's other products, so two products can't share a name
- *   (it would make search and the delete confirmation ambiguous).
+ * - `otherNames`: names of the shop's other products the screen knows about. The products API
+ *   checks against all of them too (the screen only holds one page).
  * - `categories`: the shop's categories. A typed category matching one of them (ignoring case
  *   and spacing) uses it; anything else becomes a new category.
  */
@@ -190,7 +273,11 @@ export function validateProductForm(
   const name = tidy(values.name);
   if (!name) errors.name = "nameRequired";
   else if (name.length > PRODUCT_NAME_MAX) errors.name = "nameTooLong";
-  else if (otherNames.some((other) => normalizeForSearch(other) === normalizeForSearch(name))) errors.name = "nameTaken";
+  else if (otherNames.some((other) => normalizeName(other) === normalizeName(name))) errors.name = "nameTaken";
+
+  // Barcodes are codes, not words: spaces are dropped and Arabic digits read as 0-9.
+  const sku = westernDigits(values.sku).replace(/\s+/g, "");
+  if (sku.length > SKU_MAX) errors.sku = "skuTooLong";
 
   const categoryName = tidy(values.category);
   const existingCategory = categoryName ? findCategory(categories, categoryName) : undefined;
@@ -201,23 +288,28 @@ export function validateProductForm(
   const unit: UnitId = isUnitId(values.unit) ? values.unit : "pcs";
   const mustBeWhole = WHOLE_UNITS.includes(unit);
 
-  const checkAmount = (field: "quantity" | "reorderLevel", requiredError: ProductFormError) => {
-    if (!values[field].trim()) return void (errors[field] = requiredError);
+  // Stock and reorder levels: numeric(12,3), so at most 3 decimals and below a billion.
+  const checkAmount = (field: "quantity" | "reorderLevel") => {
     const amount = parseAmount(values[field]);
     if (amount === null) errors[field] = "amountInvalid";
     else if (amount >= MAX_AMOUNT) errors[field] = "tooBig";
     else if (mustBeWhole && !Number.isInteger(amount)) errors[field] = "wholeNumber";
+    else if (decimalPlaces(amount) > AMOUNT_DECIMALS) errors[field] = "tooManyDecimals";
     return amount;
   };
-  const quantity = checkAmount("quantity", "quantityRequired");
-  const reorderLevel = checkAmount("reorderLevel", "reorderRequired");
+  const quantity = values.quantity.trim() ? checkAmount("quantity") : void (errors.quantity = "quantityRequired");
+  // The reorder level is optional: empty means "no reorder level".
+  const reorderLevel = values.reorderLevel.trim() ? checkAmount("reorderLevel") : null;
 
+  const expiresOn = values.expiresOn.trim();
+  if (expiresOn && !isIsoDate(expiresOn)) errors.expiresOn = "dateInvalid";
+
+  // Prices: numeric(14,2), so at most 2 decimals (cents) and below a trillion.
   const checkPrice = (field: "unitCost" | "unitPrice") => {
     if (!values[field].trim()) return void (errors[field] = "priceRequired");
     const price = parseAmount(values[field]);
-    // Prices have at most two decimal places (cents).
-    if (price === null || !/^\d+(\.\d{1,2})?$/.test(String(price))) errors[field] = "priceInvalid";
-    else if (price >= MAX_AMOUNT) errors[field] = "tooBig";
+    if (price === null || decimalPlaces(price) > PRICE_DECIMALS) errors[field] = "priceInvalid";
+    else if (price >= MAX_PRICE) errors[field] = "tooBig";
     return price;
   };
   const unitCost = checkPrice("unitCost");
@@ -229,10 +321,12 @@ export function validateProductForm(
     errors: null,
     product: {
       name,
+      sku: sku || null,
       category: existingCategory ? { id: existingCategory.id } : { newName: categoryName },
       unit,
       quantity: quantity as number,
-      reorderLevel: reorderLevel as number,
+      reorderLevel,
+      expiresOn: expiresOn || null,
       unitCost: unitCost as number,
       unitPrice: unitPrice as number,
     },
@@ -242,14 +336,26 @@ export function validateProductForm(
 /** The form's starting values: empty for a new product, the product's details when editing. */
 export function formValuesFor(product: Product | undefined, categories: Category[]): ProductFormValues {
   if (!product) {
-    return { name: "", category: "", unit: "pcs", quantity: "", reorderLevel: "", unitCost: "", unitPrice: "" };
+    return {
+      name: "",
+      sku: "",
+      category: "",
+      unit: "pcs",
+      quantity: "",
+      reorderLevel: "",
+      expiresOn: "",
+      unitCost: "",
+      unitPrice: "",
+    };
   }
   return {
     name: product.name,
+    sku: product.sku ?? "",
     category: categories.find((category) => category.id === product.categoryId)?.name ?? "",
     unit: product.unit,
     quantity: String(product.quantity),
-    reorderLevel: String(product.reorderLevel),
+    reorderLevel: product.reorderLevel === null ? "" : String(product.reorderLevel),
+    expiresOn: product.expiresOn ?? "",
     unitCost: String(product.unitCost),
     unitPrice: String(product.unitPrice),
   };
