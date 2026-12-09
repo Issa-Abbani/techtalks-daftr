@@ -364,6 +364,33 @@
       "emptyTitle": "No sales yet",
       "emptyLine": "Your best sellers show up here after your first sales."
     },
+    "profit": {
+      "label": "Profit this week",
+      "note": "Sales minus product costs, last 7 days, as of {time}",
+      "link": "View sales"
+    },
+    "daily": {
+      "title": "How much did you sell each day?",
+      "summary": "Last 7 days, as of {time}. Your best day was {day} ({amount}).",
+      "axis": "Sales",
+      "emptyTitle": "No sales yet",
+      "emptyLine": "Each day's sales show up here after your first sales."
+    },
+    "categories": {
+      "title": "Which categories bring in the most?",
+      "summary": "Sales in the last 7 days, as of {time}. {category} brought in the most ({amount}).",
+      "axis": "Sales",
+      "emptyTitle": "No sales yet",
+      "emptyLine": "Your categories show up here after your first sales."
+    },
+    "recent": {
+      "title": "Recent sales",
+      "link": "View all sales",
+      "emptyTitle": "No sales yet",
+      "emptyLine": "Sales you record show up here."
+    },
+    "dayHeader": "Day",
+    "categoryHeader": "Category",
     "productHeader": "Product",
     "showTable": "Show as table",
     "sampleProducts": {
@@ -599,28 +626,91 @@
       "range": "{from}–{to} of {products}"
     }
   },
-  "errorPages": {
-    "notFound": {
-      "metaTitle": "Page not found | Daftr",
-      "code": "Error 404",
-      "title": "We can't find that page",
-      "line": "The address may be mistyped, or the page may have moved. Check it, or start again from one of these.",
-      "home": "Go to the homepage",
-      "dashboard": "Open your dashboard"
+  "sales": {
+    "metaTitle": "Sales | Daftr",
+    "heading": "Sales",
+    "subheading": "Everything you sold, newest first.",
+    "record": "Record sale",
+    "listTitle": "Your sales",
+    "searchLabel": "Search sales",
+    "searchPlaceholder": "Product name",
+    "dayFilterLabel": "Day",
+    "allDays": "All days",
+    "count": {
+      "zero": "{n} sales",
+      "one": "{n} sale",
+      "two": "{n} sales",
+      "few": "{n} sales",
+      "many": "{n} sales",
+      "other": "{n} sales"
     },
-    "error": {
-      "metaTitle": "Something went wrong | Daftr",
-      "title": "Something went wrong",
-      "line": "This page ran into a problem and couldn't finish loading. Try again, or come back in a few minutes.",
-      "retry": "Try again",
-      "home": "Go to the homepage",
-      "dashboard": "Open your dashboard",
-      "codeLabel": "Error code:"
+    "columns": {
+      "time": "Time",
+      "products": "Products",
+      "total": "Total",
+      "status": "Status",
+      "actions": "Actions"
     },
-    "global": {
-      "title": "Daftr couldn't load",
-      "line": "Something went wrong while opening the app. Reload the page to try again.",
-      "retry": "Reload the page"
+    "item": "{product} ({quantity})",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "reason": "Reason: {reason}",
+    "cancelButton": "Cancel sale",
+    "cancelLabel": "Cancel the sale from {time}",
+    "unknownProduct": "Deleted product",
+    "empty": {
+      "title": "No sales yet",
+      "line": "Record your first sale to see it here."
+    },
+    "noMatch": {
+      "title": "No sales include \"{query}\"",
+      "line": "Check the spelling or try a shorter word.",
+      "button": "Clear search"
+    },
+    "form": {
+      "title": "Record sale",
+      "line": "Add each product sold. Prices come from your products; change one if you charged something else.",
+      "lineLabel": "Product {n}",
+      "productLabel": "Product",
+      "productPlaceholder": "Choose a product",
+      "quantityLabel": "Quantity",
+      "priceLabel": "Price per unit ($)",
+      "inStock": "In stock: {quantity}",
+      "remove": "Remove",
+      "removeLabel": "Remove product {n}",
+      "addLine": "Add another product",
+      "totalLabel": "Total",
+      "submit": "Record sale",
+      "cancel": "Cancel",
+      "errors": {
+        "productRequired": "Choose a product.",
+        "quantityRequired": "Enter how many were sold.",
+        "quantityInvalid": "Use a number more than 0, like 2 or 1.5.",
+        "wholeNumber": "Use a whole number, like 2.",
+        "priceRequired": "Enter a price.",
+        "priceInvalid": "Use a price of 0 or more, like 2.50.",
+        "tooBig": "That number is too big. Check it and try again."
+      }
+    },
+    "cancelDialog": {
+      "title": "Cancel the sale from {time}?",
+      "line": "It came to {total}. Its products go back into stock, and the sale stays in your list marked Cancelled.",
+      "reasonLabel": "Reason (optional)",
+      "reasonPlaceholder": "Rang up by mistake",
+      "keep": "Keep sale",
+      "confirm": "Cancel sale"
+    },
+    "close": "Close",
+    "messages": {
+      "recorded": "Sale recorded: {total}.",
+      "cancelled": "Sale from {time} cancelled. Its products are back in stock."
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}",
+      "range": "{from}–{to} of {sales}"
     }
   }
 }

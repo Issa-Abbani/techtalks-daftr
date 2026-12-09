@@ -5,14 +5,18 @@ import { ChartColumn } from "lucide-react";
 import { SampleTag } from "@/components/app/sample-tag";
 import { StatusBadge } from "@/components/app/status-badge";
 import { BarChart, type BarChartRow } from "@/components/dashboard/bar-chart";
+import { RecentSales } from "@/components/dashboard/recent-sales";
 import { RunningLowList } from "@/components/dashboard/running-low-list";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { summarizeShop } from "@/lib/dashboard";
-import { fill, formatAsOf, formatMoney, plural } from "@/lib/format";
+import { fill, formatAsOf, formatDay, formatList, formatMoney, formatPrice, formatQuantity, plural } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { hasLocale } from "@/lib/i18n-config";
 import { productsPath, salesPath } from "@/lib/routes";
+import { newestFirst, summarizeWeek } from "@/lib/sales";
 import { sampleAsOf, sampleProducts, type SampleProductId } from "@/lib/sample-dashboard";
+import { sampleProductData } from "@/lib/sample-products";
+import { sampleSales } from "@/lib/sample-sales";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/dashboard">): Promise<Metadata> {
   const { lang } = await params;
@@ -26,22 +30,41 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/dashboard"
 
 /**
  * The dashboard (the navbar's Home tab). Ledger's dashboard pattern: at most four stat cards,
- * most important first, then lists and charts, in the order of Ledger's dashboard brief:
- * - Total stock value, sold this week, products running low
+ * most important first, then lists and charts:
+ * - Total stock value, sold this week, profit this week, products running low
  * - Running low: the products to reorder, most urgent first
- * - What sold best this week? (top 5 by sales in dollars)
+ * - How much did you sell each day? (the last 7 days)
+ * - What sold best this week? (top 5 products by sales in dollars)
  * - When will each product run out? (days of stock left, Ledger's answer to "sales vs stock")
+ * - Which categories bring in the most?
+ * - Recent sales, with the way to the Sales screen
  */
 export default async function DashboardPage({ params }: PageProps<"/[lang]/dashboard">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { dashboard: t, stockStatus: statusWords } = getDictionary(lang);
+  const dict = getDictionary(lang);
+  const { dashboard: t, stockStatus: statusWords } = dict;
 
-  // Sample figures until the backend sends the shop's real stock and sales.
+  // Sample figures until the backend sends the shop's real stock and sales. The sample sales add up
+  // to the products' "sold in the last 7 days", so every number on this page agrees.
   const shop = summarizeShop(sampleProducts, sampleAsOf);
+  const catalogue = sampleProductData(dict);
+  const productById = Object.fromEntries(catalogue.products.map((product) => [product.id, product]));
+  const categoryOf = Object.fromEntries(catalogue.products.map((product) => [product.id, product.categoryId]));
+  const categoryName = Object.fromEntries(catalogue.categories.map((category) => [category.id, category.name]));
+  const week = summarizeWeek(sampleSales, categoryOf, sampleAsOf);
+
   const time = formatAsOf(lang, sampleAsOf);
   const name = (id: SampleProductId) => t.sampleProducts[id];
   const sampleTag = <SampleTag label={t.sampleData} />;
+
+  const dailyRows: BarChartRow[] = week.byDay.map(({ day, total }) => ({
+    id: day,
+    label: formatDay(lang, day, "short"),
+    value: total,
+    valueText: formatMoney(total),
+  }));
+  const bestDay = week.byDay.reduce((best, entry) => (entry.total > best.total ? entry : best), week.byDay[0]);
 
   const salesRows: BarChartRow[] = shop.topSellers.map((product) => ({
     id: product.id,
@@ -65,12 +88,38 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
     };
   });
 
+  const categoryRows: BarChartRow[] = week.byCategory.map(({ categoryId, total }) => ({
+    id: categoryId,
+    label: categoryName[categoryId] ?? categoryId,
+    value: total,
+    valueText: formatMoney(total),
+  }));
+
+  const recentRows = newestFirst(sampleSales)
+    .slice(0, 5)
+    .map((sale) => ({
+      id: sale.id,
+      time: formatAsOf(lang, new Date(sale.soldAt)),
+      items: formatList(
+        lang,
+        sale.items.map((item) => {
+          const product = productById[item.productId];
+          return fill(dict.sales.item, {
+            product: product?.name ?? dict.sales.unknownProduct,
+            quantity: product ? formatQuantity(lang, item.quantity, dict.products.units[product.unit].amount) : item.quantity,
+          });
+        })
+      ),
+      total: formatPrice(sale.total),
+      cancelled: sale.status === "void",
+    }));
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{t.heading}</h1>
 
-      {/* Stacked on phones, two per row from 640px, all three from 1024px (Ledger StatCard). */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Stacked on phones, two per row from 640px, all four from 1280px (Ledger StatCard: never more than four). */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           id="stock-value"
           label={t.stockValue.label}
@@ -82,10 +131,18 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
         <StatCard
           id="sold-this-week"
           label={t.sold.label}
-          value={formatMoney(shop.soldThisWeek)}
+          value={formatMoney(week.revenue)}
           note={fill(t.sold.note, { time })}
           tag={sampleTag}
           link={{ href: salesPath(lang), label: t.sold.link }}
+        />
+        <StatCard
+          id="profit-this-week"
+          label={t.profit.label}
+          value={formatMoney(week.profit)}
+          note={fill(t.profit.note, { time })}
+          tag={sampleTag}
+          link={{ href: salesPath(lang), label: t.profit.link }}
         />
         <StatCard
           id="low-count"
@@ -98,7 +155,7 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
       </div>
 
       {/* One column until 1280px, so charts never squeeze next to the side rail. From 1280px two
-          columns: the short list and top sellers on one side, the taller days-left chart on the other. */}
+          columns, each a stack, so a tall card on one side doesn't leave a gap on the other. */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="flex flex-col gap-6">
           <RunningLowList
@@ -113,6 +170,21 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
               statusLabel: statusWords[product.status],
             }))}
             empty={{ title: t.runningLow.emptyTitle, line: t.runningLow.emptyLine }}
+          />
+          <BarChart
+            id="daily-sales"
+            title={t.daily.title}
+            summary={
+              week.revenue > 0
+                ? fill(t.daily.summary, { time, day: formatDay(lang, bestDay.day), amount: formatMoney(bestDay.total) })
+                : ""
+            }
+            tag={sampleTag}
+            rows={week.revenue > 0 ? dailyRows : []}
+            axisTitle={t.daily.axis}
+            formatTick={formatMoney}
+            table={{ toggle: t.showTable, labelHeader: t.dayHeader, valueHeader: t.topSellers.valueHeader }}
+            empty={{ Icon: ChartColumn, title: t.daily.emptyTitle, line: t.daily.emptyLine }}
           />
           <BarChart
             id="top-sellers"
@@ -130,21 +202,47 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
             empty={{ Icon: ChartColumn, title: t.topSellers.emptyTitle, line: t.topSellers.emptyLine }}
           />
         </div>
-        <BarChart
-          id="days-left"
-          title={t.daysLeft.title}
-          summary={
-            daysRows.length > 0
-              ? fill(t.daysLeft.summary, { time, product: daysRows[0].label, days: daysRows[0].valueText })
-              : ""
-          }
-          tag={sampleTag}
-          rows={daysRows}
-          axisTitle={t.daysLeft.axis}
-          formatTick={String}
-          table={{ toggle: t.showTable, labelHeader: t.productHeader, valueHeader: t.daysLeft.valueHeader }}
-          empty={{ Icon: ChartColumn, title: t.daysLeft.emptyTitle, line: t.daysLeft.emptyLine }}
-        />
+        <div className="flex flex-col gap-6">
+          <BarChart
+            id="days-left"
+            title={t.daysLeft.title}
+            summary={
+              daysRows.length > 0
+                ? fill(t.daysLeft.summary, { time, product: daysRows[0].label, days: daysRows[0].valueText })
+                : ""
+            }
+            tag={sampleTag}
+            rows={daysRows}
+            axisTitle={t.daysLeft.axis}
+            formatTick={String}
+            table={{ toggle: t.showTable, labelHeader: t.productHeader, valueHeader: t.daysLeft.valueHeader }}
+            empty={{ Icon: ChartColumn, title: t.daysLeft.emptyTitle, line: t.daysLeft.emptyLine }}
+          />
+          <BarChart
+            id="category-sales"
+            title={t.categories.title}
+            summary={
+              categoryRows.length > 0
+                ? fill(t.categories.summary, { time, category: categoryRows[0].label, amount: categoryRows[0].valueText })
+                : ""
+            }
+            tag={sampleTag}
+            rows={categoryRows}
+            axisTitle={t.categories.axis}
+            formatTick={formatMoney}
+            table={{ toggle: t.showTable, labelHeader: t.categoryHeader, valueHeader: t.topSellers.valueHeader }}
+            empty={{ Icon: ChartColumn, title: t.categories.emptyTitle, line: t.categories.emptyLine }}
+          />
+          <RecentSales
+            id="recent-sales"
+            title={t.recent.title}
+            tag={sampleTag}
+            rows={recentRows}
+            cancelledLabel={dict.sales.cancelled}
+            link={{ href: salesPath(lang), label: t.recent.link }}
+            empty={{ title: t.recent.emptyTitle, line: t.recent.emptyLine }}
+          />
+        </div>
       </div>
     </div>
   );

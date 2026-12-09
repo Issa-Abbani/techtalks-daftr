@@ -40,7 +40,7 @@ const viewports = [
 const LG = 1024; // from here the app shows the side rail instead of the top bar and tabs
 const TOP_BAR_HEIGHT = 56;
 
-const appPages = ["dashboard", "products", "settings", "settings/profile", "settings/business"];
+const appPages = ["dashboard", "products", "sales", "settings", "settings/profile", "settings/business"];
 const authPages = ["login", "signup", "forgot-password", "verify-email"];
 
 /** Every responsiveness problem on the current page, as readable lines ("" when all is well). */
@@ -167,6 +167,42 @@ for (const lang of languages) {
         expect(box.y + box.height, "modal taller than the screen").toBeLessThanOrEqual(vp.height);
 
         // Every button and field inside can be scrolled to and fully seen.
+        for (const control of await dialog.locator("button, input, select").all()) {
+          await control.scrollIntoViewIfNeeded();
+          const r = (await control.boundingBox())!;
+          expect(r.y, "control above the screen").toBeGreaterThanOrEqual(-1);
+          expect(r.y + r.height, "control below the screen").toBeLessThanOrEqual(vp.height + 1);
+        }
+        const audit = await auditLayout(page, { minTarget: 44, scope: '[role="dialog"]' });
+        expect(audit.smallTargets).toEqual([]);
+        expect(audit.overflowingText).toEqual([]);
+
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+      }
+    });
+
+    test(`${lang} @ ${vp.width}x${vp.height}: sales modals fit and every control can be reached`, async ({ page }) => {
+      const t = dictionaries[lang].sales;
+      await page.setViewportSize(vp);
+      await page.goto(`/${lang}/sales`);
+
+      for (const open of [
+        // Record sale with two product lines, so the modal has to scroll.
+        async () => {
+          await page.getByRole("button", { name: t.record }).first().click();
+          await page.getByRole("dialog").getByRole("button", { name: t.form.addLine }).click();
+        },
+        () => page.getByRole("button", { name: new RegExp(`^${t.cancelLabel.split("{")[0]}`) }).locator("visible=true").first().click(),
+      ]) {
+        await open();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toBeVisible();
+        const box = (await dialog.boundingBox())!;
+        expect(box.x, "modal off the left edge").toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, "modal off the right edge").toBeLessThanOrEqual(vp.width);
+        expect(box.y + box.height, "modal taller than the screen").toBeLessThanOrEqual(vp.height);
+
         for (const control of await dialog.locator("button, input, select").all()) {
           await control.scrollIntoViewIfNeeded();
           const r = (await control.boundingBox())!;

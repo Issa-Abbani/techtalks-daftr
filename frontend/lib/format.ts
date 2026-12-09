@@ -60,14 +60,23 @@ export function formatQuantity(lang: Locale, n: number, forms: PluralForms) {
   return fill(forms[new Intl.PluralRules(formatLocales[lang]).select(n)], { n: quantityFormat.format(n) });
 }
 
-/** A calendar date ("YYYY-MM-DD"), such as an expiry date: "18 Dec 2026" / "18 كانون الأول 2026". */
-export function formatDate(lang: Locale, isoDate: string) {
+/**
+ * A calendar day, given as "2026-11-28": "Saturday 28 November" (long) or "Sat 28 Nov" (short).
+ * Arabic has no short forms, so both read "السبت، 28 تشرين الثاني".
+ */
+export function formatDay(lang: Locale, day: string, style: "long" | "short" = "long") {
+  const [year, month, date] = day.split("-").map(Number);
   return new Intl.DateTimeFormat(formatLocales[lang], {
+    weekday: style,
     day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC", // the date as written, wherever the device is
-  }).format(new Date(`${isoDate}T00:00:00Z`));
+    month: style,
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, date)));
+}
+
+/** A list the way the language writes it: "Tea, milk and sugar" / "شاي وحليب وسكر". */
+export function formatList(lang: Locale, items: string[]) {
+  return new Intl.ListFormat(formatLocales[lang], { type: "conjunction" }).format(items);
 }
 
 /** When numbers were true, in Lebanon's time zone: "4 Dec, 10:42" / "4 كانون الأول، 10:42". */

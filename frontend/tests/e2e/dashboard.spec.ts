@@ -1,8 +1,8 @@
 /*
  * The dashboard (/[lang]/dashboard, the navbar's Home tab).
  *
- * - Stat cards, the running-low list and both charts show the numbers worked out from the sample
- *   data, in the right order (expected values come from the same code, so they stay in sync).
+ * - Stat cards, the running-low list, the charts and recent sales show the numbers worked out from
+ *   the sample data, in the right order (expected values come from the same code, so they stay in sync).
  * - Every invented number is tagged "Sample data".
  * - Charts follow Ledger: bars reachable by keyboard with a tooltip, and "Show as table".
  * - It fits a 375px phone with 44px tap targets, and the Arabic page has no English left.
@@ -14,14 +14,23 @@ import { expect, test } from "@playwright/test";
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
 import { summarizeShop } from "../../lib/dashboard";
-import { formatMoney } from "../../lib/format";
+import { formatAsOf, formatDay, formatMoney } from "../../lib/format";
+import { newestFirst, summarizeWeek } from "../../lib/sales";
 import { sampleAsOf, sampleProducts } from "../../lib/sample-dashboard";
+import { sampleProductData } from "../../lib/sample-products";
+import { sampleSales } from "../../lib/sample-sales";
 import { stockStatus } from "../../lib/stock-status";
 import { auditLayout } from "./helpers";
 
 const dictionaries = { en, ar } as const;
 const languages = ["en", "ar"] as const;
 const shop = summarizeShop(sampleProducts, sampleAsOf);
+const catalogue = sampleProductData(en as never);
+const week = summarizeWeek(
+  sampleSales,
+  Object.fromEntries(catalogue.products.map((product) => [product.id, product.categoryId])),
+  sampleAsOf
+);
 
 for (const lang of languages) {
   const t = dictionaries[lang].dashboard;
@@ -43,10 +52,11 @@ for (const lang of languages) {
       const card = (label: string) => page.getByRole("region", { name: label, exact: true });
 
       await expect(card(t.stockValue.label)).toContainText(formatMoney(shop.stockValue));
-      await expect(card(t.sold.label)).toContainText(formatMoney(shop.soldThisWeek));
+      await expect(card(t.sold.label)).toContainText(formatMoney(week.revenue));
+      await expect(card(t.profit.label)).toContainText(formatMoney(week.profit));
       await expect(card(t.lowCount.label)).toContainText(String(shop.runningLow.length));
-      // Three stat cards + running low + two charts.
-      await expect(page.getByText(t.sampleData, { exact: true })).toHaveCount(6);
+      // Four stat cards (Ledger's most) + running low + four charts + recent sales.
+      await expect(page.getByText(t.sampleData, { exact: true })).toHaveCount(10);
 
       await card(t.lowCount.label).getByRole("link", { name: t.lowCount.link }).click();
       await expect(page).toHaveURL(new RegExp(`/${lang}/dashboard#running-low$`));
@@ -88,6 +98,31 @@ for (const lang of languages) {
       await expect(table).toBeHidden();
       await page.locator("#top-sellers summary").click();
       await expect(table.locator("tbody tr")).toHaveCount(shop.topSellers.length);
+    });
+
+    test("sales each day, sales by category, and recent sales with the way to the Sales screen", async ({ page }) => {
+      await page.goto(`/${lang}/dashboard`);
+
+      // The last 7 days, oldest first.
+      const dayBars = page.locator("#daily-sales [role=img]");
+      await expect(dayBars).toHaveCount(7);
+      await expect(dayBars.first()).toHaveAttribute(
+        "aria-label",
+        `${formatDay(lang, week.byDay[0].day, "short")}: ${formatMoney(week.byDay[0].total)}`
+      );
+
+      // Categories, biggest first.
+      const categoryBars = page.locator("#category-sales [role=img]");
+      await expect(categoryBars).toHaveCount(week.byCategory.length);
+      const topCategory = dictionaries[lang].products.sampleCategories[week.byCategory[0].categoryId as "coffee"];
+      await expect(categoryBars.first()).toHaveAttribute("aria-label", `${topCategory}: ${formatMoney(week.byCategory[0].total)}`);
+
+      // The five newest sales, and a link to all of them.
+      const recent = page.locator("#recent-sales li");
+      await expect(recent).toHaveCount(5);
+      await expect(recent.first()).toContainText(formatAsOf(lang, new Date(newestFirst(sampleSales)[0].soldAt)));
+      await page.locator("#recent-sales").getByRole("link", { name: t.recent.link }).click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/sales$`));
     });
 
     test("fits a phone", async ({ page }) => {

@@ -25,7 +25,7 @@ export const UNIT_IDS = ["pcs", "packs", "boxes", "kg", "litres"] as const;
 export type UnitId = (typeof UNIT_IDS)[number];
 
 /** Units you can only have whole amounts of: 2.5 kg makes sense, 2.5 boxes doesn't. */
-const WHOLE_UNITS: readonly UnitId[] = ["pcs", "packs", "boxes"];
+export const WHOLE_UNITS: readonly UnitId[] = ["pcs", "packs", "boxes"];
 
 /** Longest values the database accepts. */
 export const PRODUCT_NAME_MAX = 200;
@@ -232,6 +232,9 @@ export type ProductFormErrors = Partial<Record<ProductFormField, ProductFormErro
 export type ProductDetails = Omit<Product, "id" | "categoryId"> & {
   category: { id: string } | { newName: string };
 };
+
+/** Anything bigger is almost certainly a typing mistake. */
+export const MAX_AMOUNT = 1_000_000_000;
 
 /** The order fields appear in, so the first error found is the first one on screen. */
 export const FORM_FIELD_ORDER: ProductFormField[] = [
