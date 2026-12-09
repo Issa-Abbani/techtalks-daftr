@@ -9,7 +9,7 @@ import { localeNames, locales, type Locale } from "@/lib/i18n-config";
 import "./globals.css";
 
 /*
- * The 404 page for any address that matches no page, like /en/sales or /ar/typo
+ * The 404 page for any address that matches no page, like /en/more or /ar/typo
  * (Next.js "global-not-found", switched on in next.config.ts).
  *
  * Why not app/[lang]/not-found.tsx: our root layout sits inside [lang], and Next.js can't

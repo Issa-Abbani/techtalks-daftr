@@ -43,7 +43,7 @@ for (const lang of ["en", "ar"] as const) {
 }
 
 test("deeper unknown addresses and app tabs with no page yet are 404s too", async ({ page }) => {
-  for (const path of ["/en/settings/nope", "/ar/products/123/edit", "/en/sales"]) {
+  for (const path of ["/en/settings/nope", "/ar/products/123/edit", "/en/more"]) {
     expect((await page.goto(path))?.status(), path).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       (path.startsWith("/ar") ? ar : en).errorPages.notFound.title

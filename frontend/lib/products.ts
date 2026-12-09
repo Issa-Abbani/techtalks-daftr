@@ -33,7 +33,7 @@ export const SKU_MAX = 64;
 export const CATEGORY_NAME_MAX = 60;
 
 /** numeric(12,3): stock and reorder levels stay below a billion, with at most 3 decimals. */
-const MAX_AMOUNT = 1_000_000_000;
+export const MAX_AMOUNT = 1_000_000_000;
 const AMOUNT_DECIMALS = 3;
 /** numeric(14,2): prices stay below a trillion, with at most 2 decimals (cents). */
 const MAX_PRICE = 1_000_000_000_000;
@@ -232,9 +232,6 @@ export type ProductFormErrors = Partial<Record<ProductFormField, ProductFormErro
 export type ProductDetails = Omit<Product, "id" | "categoryId"> & {
   category: { id: string } | { newName: string };
 };
-
-/** Anything bigger is almost certainly a typing mistake. */
-export const MAX_AMOUNT = 1_000_000_000;
 
 /** The order fields appear in, so the first error found is the first one on screen. */
 export const FORM_FIELD_ORDER: ProductFormField[] = [

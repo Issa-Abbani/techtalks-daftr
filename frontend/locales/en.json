@@ -712,5 +712,29 @@
       "pageOf": "Page {page} of {pages}",
       "range": "{from}–{to} of {sales}"
     }
+  },
+  "errorPages": {
+    "notFound": {
+      "metaTitle": "Page not found | Daftr",
+      "code": "Error 404",
+      "title": "We can't find that page",
+      "line": "The address may be mistyped, or the page may have moved. Check it, or start again from one of these.",
+      "home": "Go to the homepage",
+      "dashboard": "Open your dashboard"
+    },
+    "error": {
+      "metaTitle": "Something went wrong | Daftr",
+      "title": "Something went wrong",
+      "line": "This page ran into a problem and couldn't finish loading. Try again, or come back in a few minutes.",
+      "retry": "Try again",
+      "home": "Go to the homepage",
+      "dashboard": "Open your dashboard",
+      "codeLabel": "Error code:"
+    },
+    "global": {
+      "title": "Daftr couldn't load",
+      "line": "Something went wrong while opening the app. Reload the page to try again.",
+      "retry": "Reload the page"
+    }
   }
 }
