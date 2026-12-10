@@ -4,8 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "npm run test:typecheck && npm run test:e2e",
-    "test:e2e": "tsx tests/e2e.ts",
+    "test": "npm run test:typecheck && npm run test:team && npm run test:inventory && npm run test:sales",
+    "test:team": "tsx tests/team.e2e.ts",
+    "test:inventory": "tsx tests/inventory.e2e.ts",
+    "test:sales": "tsx tests/sales.e2e.ts",
     "test:typecheck": "tsc -p tests",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",

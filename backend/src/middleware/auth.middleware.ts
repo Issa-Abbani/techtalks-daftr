@@ -55,3 +55,13 @@ export function requirePermission(permission: Permission): RequestHandler {
     next();
   };
 }
+
+/** Lets the request through if the user has at least one of `permissions`. */
+export function requireAnyPermission(permissions: Permission[]): RequestHandler {
+  return (_req, res, next) => {
+    if (!permissions.some((permission) => res.locals.context.permissions.includes(permission))) {
+      throw new HttpError(403, "You don't have permission to do this.", "forbidden", { permissions });
+    }
+    next();
+  };
+}

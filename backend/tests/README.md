@@ -1,10 +1,13 @@
 # Backend tests
 
-These tests cover creating a business, roles and permissions, inviting employees, and managing members.
+End-to-end tests for the backend, run against the real Supabase project.
 
 | File | What it is |
 |---|---|
-| [`e2e.ts`](e2e.ts) | End-to-end test: 57 checks run against the real Supabase project |
+| [`team.e2e.ts`](team.e2e.ts) | Businesses, roles, members and invitations: 57 checks |
+| [`inventory.e2e.ts`](inventory.e2e.ts) | Products, categories, stock, barcodes, and cost prices being the owner's alone: 38 checks |
+| [`sales.e2e.ts`](sales.e2e.ts) | Sales: record, list, search, edit, cancel, permissions: 43 checks |
+| [`harness.ts`](harness.ts) | Shared by the suites: the step runner, HTTP helpers, test users, cleanup |
 | [`tsconfig.json`](tsconfig.json) | Lets `tsc` type-check the tests with the code they import, without putting tests in `dist/` |
 
 ## Quick start
@@ -13,12 +16,14 @@ From `backend/`:
 
 ```bash
 npm install
-npm test             # type-check, then run the end-to-end test
-npm run test:e2e     # only the end-to-end test
+npm test                 # type-check, then every suite
+npm run test:team        # only businesses, roles, members and invitations
+npm run test:inventory   # only products, categories, stock and barcodes
+npm run test:sales       # only sales
 npm run test:typecheck
 ```
 
-A passing run ends with `All 57 checks passed.` and exit code 0. A failing run prints which check failed and the response it got, then exits with code 1.
+Each passing suite ends with `All <n> checks passed.` and exit code 0. A failing run prints which check failed and the response it got, then exits with code 1.
 
 ## Before you run it
 
@@ -27,16 +32,16 @@ A passing run ends with `All 57 checks passed.` and exit code 0. A failing run p
    - `SUPABASE_KEY`: the secret key, `sb_secret_...`
    - `SUPABASE_PUBLISHABLE_KEY`: `sb_publishable_...`
    - `FRONTEND_URL`
-2. **The database is up to date.** The test checks this first and stops, without creating anything, if a migration is missing. To apply migrations, run this from the repo root:
+2. **The database is up to date.** Each suite checks this first and stops, without creating anything, if a migration is missing. To apply migrations, run this from the repo root:
    ```bash
    npx supabase db push --remote
    ```
-3. You don't need to start the backend. The test starts the Express app itself on a random free port, so it won't clash with `npm run dev` on port 5000.
+3. You don't need to start the backend. Each suite starts the Express app itself on a random free port, so it won't clash with `npm run dev` on port 5000.
 
 ## What happens when it runs
 
 ```
-tests/e2e.ts
+tests/team.e2e.ts, inventory.e2e.ts, sales.e2e.ts   (using tests/harness.ts)
   ├─ starts src/app.ts on a random port
   ├─ sends HTTP requests to it, like the frontend does
   │     └─ backend → Supabase (auth, RLS policies, database functions)
@@ -47,7 +52,7 @@ The test runs against the **real Supabase project** in `.env`, not a mock, so it
 
 **Test data.** Every user it creates has an email like `e2e-<run id>-owner@example.com`. Every business is named `E2E ...`.
 
-**Cleanup.** When the run ends, it deletes the businesses it created, which also deletes their roles, invitations and members, and then deletes the test logins. This happens whether the run passed, failed or was stopped with Ctrl+C. If a run is killed hard, for example by closing the terminal, you can delete leftovers in the Supabase dashboard:
+**Cleanup.** When the run ends, it deletes the businesses it created, which also deletes their roles, invitations, members, products and sales, and then deletes the test logins. This happens whether the run passed, failed or was stopped with Ctrl+C. If a run is killed hard, for example by closing the terminal, you can delete leftovers in the Supabase dashboard:
 - **Authentication → Users:** search for `e2e-`.
 - **Table editor → organization:** names starting with `E2E`.
 
@@ -64,12 +69,12 @@ Both modes run the same database trigger with the same sign-up data. In the defa
 
 ```bash
 # PowerShell
-$env:E2E_SIGNUP_VIA_API="1"; npm run test:e2e
+$env:E2E_SIGNUP_VIA_API="1"; npm test
 # Git Bash
-E2E_SIGNUP_VIA_API=1 npm run test:e2e
+E2E_SIGNUP_VIA_API=1 npm test
 ```
 
-## What is tested
+## What is tested: team suite (`team.e2e.ts`)
 
 ### Setup
 | Check | Expected |
@@ -162,6 +167,155 @@ E2E_SIGNUP_VIA_API=1 npm run test:e2e
 | The removed employee's old token | 401/403 |
 | Delete the role once it has no members | 204, then 404 |
 
+## What is tested: inventory suite (`inventory.e2e.ts`)
+
+### Bad requests (standard error format)
+| Check | Expected |
+|---|---|
+| No token | 401 |
+| Missing fields | 400 `validation_error`, with `details` for `name`, `category`, `unit`, `unitPrice` |
+| Unknown unit; 2.5 `pcs`; a price with 3 decimals | 400 `validation_error` |
+| A category id that doesn't exist | 400 `category_not_found` |
+
+### Create: `POST /api/inventory`
+| Check | Expected |
+|---|---|
+| A product with `category: {newName}`, quantity, cost | 201 `{product, newCategory}`, product in the frontend's shape |
+| `newName` of an existing category (other case) | Reuses it: `newCategory` is `null` |
+| No `quantity` | Quantity 0, no stock movement |
+| The same name (other case and spacing) | 409 `name_taken` |
+| A barcode already on a product | 409 `sku_taken` |
+
+### Read
+| Check | Expected |
+|---|---|
+| `GET /api/inventory` | `{items, total, page, pageCount}`, sorted by name |
+| A page past the end | The last page |
+| `?search=` | Ignores hamza, accents and case; matches barcodes; `%` is not a wildcard |
+| `?categoryId=<id>` / `all` / not an id | Filtered / everything / 400 |
+| `GET /api/inventory/:id` | The product; unknown 404; malformed 400 |
+| `GET /api/inventory/:id/page` | The page it's on, or `null` |
+| `GET /api/categories` | `[{id, name}]`, by name |
+
+### Update: `PUT /api/inventory/:id`
+| Check | Expected |
+|---|---|
+| Empty body | 400, and nothing changes (it used to reset the prices) |
+| Rename without `unitCost` | Cost, price and unit kept (they used to reset to 0 and `pcs`) |
+| A new `quantity` | Recorded as an `adjustment` stock movement |
+| A product that doesn't exist | 404 |
+
+### Stock and barcodes
+| Check | Expected |
+|---|---|
+| `POST /api/inventory/stock-adjustments` without `locationId` | Uses the only location (it used to be required, with no way to get one) |
+| Positive waste; unknown product | 400 |
+| `POST /api/inventory/barcodes` twice | `2000000000022`, `2000000000039`: in order, valid EAN-13, skipping `2000000000015` already on a product |
+
+### Delete: `DELETE /api/inventory/:id`
+| Check | Expected |
+|---|---|
+| Archive | 204; gone from the list; GET and a second DELETE are 404 |
+| Its name and barcode | Free to use again |
+
+### Cost prices are the owner's alone
+| Check | Expected |
+|---|---|
+| Owner | Sees `unitCost` |
+| Manager (`products.view`, `products.edit`) and cashier (`sales.create`) | `unitCost: null` everywhere |
+| Manager sends `unitCost` | 403 `cost_owner_only` |
+| Manager saves without it | Works; the owner's cost is kept |
+| Manager changes the quantity without `stock.adjust` | 403 |
+| Manager archives without `products.delete` | 403 |
+| Cashier adds, changes stock or archives | 403; can still list categories |
+
+### Another business
+| Check | Expected |
+|---|---|
+| Lists, reads, edits or archives these products | Empty list, 404 |
+| Uses this business's category | 400 `category_not_found` |
+
+### Several locations
+| Check | Expected |
+|---|---|
+| A quantity or stock change without `locationId` | 400 `location_required` |
+| With `locationId` | Stock goes there; `quantity` is all locations together |
+
+## What is tested: sales suite (`sales.e2e.ts`)
+
+The suite adds its two products through `POST /api/inventory`: `أرز بسمتي` (kg, costs 1, sells for 2) and `Café Noir` (pcs, costs 0.50, sells for 1.25).
+
+### Setup
+| Check | Expected |
+|---|---|
+| The `sales_api` migration is applied | `sale_days()` exists |
+| *(setup)* An owner on the business plan, and the two products | |
+
+### Bad requests
+| Check | Expected |
+|---|---|
+| No token | 401 |
+| No items; quantity 0; a price with 3 decimals; a time that isn't ISO | 400 `validation_error` |
+| A product that doesn't exist | 400 `product_not_found` |
+| A time in the future | 400 `sold_at_future` |
+| After all of the above | No sale recorded, stock unchanged |
+
+### Create: `POST /api/sales`
+| Check | Expected |
+|---|---|
+| 2 kg rice at its own price + 3 café at 1 (a discount) | 201, total 7, seller, location, each line's price, cost and line total |
+| Stock | Rice −2, café −3 |
+| A sale with `soldAt` in the past | 201, at that time |
+
+### Read: `GET /api/sales`
+| Check | Expected |
+|---|---|
+| List | Newest first, with `total`, `page`, `pageCount` |
+| `?pageSize=1&page=9` | The last page (page 2), not an empty one |
+| `?search=ارز` / `?search=CAFE` / `?search=zzz` | Finds `أرز` / finds `Café` / nothing |
+| `?day=2026-12-04` | Finds the sale made at 23:30 UTC on Dec 3, which is Dec 4 in Beirut |
+| Bad `day`, `status` or `pageSize` | 400 |
+| `GET /api/sales/days` | The days with sales, newest first |
+| `GET /api/sales/:id` | The sale; an unknown id is 404; a malformed id is 400 |
+| `GET /api/sales/:id/page` | The list page the sale is on, or `null` if the filters leave it out |
+
+### Update: `PUT /api/sales/:id`
+| Check | Expected |
+|---|---|
+| New items for a sale | 200: a corrected sale with a new id and `replacesSaleId` |
+| The original | Kept, cancelled, with the reason and `replacedBySaleId` |
+| Stock | Only the corrected sale counts |
+| Time | The corrected sale keeps the original's `soldAt` |
+| Edit a cancelled sale | 400 `sale_already_void` |
+
+### Delete: `DELETE /api/sales/:id`
+| Check | Expected |
+|---|---|
+| Cancel with `{reason}` | 200: the sale, `status: "void"`, reason, who cancelled it and when |
+| Stock | Products back in stock |
+| Cancel with no body | 200 |
+| Cancel twice | 400 `sale_already_void` |
+| `?status=void` / `?status=completed` | Cancelled sales are still listed and can be filtered |
+
+### Permissions
+| Check | Expected |
+|---|---|
+| A cashier (`sales.create` only) records a sale | 201, credited to them |
+| Cost on the cashier's sale | `unitCost` is `null` for the cashier, `0.5` for the owner |
+| The cashier's list | Only their own sales; the owner's sale is 404 to them |
+| The owner's list | Includes the cashier's sale |
+| The cashier edits or cancels | 403 |
+| A member with no role lists or records sales | 403 |
+| Another business sees, edits or cancels these sales | Empty list, 404 |
+
+### Several locations
+| Check | Expected |
+|---|---|
+| *(setup)* Plus plan and a second location | |
+| A sale without `locationId` | 400 `location_required` |
+| With `locationId` | 201 at that location |
+| An unknown `locationId` | 400 `location_not_found` |
+
 ## Testing by hand
 
 Use Postman, Thunder Client, the VS Code REST Client, or `curl` in Git Bash.
@@ -186,6 +340,33 @@ Use Postman, Thunder Client, the VS Code REST Client, or `curl` in Git Bash.
 | 9 | `PATCH /api/members/<employee id>` | `{"roleId":null}` | Takes their role away |
 | 10 | `DELETE /api/members/<employee id>` | | Removes them and deletes their login |
 
+### Products by hand
+
+Use the owner's token.
+
+| # | Request | Body | Notes |
+|---|---|---|---|
+| 1 | `POST /api/inventory` | `{"name":"Rice","sku":null,"category":{"newName":"Grains"},"unit":"kg","quantity":10,"reorderLevel":2,"unitCost":1,"unitPrice":2,"expiresOn":null}` | Copy `product.id` and `newCategory.id` |
+| 2 | `GET /api/inventory` | | Add `?search=`, `?categoryId=`, `?page=`, `?pageSize=` |
+| 3 | `PUT /api/inventory/<id>` | the same body, changed | Send the whole product. Leave out `unitCost` to keep the cost, `quantity` to keep the stock |
+| 4 | `POST /api/inventory/stock-adjustments` | `{"productId":"<id>","type":"restock","quantityDelta":5}` | Types: `initial`, `restock`, `adjustment`, `waste` (negative) |
+| 5 | `POST /api/inventory/barcodes` | | A new code for a product with none |
+| 6 | `DELETE /api/inventory/<id>` | | Archives it |
+
+Only the owner may send `unitCost`, and only the owner gets a number back; everyone else gets `null`.
+
+### Sales by hand
+
+Use the owner's token, and a product id from the steps above.
+
+| # | Request | Body | Notes |
+|---|---|---|---|
+| 1 | `POST /api/sales` | `{"items":[{"productId":"<product id>","quantity":2}]}` | Uses the product's price. Add `"unitPrice": 1.5` to a line to sell at another price, `"soldAt"` for a past time |
+| 2 | `GET /api/sales` | | Add `?search=`, `?day=YYYY-MM-DD`, `?status=void`, `?page=`, `?pageSize=` |
+| 3 | `GET /api/sales/days` | | The days for the day filter |
+| 4 | `PUT /api/sales/<sale id>` | `{"items":[{"productId":"<product id>","quantity":3}],"reason":"Typo"}` | Returns the corrected sale, with a new id |
+| 5 | `DELETE /api/sales/<new sale id>` | `{"reason":"Returned"}` | Cancels it; it stays in the list as `void` |
+
 Every error has this shape:
 
 ```json
@@ -196,16 +377,17 @@ Every error has this shape:
 
 | Message | Cause | Fix |
 |---|---|---|
-| `my_context() is missing` | Migration not applied | `npx supabase db push --remote` |
+| `my_context()`, `next_barcode()` or `sale_days()` is missing | Migration not applied | `npx supabase db push --remote` |
 | `Missing Supabase environment variables` | `.env` incomplete | Fill in `backend/.env` |
 | `sign-up returned no session` | `E2E_SIGNUP_VIA_API=1` with **Confirm email** on | Unset the variable, or turn off **Confirm email** |
 | `over_email_send_rate_limit` | Same as above: Supabase tried to send confirmation emails | Same fix |
 | A 500 with `signup_failed` | The database trigger rejected the sign-up | Check Dashboard → Logs → Postgres |
+| `location_required` when recording a sale or changing stock | The business has more than one location | Send `locationId` |
 | A check expected 403 and got 200 | A permission check is missing | Check the route's `requirePermission(...)` in `src/routes/` and the RLS policy |
 
 ## Adding a check
 
-In `e2e.ts`, add a `step()` inside `run()`, in the section where it belongs:
+In `team.e2e.ts`, `inventory.e2e.ts` or `sales.e2e.ts`, add a `step()` inside `run()`, in the section where it belongs. For a new area, copy one of the suites: a suite is a `run()` function passed to `runSuite(title, { fn: "<a database function it needs>" }, run)`, and gets its own `test:` script in `package.json`.
 
 ```ts
 await step("what should happen, in plain words", async () => {
@@ -220,8 +402,9 @@ await step("what should happen, in plain words", async () => {
 | `api(method, path, { token?, body? })` | Sends a request to the backend; returns `{ status, body }` |
 | `expectStatus(res, status, code?)` | Fails with the full response body if the status or code is wrong |
 | `equal(actual, expected, label)` / `check(condition, message)` | Assertions |
+| `createOwner("who", "Business name")` | Signs up an owner with their own business and logs in; returns `{ id, email, token, orgId }` |
 | `createUser(email, metadata)` / `login(email)` | Make a test user, or get a token. Users are deleted automatically |
 | `email("who")` | A unique test email for this run |
 | `admin` | The Supabase admin client, for setup only (e.g. changing a plan). Don't use it for the thing being tested |
 
-If a step creates a business some other way, add its id to `createdOrgIds` so the cleanup deletes it.
+All helpers come from `harness.ts`. If a step creates a business some other way, pass its id to `trackOrg(id)` so the cleanup deletes it.

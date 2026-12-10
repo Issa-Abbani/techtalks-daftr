@@ -3,7 +3,8 @@ import cors from "cors";
 import authRoutes from "./routes/auth.routes.js";
 import { organizationRoutes, permissionRoutes } from "./routes/organization.routes.js";
 import { invitationRoutes, memberRoutes, roleRoutes } from "./routes/team.routes.js";
-import inventoryRoutes from "./routes/inventory.routes.js";
+import { categoryRoutes, inventoryRoutes } from "./routes/inventory.routes.js";
+import { saleRoutes } from "./routes/sales.routes.js";
 import { errorHandler, notFound } from "./middleware/error.middleware.js";
 
 const app = express();
@@ -26,6 +27,10 @@ app.use("/api/invitations", invitationRoutes);
 
 //Inventory
 app.use("/api/inventory", inventoryRoutes);
+app.use("/api/categories", categoryRoutes);
+
+//Sales
+app.use("/api/sales", saleRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
