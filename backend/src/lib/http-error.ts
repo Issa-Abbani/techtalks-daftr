@@ -21,6 +21,7 @@ const NOT_FOUND_HINTS = new Set([
   "location_not_found",
   "product_not_found",
   "sale_not_found",
+  "category_not_found",
 ]);
 
 /**

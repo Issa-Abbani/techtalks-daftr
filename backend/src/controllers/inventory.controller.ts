@@ -1,468 +1,180 @@
-import type { Request, Response, NextFunction } from "express";
-import type { PostgrestError } from "@supabase/supabase-js";
+import type { Request, Response } from "express";
 import { z } from "zod";
-import { fromPostgrestError, HttpError } from "../lib/http-error.js";
+import { idParams, parse, uuidSchema } from "../lib/validate.js";
+import {
+  adjustStock,
+  archiveProduct,
+  getProduct,
+  listCategories,
+  listProducts,
+  newBarcode,
+  pageOfProduct,
+  saveProduct,
+  UNITS,
+} from "../services/inventory.services.js";
 
-// --------------------------------------
-// Validation
-// --------------------------------------
+// Limits match the database columns: amounts numeric(12,3), prices numeric(14,2).
+const hasDecimals = (places: number) => (n: number) =>
+  Math.abs(Math.round(n * 10 ** places) - n * 10 ** places) < 1e-6;
 
-const moneySchema = z
-  .number()
-  .finite()
-  .nonnegative()
-  .max(999_999_999_999.99)
-  .refine((value) => Number(value.toFixed(2)) === value);
+const amount = z
+  .number({ error: "Enter a number." })
+  .nonnegative({ error: "Can't be negative." })
+  .lt(1e9, { error: "That number is too big." })
+  .refine(hasDecimals(3), { error: "Use at most 3 decimal places." });
 
-const quantitySchema = z
-  .number()
-  .finite()
-  .nonnegative()
-  .max(999_999_999.999)
-  .refine((value) => Number(value.toFixed(3)) === value);
+const price = z
+  .number({ error: "Enter a price." })
+  .nonnegative({ error: "A price can't be negative." })
+  .lt(1e12, { error: "That price is too big." })
+  .refine(hasDecimals(2), { error: "Use at most 2 decimal places." });
 
-const productSchema = z.object({
-  category_id: z.string().uuid().nullable().optional(),
-  sku: z.string().trim().min(1).max(64).nullable().optional(),
-  name: z.string().trim().min(1).max(200),
-  unit: z.string().trim().min(1).max(20).default("pcs"),
-  reorder_level: quantitySchema.nullable().optional(),
-  cost_price: moneySchema.default(0),
-  sell_price: moneySchema.default(0),
-  expires_at: z.iso.date().nullable().optional(),
-});
+/** Units you can only have whole amounts of: 2.5 kg makes sense, 2.5 boxes doesn't. */
+const WHOLE_UNITS = new Set(["pcs", "packs", "boxes"]);
 
-const updateProductSchema = productSchema.partial();
-const uuidSchema = z.string().uuid();
-
-const stockAdjustmentSchema = z
+// The whole product, as the product form sends it (ProductDetails in frontend/lib/products.ts).
+// There are no defaults: every save says what the product is, so nothing is reset by accident.
+const productSchema = z
   .object({
-    product_id: uuidSchema,
-    location_id: uuidSchema,
-    type: z.enum(["initial", "restock", "adjustment", "waste"]),
-    quantity_delta: z
-      .number()
-      .finite()
-      .min(-999_999_999.999)
-      .max(999_999_999.999)
-      .refine((value) => Number(value.toFixed(3)) === value)
-      .refine((value) => value !== 0),
-    reason: z.string().trim().max(300).nullable().optional(),
+    name: z
+      .string({ error: "Enter the product's name." })
+      .trim()
+      .min(1, { error: "Enter the product's name." })
+      .max(200, { error: "Use 200 characters or fewer." }),
+    sku: z
+      .string()
+      .trim()
+      .max(64, { error: "Use 64 characters or fewer." })
+      .nullable()
+      .transform((sku) => sku || null),
+    category: z.union(
+      [
+        z.object({ id: uuidSchema }).strict(),
+        z.object({
+          newName: z
+            .string()
+            .trim()
+            .min(1, { error: "Enter the category's name." })
+            .max(60, { error: "Use 60 characters or fewer." }),
+        }).strict(),
+      ],
+      { error: 'Choose a category: {"id": "..."} or {"newName": "..."}.' }
+    ),
+    unit: z.enum(UNITS, { error: `Unit must be one of: ${UNITS.join(", ")}.` }),
+    quantity: amount.optional(),
+    reorderLevel: amount.nullable(),
+    unitCost: price.optional(),
+    unitPrice: price,
+    expiresOn: z.iso.date({ error: "Use a date like 2026-12-31." }).nullable(),
+    locationId: uuidSchema.optional(),
   })
-  .superRefine(({ type, quantity_delta }, context) => {
-    if ((type === "initial" || type === "restock") && quantity_delta < 0) {
-      context.addIssue({
-        code: "custom",
-        path: ["quantity_delta"],
-        message: "Initial stock and restocks must be positive.",
-      });
-    }
-
-    if (type === "waste" && quantity_delta > 0) {
-      context.addIssue({
-        code: "custom",
-        path: ["quantity_delta"],
-        message: "Waste quantities must be negative.",
-      });
+  .superRefine((product, context) => {
+    if (!WHOLE_UNITS.has(product.unit)) return;
+    for (const field of ["quantity", "reorderLevel"] as const) {
+      const value = product[field];
+      if (value !== undefined && value !== null && !Number.isInteger(value)) {
+        context.addIssue({ code: "custom", path: [field], message: `Use a whole number for ${product.unit}.` });
+      }
     }
   });
 
-// --------------------------------------
-// Helpers
-// --------------------------------------
+const filterSchema = z.object({
+  search: z.string().max(200).optional(),
+  // "all" (or nothing) for every category, like the frontend's filter.
+  categoryId: z
+    .union([z.literal("all"), uuidSchema])
+    .optional()
+    .transform((id) => (id === "all" ? undefined : id)),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+});
 
-const getSupabase = (res: Response) => res.locals.db;
+const listSchema = filterSchema.extend({
+  page: z.coerce.number().int().min(1).default(1),
+});
 
-const getProductId = (rawId: unknown, res: Response): string | null => {
-  const validation = uuidSchema.safeParse(rawId);
-
-  if (!validation.success) {
-    res.status(400).json({ message: "Invalid product ID." });
-    return null;
-  }
-
-  return validation.data;
-};
-
-const handleDatabaseError = (error: PostgrestError, next: NextFunction) => {
-  if (error.code === "23505") {
-    return next(
-      new HttpError(
-        409,
-        "A product with this name or SKU already exists.",
-        "already_exists"
-      )
-    );
-  }
-
-  if (error.code === "23503") {
-    return next(
-      new HttpError(
-        400,
-        "Invalid category or referenced resource.",
-        "invalid_reference"
-      )
-    );
-  }
-
-  return next(fromPostgrestError(error));
-};
-
-// --------------------------------------
-// POST /api/inventory
-// Add product
-// --------------------------------------
-
-export const addProduct = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const validation = productSchema.safeParse(req.body);
-
-    if (!validation.success) {
-      return res.status(400).json({
-        message: "Invalid product data.",
-        errors: validation.error.flatten(),
-      });
+const stockChangeSchema = z
+  .object({
+    productId: uuidSchema,
+    locationId: uuidSchema.optional(),
+    type: z.enum(["initial", "restock", "adjustment", "waste"], {
+      error: "Type must be initial, restock, adjustment or waste.",
+    }),
+    quantityDelta: z
+      .number({ error: "Enter the quantity." })
+      .refine((n) => n !== 0, { error: "Enter a quantity other than 0." })
+      .refine((n) => Math.abs(n) < 1e9, { error: "That quantity is too big." })
+      .refine(hasDecimals(3), { error: "Use at most 3 decimal places." }),
+    reason: z.string().trim().max(300, { error: "Use 300 characters or fewer." }).optional(),
+  })
+  .superRefine(({ type, quantityDelta }, context) => {
+    if ((type === "initial" || type === "restock") && quantityDelta < 0) {
+      context.addIssue({ code: "custom", path: ["quantityDelta"], message: "Stock coming in must be a positive number." });
     }
-
-    const { data, error } = await getSupabase(res)
-      .from("product")
-      .insert({
-        ...validation.data,
-        org_id: res.locals.context.organization.id,
-      })
-      .select()
-      .single();
-
-    if (error) return handleDatabaseError(error, next);
-
-    return res.status(201).json({
-      message: "Product added successfully.",
-      product: data,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// --------------------------------------
-// GET /api/inventory
-// Get active products
-// --------------------------------------
-
-export const getProducts = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const searchValidation = z
-      .string()
-      .trim()
-      .max(200)
-      .safeParse(req.query.search ?? "");
-    if (!searchValidation.success) {
-      return res.status(400).json({ message: "Invalid search query." });
+    if (type === "waste" && quantityDelta > 0) {
+      context.addIssue({ code: "custom", path: ["quantityDelta"], message: "Waste must be a negative number." });
     }
-    const search = searchValidation.data;
+  });
 
-    const categoryValidation =
-      req.query.categoryId === undefined
-        ? undefined
-        : uuidSchema.safeParse(req.query.categoryId);
-    if (categoryValidation && !categoryValidation.success) {
-      return res.status(400).json({ message: "Invalid category ID." });
-    }
-    const categoryId = categoryValidation?.success
-      ? categoryValidation.data
-      : undefined;
+const params = idParams("productId");
 
-    const pageValidation = z.coerce.number().int().positive().safeParse(
-      req.query.page ?? 1
-    );
-    if (!pageValidation.success) {
-      return res.status(400).json({
-        message: "Page must be a positive integer.",
-      });
-    }
+// GET /api/inventory?page=1&pageSize=10&search=&categoryId=all|<id>
+// { items, total, page, pageCount }, products by name.
+export async function getProducts(req: Request, res: Response) {
+  const { page, pageSize, ...filter } = parse(listSchema, req.query);
+  res.json(await listProducts(res.locals.db, filter, page, pageSize));
+}
 
-    const page = pageValidation.data;
-    const pageSize = 10;
-    const offset = (page - 1) * pageSize;
-    const rangeEnd = offset + pageSize - 1;
-    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(rangeEnd)) {
-      return res.status(400).json({
-        message: "Page is too large.",
-      });
-    }
+// GET /api/inventory/:productId
+export async function getProductById(req: Request, res: Response) {
+  const { productId } = parse(params, req.params);
+  res.json(await getProduct(res.locals.db, productId));
+}
 
-    let query = getSupabase(res)
-      .from("product")
-      .select("*", { count: "exact" })
-      .is("archived_at", null)
-      .order("created_at", { ascending: false });
+// GET /api/inventory/:productId/page?pageSize=10&search=&categoryId=
+// { page: n } for the list page the product is on with these filters, or { page: null }.
+export async function getProductPage(req: Request, res: Response) {
+  const { productId } = parse(params, req.params);
+  const { pageSize, ...filter } = parse(filterSchema, req.query);
+  res.json({ page: await pageOfProduct(res.locals.db, productId, filter, pageSize) });
+}
 
-    if (search) query = query.ilike("name", `%${search}%`);
-    if (categoryId) query = query.eq("category_id", categoryId);
+// POST /api/inventory  (products.edit; stock.adjust for a quantity; owner for unitCost)
+// { product, newCategory } — newCategory is set when this save created the category.
+export async function createProduct(req: Request, res: Response) {
+  const input = parse(productSchema, req.body);
+  res.status(201).json(await saveProduct(res.locals.db, null, input));
+}
 
-    const { data, error, count } = await query.range(offset, rangeEnd);
+// PUT /api/inventory/:productId  (as POST)
+// Replaces the product. Leave out unitCost to keep the cost, quantity to keep the stock.
+export async function updateProduct(req: Request, res: Response) {
+  const { productId } = parse(params, req.params);
+  const input = parse(productSchema, req.body);
+  res.json(await saveProduct(res.locals.db, productId, input));
+}
 
-    if (error) return handleDatabaseError(error, next);
+// DELETE /api/inventory/:productId  (products.edit and products.delete)
+// Archives the product: it leaves the list, its sales stay.
+export async function deleteProduct(req: Request, res: Response) {
+  const { productId } = parse(params, req.params);
+  await archiveProduct(res.locals.db, productId);
+  res.status(204).end();
+}
 
-    const products = data ?? [];
-    const totalProducts = count ?? 0;
-    const totalPages = Math.ceil(totalProducts / pageSize);
+// POST /api/inventory/stock-adjustments  (stock.adjust)
+// { productId, type, quantityDelta, reason?, locationId? } -> the product with its new quantity.
+export async function createStockAdjustment(req: Request, res: Response) {
+  const input = parse(stockChangeSchema, req.body);
+  res.json(await adjustStock(res.locals.db, input));
+}
 
-    if (products.length === 0) {
-      return res.status(200).json({
-        products: [],
-        pagination: {
-          currentPage: page,
-          pageSize,
-          totalProducts,
-          totalPages,
-          hasNextPage: false,
-          hasPreviousPage: page > 1,
-        },
-      });
-    }
+// POST /api/inventory/barcodes  (products.edit)
+// { barcode }: one of the shop's own EAN-13 codes, never handed out before.
+export async function createBarcode(_req: Request, res: Response) {
+  res.status(201).json({ barcode: await newBarcode(res.locals.db) });
+}
 
-    const productIds = products.map((product) => product.id);
-    const categoryIds = [
-      ...new Set(
-        products
-          .map((product) => product.category_id)
-          .filter((id): id is string => id !== null)
-      ),
-    ];
-
-    const { data: stock, error: stockError } = await getSupabase(res)
-      .from("product_stock")
-      .select("product_id, location_id, quantity_on_hand, updated_at")
-      .in("product_id", productIds);
-
-    if (stockError) return handleDatabaseError(stockError, next);
-
-    let categories: { id: string; name: string }[] = [];
-    if (categoryIds.length > 0) {
-      const { data: categoryData, error: categoryError } = await getSupabase(res)
-        .from("category")
-        .select("id, name")
-        .in("id", categoryIds);
-
-      if (categoryError) return handleDatabaseError(categoryError, next);
-      categories = categoryData ?? [];
-    }
-
-    const inventory = products.map((product) => ({
-      ...product,
-      category:
-        categories.find((category) => category.id === product.category_id) ??
-        null,
-      stock: (stock ?? []).filter((item) => item.product_id === product.id),
-    }));
-
-    return res.status(200).json({
-      products: inventory,
-      pagination: {
-        currentPage: page,
-        pageSize,
-        totalProducts,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// --------------------------------------
-// GET /api/inventory/:id
-// Get one product
-// --------------------------------------
-
-export const getProductById = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const id = getProductId(req.params.id, res);
-    if (!id) return;
-
-    const { data: product, error } = await getSupabase(res)
-      .from("product")
-      .select("*")
-      .eq("id", id)
-      .is("archived_at", null)
-      .maybeSingle();
-
-    if (error) return handleDatabaseError(error, next);
-    if (!product) {
-      return res.status(404).json({ message: "Product not found." });
-    }
-
-    const { data: stock, error: stockError } = await getSupabase(res)
-      .from("product_stock")
-      .select("location_id, quantity_on_hand, updated_at")
-      .eq("product_id", id);
-
-    if (stockError) return handleDatabaseError(stockError, next);
-
-    let category = null;
-    if (product.category_id) {
-      const { data, error: categoryError } = await getSupabase(res)
-        .from("category")
-        .select("id, name")
-        .eq("id", product.category_id)
-        .maybeSingle();
-
-      if (categoryError) return handleDatabaseError(categoryError, next);
-      category = data;
-    }
-
-    return res.status(200).json({
-      product: {
-        ...product,
-        category,
-        stock: stock ?? [],
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// --------------------------------------
-// PATCH /api/inventory/:id
-// Update product
-// --------------------------------------
-
-export const updateProduct = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const validation = updateProductSchema.safeParse(req.body);
-
-    if (!validation.success) {
-      return res.status(400).json({
-        message: "Invalid product data.",
-        errors: validation.error.flatten(),
-      });
-    }
-
-    if (Object.keys(validation.data).length === 0) {
-      return res.status(400).json({
-        message: "Provide at least one field to update.",
-      });
-    }
-
-    const id = getProductId(req.params.id, res);
-    if (!id) return;
-
-    const { data, error } = await getSupabase(res)
-      .from("product")
-      .update(validation.data)
-      .eq("id", id)
-      .is("archived_at", null)
-      .select()
-      .maybeSingle();
-
-    if (error) return handleDatabaseError(error, next);
-    if (!data) {
-      return res.status(404).json({ message: "Product not found." });
-    }
-
-    return res.status(200).json({
-      message: "Product updated successfully.",
-      product: data,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// --------------------------------------
-// POST /api/inventory/stock-adjustments
-// Adjust stock through the database function
-// --------------------------------------
-
-export const adjustStock = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const validation = stockAdjustmentSchema.safeParse(req.body);
-
-    if (!validation.success) {
-      return res.status(400).json({
-        message: "Invalid stock adjustment.",
-        errors: validation.error.flatten(),
-      });
-    }
-
-    const { product_id, location_id, type, quantity_delta, reason } =
-      validation.data;
-    const { error } = await getSupabase(res).rpc("adjust_stock", {
-      p_location_id: location_id,
-      p_product_id: product_id,
-      p_type: type,
-      p_quantity_delta: quantity_delta,
-      p_reason: reason ?? null,
-    });
-
-    if (error) return handleDatabaseError(error, next);
-
-    return res.status(200).json({
-      message: "Stock adjusted successfully.",
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// --------------------------------------
-// DELETE /api/inventory/:id
-// Archive product
-// --------------------------------------
-
-export const deleteProduct = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const id = getProductId(req.params.id, res);
-    if (!id) return;
-
-    const { data, error } = await getSupabase(res)
-      .from("product")
-      .update({ archived_at: new Date().toISOString() })
-      .eq("id", id)
-      .is("archived_at", null)
-      .select("id, name, archived_at")
-      .maybeSingle();
-
-    if (error) return handleDatabaseError(error, next);
-    if (!data) {
-      return res.status(404).json({
-        message: "Product not found or already archived.",
-      });
-    }
-
-    return res.status(200).json({
-      message: "Product archived successfully.",
-      product: data,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+// GET /api/categories
+export async function getCategories(_req: Request, res: Response) {
+  res.json(await listCategories(res.locals.db));
+}

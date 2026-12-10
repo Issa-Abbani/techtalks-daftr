@@ -1,76 +1,44 @@
-
-import { Router, type RequestHandler } from "express";
-import type { Permission } from "../lib/context.js";
-import { HttpError } from "../lib/http-error.js";
+import { Router } from "express";
 import {
-  loadContext,
-  requireAuth,
-  requirePermission,
-} from "../middleware/auth.middleware.js";
-
-import {
-  adjustStock,
-  addProduct,
-  getProducts,
-  getProductById,
-  updateProduct,
+  createBarcode,
+  createProduct,
+  createStockAdjustment,
   deleteProduct,
+  getCategories,
+  getProductById,
+  getProductPage,
+  getProducts,
+  updateProduct,
 } from "../controllers/inventory.controller.js";
+import { loadContext, requireAnyPermission, requireAuth, requirePermission } from "../middleware/auth.middleware.js";
 
-const router = Router();
+// Cashiers (sales.create) and stock keepers (stock.adjust) need to see products too.
+const canSeeProducts = requireAnyPermission(["products.view", "sales.create", "stock.adjust"]);
+// Saving reads the product back, so editors must be able to see products as well.
+const canEditProducts = [requirePermission("products.edit"), canSeeProducts];
 
-const requireAnyPermission = (...permissions: Permission[]): RequestHandler =>
-  (_req, res, next) => {
-    if (permissions.some((permission) => res.locals.context.permissions.includes(permission))) {
-      return next();
-    }
-
-    return next(
-      new HttpError(
-        403,
-        "You don't have permission to perform this action.",
-        "forbidden",
-        { permissions }
-      )
-    );
-  };
-
-const canReadInventory = requireAnyPermission(
-  "products.view",
-  "sales.create",
-  "stock.adjust"
-);
-const canEditProducts = [
-  requirePermission("products.edit"),
-  canReadInventory,
-];
-
-router.use(requireAuth, loadContext);
-
-// Create
-router.post("/", ...canEditProducts, addProduct);
+export const inventoryRoutes = Router();
+inventoryRoutes.use(requireAuth, loadContext);
 
 // Read
-router.get("/", canReadInventory, getProducts);
-router.get("/:id", canReadInventory, getProductById);
+inventoryRoutes.get("/", canSeeProducts, getProducts);
+inventoryRoutes.get("/:productId", canSeeProducts, getProductById);
+inventoryRoutes.get("/:productId/page", canSeeProducts, getProductPage);
 
-// Stock is written through adjust_stock(), never directly to product_stock.
-router.post(
-  "/stock-adjustments",
-  requirePermission("stock.adjust"),
-  adjustStock
-);
+// Create and update. A quantity also needs stock.adjust and a cost needs the
+// owner: the database checks both.
+inventoryRoutes.post("/", ...canEditProducts, createProduct);
+inventoryRoutes.put("/:productId", ...canEditProducts, updateProduct);
 
-// Update
-router.patch("/:id", ...canEditProducts, updateProduct);
+// Delete (archives). The database also requires products.delete to archive.
+inventoryRoutes.delete("/:productId", ...canEditProducts, requirePermission("products.delete"), deleteProduct);
 
-// Delete (archive)
-router.delete(
-  "/:id",
-  requirePermission("products.edit"),
-  canReadInventory,
-  requirePermission("products.delete"),
-  deleteProduct
-);
+// Stock changes go through adjust_stock(), never straight to product_stock.
+inventoryRoutes.post("/stock-adjustments", requirePermission("stock.adjust"), canSeeProducts, createStockAdjustment);
 
-export default router;
+// The shop's own barcodes, for products that have none.
+inventoryRoutes.post("/barcodes", ...canEditProducts, createBarcode);
+
+export const categoryRoutes = Router();
+categoryRoutes.use(requireAuth, loadContext);
+categoryRoutes.get("/", canSeeProducts, getCategories);
