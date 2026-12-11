@@ -166,6 +166,7 @@ function SaleLineRow({ lang, line, product, errors, strings, units, onChange, on
             autoComplete="off"
             dir="ltr"
             className={cn(inputClass, "rtl:text-end")}
+            disabled={true}
           />
         </div>
 
