@@ -33,6 +33,11 @@ export function salesPath(lang: Locale) {
   return `/${lang}/sales`;
 }
 
+/** The checkout where a sale is rung up, e.g. "/en/sales/new". */
+export function newSalePath(lang: Locale) {
+  return `/${lang}/sales/new`;
+}
+
 /** The "More" tab on phones: settings, help and log out, e.g. "/en/more". */
 export function morePath(lang: Locale) {
   return `/${lang}/more`;

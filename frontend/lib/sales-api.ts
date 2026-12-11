@@ -1,4 +1,4 @@
-import type { Product } from "@/lib/products";
+import { filterProducts, sortByName, ALL_CATEGORIES, type Product } from "@/lib/products";
 import {
   daysWithSales,
   filterSales,
@@ -14,13 +14,16 @@ import {
  * way as lib/products-api.ts): the screen asks for one page of sales at a time (10 per page),
  * and recording or cancelling a sale goes through here too.
  *
- * The backend has no sales API yet, so createSampleSalesApi() keeps the shop's sales and stock
- * in memory (they reset when the page reloads). When the API exists, write a version of SalesApi
- * that calls the database's record_sale and void_sale; the screen won't need to change.
+ * The screens aren't connected to the backend's /api/sales yet, so createSampleSalesApi() keeps
+ * the shop's sales and stock in memory (they reset when the page reloads). To connect them, write
+ * a version of SalesApi that calls the backend; the screens won't need to change.
  */
 
 /** How many sales one page shows (and one request fetches). */
 export const SALES_PAGE_SIZE = 10;
+
+/** How many products the checkout's search shows at once. */
+export const PRODUCT_MATCHES = 8;
 
 export type SaleQuery = {
   /** 1 for the first page. Pages past the end come back as the last page. */
@@ -45,6 +48,12 @@ export type SalesApi = {
   listDays(): Promise<string[]>;
   /** The products you can sell, with what's in stock now. */
   listProducts(): Promise<Product[]>;
+  /**
+   * The shop's products whose name or barcode contains the search text, sorted by name, at most
+   * PRODUCT_MATCHES: the choices under the checkout's scan box. A sale can only include these,
+   * never a product that isn't in your products. (Backend: GET /api/inventory?search=…&pageSize=8.)
+   */
+  findProducts(search: string): Promise<Product[]>;
   /** Records a sale and takes its items out of stock, like the database's record_sale. */
   recordSale(items: NewSaleItem[], soldAt: string): Promise<Sale>;
   /** Cancels a sale and puts its items back in stock, like the database's void_sale. */
@@ -71,8 +80,10 @@ export function pageOfSales(sales: Sale[], query: SaleQuery, productNames: Recor
 
 const copySale = (sale: Sale): Sale => ({ ...sale, items: sale.items.map((item) => ({ ...item })) });
 
-/** The in-memory stand-in for the sales API, starting from `seed`. */
-export function createSampleSalesApi(seed: { sales: Sale[]; products: Product[] }): SalesApi {
+type SampleSeed = { sales: Sale[]; products: Product[] };
+
+/** The in-memory stand-in for the sales API, starting from `seed`. `lang` sorts product names. */
+export function createSampleSalesApi(seed: SampleSeed, lang: string): SalesApi {
   let sales = seed.sales.map(copySale);
   let products = seed.products.map((product) => ({ ...product }));
   let nextId = 1;
@@ -99,6 +110,13 @@ export function createSampleSalesApi(seed: { sales: Sale[]; products: Product[] 
 
     async listProducts() {
       return products.map((product) => ({ ...product }));
+    },
+
+    async findProducts(search) {
+      if (search.trim() === "") return [];
+      return sortByName(filterProducts(products, search, ALL_CATEGORIES), lang)
+        .slice(0, PRODUCT_MATCHES)
+        .map((product) => ({ ...product }));
     },
 
     async recordSale(items, soldAt) {
@@ -133,4 +151,20 @@ export function createSampleSalesApi(seed: { sales: Sale[]; products: Product[] 
       return index === -1 ? null : Math.floor(index / SALES_PAGE_SIZE) + 1;
     },
   };
+}
+
+// One sample shop per language for the whole visit, so a sale recorded on the New sale page is
+// still in the Sales list when you go back to it. Reloading the page starts again from the seed.
+const sampleApis = new Map<string, SalesApi>();
+
+/** The in-memory sales API that the Sales and New sale pages share in this browser tab. */
+export function sampleSalesApi(seed: SampleSeed, lang: string): SalesApi {
+  // On the server, every visit starts fresh: nothing is kept between one visitor and the next.
+  if (typeof window === "undefined") return createSampleSalesApi(seed, lang);
+  let api = sampleApis.get(lang);
+  if (!api) {
+    api = createSampleSalesApi(seed, lang);
+    sampleApis.set(lang, api);
+  }
+  return api;
 }

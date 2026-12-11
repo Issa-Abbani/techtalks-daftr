@@ -8,7 +8,7 @@
  * - tap targets at least 44px on touch-size screens, 24px on desktop
  * - the language switcher and light/dark button are there, and the app's top bar stays one row
  * Plus: the switcher keeps you on the same page, the theme choice carries across pages, and the
- * products modals fit small and landscape phones.
+ * products and sales modals, and the New sale page with products in it, fit small and landscape phones.
  */
 
 import { expect, test, type Page } from "@playwright/test";
@@ -40,7 +40,7 @@ const viewports = [
 const LG = 1024; // from here the app shows the side rail instead of the top bar and tabs
 const TOP_BAR_HEIGHT = 56;
 
-const appPages = ["dashboard", "products", "sales", "settings", "settings/profile", "settings/business"];
+const appPages = ["dashboard", "products", "sales", "sales/new", "settings", "settings/profile", "settings/business"];
 const authPages = ["login", "signup", "forgot-password", "verify-email"];
 
 /** Every responsiveness problem on the current page, as readable lines ("" when all is well). */
@@ -182,40 +182,48 @@ for (const lang of languages) {
       }
     });
 
-    test(`${lang} @ ${vp.width}x${vp.height}: sales modals fit and every control can be reached`, async ({ page }) => {
+    test(`${lang} @ ${vp.width}x${vp.height}: the cancel-sale modal fits and every control can be reached`, async ({ page }) => {
       const t = dictionaries[lang].sales;
       await page.setViewportSize(vp);
       await page.goto(`/${lang}/sales`);
 
-      for (const open of [
-        // Record sale with two product lines, so the modal has to scroll.
-        async () => {
-          await page.getByRole("button", { name: t.record }).first().click();
-          await page.getByRole("dialog").getByRole("button", { name: t.form.addLine }).click();
-        },
-        () => page.getByRole("button", { name: new RegExp(`^${t.cancelLabel.split("{")[0]}`) }).locator("visible=true").first().click(),
-      ]) {
-        await open();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog).toBeVisible();
-        const box = (await dialog.boundingBox())!;
-        expect(box.x, "modal off the left edge").toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width, "modal off the right edge").toBeLessThanOrEqual(vp.width);
-        expect(box.y + box.height, "modal taller than the screen").toBeLessThanOrEqual(vp.height);
+      await page.getByRole("button", { name: new RegExp(`^${t.cancelLabel.split("{")[0]}`) }).locator("visible=true").first().click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      const box = (await dialog.boundingBox())!;
+      expect(box.x, "modal off the left edge").toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, "modal off the right edge").toBeLessThanOrEqual(vp.width);
+      expect(box.y + box.height, "modal taller than the screen").toBeLessThanOrEqual(vp.height);
 
-        for (const control of await dialog.locator("button, input, select").all()) {
-          await control.scrollIntoViewIfNeeded();
-          const r = (await control.boundingBox())!;
-          expect(r.y, "control above the screen").toBeGreaterThanOrEqual(-1);
-          expect(r.y + r.height, "control below the screen").toBeLessThanOrEqual(vp.height + 1);
-        }
-        const audit = await auditLayout(page, { minTarget: 44, scope: '[role="dialog"]' });
-        expect(audit.smallTargets).toEqual([]);
-        expect(audit.overflowingText).toEqual([]);
-
-        await page.keyboard.press("Escape");
-        await expect(dialog).toBeHidden();
+      for (const control of await dialog.locator("button, input, select, textarea").all()) {
+        await control.scrollIntoViewIfNeeded();
+        const r = (await control.boundingBox())!;
+        expect(r.y, "control above the screen").toBeGreaterThanOrEqual(-1);
+        expect(r.y + r.height, "control below the screen").toBeLessThanOrEqual(vp.height + 1);
       }
+      const audit = await auditLayout(page, { minTarget: 44, scope: '[role="dialog"]' });
+      expect(audit.smallTargets).toEqual([]);
+      expect(audit.overflowingText).toEqual([]);
+
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    });
+
+    test(`${lang} @ ${vp.width}x${vp.height}: the New sale page with products in it fits`, async ({ page }) => {
+      const t = dictionaries[lang].sales.checkout;
+      await page.setViewportSize(vp);
+      await page.goto(`/${lang}/sales/new`);
+
+      // Two products (water and croissant, by barcode) and the time field open.
+      const finder = page.getByRole("combobox", { name: t.finderLabel });
+      for (const code of ["5280000010031", "2000000000015"]) {
+        await finder.fill(code);
+        await finder.press("Enter");
+      }
+      await expect(page.locator("[data-line]")).toHaveCount(2);
+      await page.getByRole("button", { name: t.changeTime }).click();
+
+      expect(await problemsOnPage(page, `/${lang}/sales/new with products`, vp.width)).toEqual([]);
     });
   }
 }

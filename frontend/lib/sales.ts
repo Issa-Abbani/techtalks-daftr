@@ -1,10 +1,10 @@
-import { MAX_AMOUNT, WHOLE_UNITS, normalizeForSearch, parseAmount, type Product } from "@/lib/products";
+import { MAX_AMOUNT, WHOLE_UNITS, normalizeForSearch, parseAmount, westernDigits, type Product } from "@/lib/products";
 
 /*
  * The rules behind the Sales screen and the dashboard's sales numbers: what a sale is, how search
- * and the day filter pick sales, how the "Record sale" form is checked, and a week's totals.
+ * and the day filter pick sales, how the checkout (the New sale page) works, and a week's totals.
  * Pure functions with no React and no wording: the screen turns the error codes below into
- * sentences from the locale files ("sales.form.errors").
+ * sentences from the locale files ("sales.checkout.errors").
  *
  * The shapes follow the database (supabase/migrations/..._tables.sql and ..._stock_and_sales.sql):
  * a sale has items (product, quantity, price per unit, and what one unit cost the shop), a total
@@ -90,13 +90,13 @@ export function filterSales(sales: Sale[], query: string, day: DayFilter, produc
   );
 }
 
-/* ---------- The "Record sale" form ---------- */
+/* ---------- Checking a sale's lines ---------- */
 
-/** One product line of the form, as typed. */
+/** One product line of the sale being rung up, as typed. */
 export type SaleLineValues = { productId: string; quantity: string; unitPrice: string };
 export type SaleLineField = keyof SaleLineValues;
 
-/** Why a field was rejected. Each maps to a sentence in "sales.form.errors". */
+/** Why a field was rejected. Each maps to a sentence in "sales.checkout.errors". */
 type SaleLineError =
   | "productRequired"
   | "quantityRequired"
@@ -117,7 +117,7 @@ export const SALE_LINE_FIELDS: SaleLineField[] = ["productId", "quantity", "unit
 const isBlank = (line: SaleLineValues) => !line.productId && !line.quantity.trim() && !line.unitPrice.trim();
 
 /**
- * Checks the form's product lines. Returns the errors of each line (in the same order), or the
+ * Checks the sale's product lines. Returns the errors of each line (in the same order), or the
  * items to sell. Untouched lines are skipped, but a sale needs at least one product.
  * Like the database: quantities above 0, prices of 0 or more with at most two decimals.
  */
@@ -162,6 +162,62 @@ export function validateSaleLines(
   });
 
   return errors.some((lineErrors) => Object.keys(lineErrors).length > 0) ? { errors } : { errors: null, items };
+}
+
+/* ---------- The checkout (the New sale page) ---------- */
+
+/** A price as the form shows it: "2.50" rather than "2.5", and "3" for whole dollars. */
+export function priceText(price: number) {
+  return Number.isInteger(price) ? String(price) : price.toFixed(2);
+}
+
+/** The quantity after + (1) or − (−1). It never goes below 1; to sell less, type it (0.5 kg). */
+export function stepQuantity(quantity: string, step: 1 | -1) {
+  const current = parseAmount(quantity);
+  if (current === null) return "1";
+  // Rounded to the database's 3 decimals, so 0.1 + 1 stays 1.1 and not 1.0999999.
+  return String(Math.max(1, Math.round((current + step) * 1000) / 1000));
+}
+
+/**
+ * Adds one of a product to the sale being rung up. A product already in the sale gets 1 more on
+ * its line, so scanning the same thing twice sells two. A new product gets its own line at the
+ * top, right under the scan box where the person is looking, priced from the product.
+ */
+export function addToSale(lines: SaleLineValues[], product: Product): SaleLineValues[] {
+  const line = lines.find((candidate) => candidate.productId === product.id);
+  if (!line) return [{ productId: product.id, quantity: "1", unitPrice: priceText(product.unitPrice) }, ...lines];
+  return lines.map((candidate) => (candidate === line ? { ...line, quantity: stepQuantity(line.quantity, 1) } : candidate));
+}
+
+/**
+ * The product whose barcode is exactly `code`, if one of these has it. A scanner types the whole
+ * code, so part of a code is no match. Arabic digits count as the same digits.
+ */
+export function productWithCode(products: Product[], code: string) {
+  const wanted = westernDigits(code.trim());
+  return wanted === "" ? undefined : products.find((product) => product.sku === wanted);
+}
+
+/** A time the way a date-and-time field holds it, in the phone's own time: "2026-12-11T09:30". */
+export function dateTimeValue(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Why the time in "Change time" was rejected. Each maps to a sentence in "sales.checkout.errors". */
+export type SaleTimeError = "timeRequired" | "timeFuture";
+
+/**
+ * Checks the time typed in "Change time" (a value like "2026-12-11T09:30", in the phone's own
+ * time) and returns it as an ISO time for the database's sold_at. Like record_sale, a sale
+ * can't be in the future.
+ */
+export function checkSaleTime(value: string, now: Date): { error: SaleTimeError } | { error: null; soldAt: string } {
+  const time = new Date(value);
+  if (!value || Number.isNaN(time.getTime())) return { error: "timeRequired" };
+  if (time > now) return { error: "timeFuture" };
+  return { error: null, soldAt: time.toISOString() };
 }
 
 /* ---------- A week of sales, for the dashboard ---------- */
