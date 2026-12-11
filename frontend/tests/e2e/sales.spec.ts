@@ -1,15 +1,17 @@
 /*
  * The Sales screen (/[lang]/sales, the navbar's Sales tab).
  *
- * - The rules on their own: sale totals, the "Record sale" form checks, Lebanese calendar days,
- *   search, the sales API (10 per page, stock going down and back up), and that the sample sales
- *   add up to the dashboard's weekly figures.
+ * - The rules on their own: sale totals, the sale line checks, Lebanese calendar days, search,
+ *   the sales API (10 per page, stock going down and back up, product search), the checkout
+ *   (scanning, + and −, barcodes, the sale time), and that the sample sales add up to the
+ *   dashboard's weekly figures.
  * - The list: newest first, 10 per page, "1–10 of 219 sales", Next.
  * - Search by product and the day filter, with the "no match" state.
- * - Recording a sale through the modal: errors, two products, the running total, the message,
- *   the new sale first in the list, and the stock it took. Cancelling a sale: Enter in the reason
- *   doesn't cancel; the sale stays in the list, marked Cancelled.
- * - Phones: cards, the Sales tab marked, 44px tap targets. The Arabic page has no English.
+ * - Recording a sale on the New sale page (/[lang]/sales/new): scanning a barcode twice, an
+ *   unknown code, search and pick, errors, the total, the message, the new sale first in the
+ *   list, and the stock it took. Cancelling a sale: Enter in the reason doesn't cancel; the sale
+ *   stays in the list, marked Cancelled.
+ * - Phones: cards, the Sales tab marked, 44px tap targets. The Arabic pages have no English.
  * Expected values come from the same code the page uses, so the tests stay in sync with it.
  */
 
@@ -19,17 +21,24 @@ import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
 import { summarizeShop } from "../../lib/dashboard";
 import { fill, formatAsOf, formatPrice, formatQuantity, plural } from "../../lib/format";
+import { sortByName } from "../../lib/products";
 import {
   ALL_DAYS,
+  addToSale,
+  checkSaleTime,
+  dateTimeValue,
   dayOf,
   daysWithSales,
   filterSales,
   newestFirst,
+  priceText,
+  productWithCode,
   saleTotal,
+  stepQuantity,
   summarizeWeek,
   validateSaleLines,
 } from "../../lib/sales";
-import { SALES_PAGE_SIZE, createSampleSalesApi } from "../../lib/sales-api";
+import { PRODUCT_MATCHES, SALES_PAGE_SIZE, createSampleSalesApi } from "../../lib/sales-api";
 import { sampleAsOf, sampleProducts } from "../../lib/sample-dashboard";
 import { sampleProductData } from "../../lib/sample-products";
 import { sampleSales } from "../../lib/sample-sales";
@@ -47,7 +56,7 @@ test.describe("rules", () => {
     expect(saleTotal([])).toBe(0);
   });
 
-  test("the Record sale form checks each line and skips untouched ones", () => {
+  test("a sale's lines are checked one by one, and untouched ones skipped", () => {
     const products = productsFor("en");
     expect(validateSaleLines([{ productId: "", quantity: "", unitPrice: "" }], products)).toEqual({
       errors: [{ productId: "productRequired" }],
@@ -98,7 +107,7 @@ test.describe("rules", () => {
   });
 
   test("the sales API: newest first, 10 per page; recording takes stock out, cancelling puts it back", async () => {
-    const api = createSampleSalesApi({ sales: sampleSales, products: productsFor("en") });
+    const api = createSampleSalesApi({ sales: sampleSales, products: productsFor("en") }, "en");
     const first = await api.listSales({ page: 1, search: "", day: ALL_DAYS });
     expect(first.total).toBe(sampleSales.length);
     expect(first.items.map((sale) => sale.id)).toEqual(newestFirst(sampleSales).slice(0, SALES_PAGE_SIZE).map((sale) => sale.id));
@@ -116,6 +125,53 @@ test.describe("rules", () => {
     expect(cancelled.voidReason).toBe("Wrong item");
     expect(await stock()).toBe(before);
     await expect(api.cancelSale(sale.id, "")).rejects.toThrow();
+  });
+
+  test("the checkout: scanning adds 1, a new product goes on top, + and − never go below 1", () => {
+    const products = productsFor("en");
+    const croissant = products.find((product) => product.id === "croissant")!;
+    const milk = products.find((product) => product.id === "milk")!;
+
+    let lines = addToSale([], croissant);
+    expect(lines).toEqual([{ productId: "croissant", quantity: "1", unitPrice: priceText(croissant.unitPrice) }]);
+    lines = addToSale(lines, milk);
+    expect(lines.map((line) => line.productId)).toEqual(["milk", "croissant"]);
+    lines = addToSale(lines, croissant); // scanned again: 2, and it keeps its place
+    expect(lines.map((line) => [line.productId, line.quantity])).toEqual([["milk", "1"], ["croissant", "2"]]);
+
+    expect(priceText(2.5)).toBe("2.50");
+    expect(priceText(3)).toBe("3");
+    expect(stepQuantity("1.5", 1)).toBe("2.5");
+    expect(stepQuantity("0.1", 1)).toBe("1.1");
+    expect(stepQuantity("1", -1)).toBe("1");
+    expect(stepQuantity("abc", 1)).toBe("1");
+  });
+
+  test("the checkout: a scanned code must be a product's whole barcode", async () => {
+    const products = productsFor("en");
+    const water = products.find((product) => product.id === "water")!;
+    expect(productWithCode(products, ` ${water.sku} `)).toBe(water);
+    expect(productWithCode(products, water.sku!.replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]))).toBe(water);
+    expect(productWithCode(products, water.sku!.slice(0, 6))).toBeUndefined();
+    expect(productWithCode(products, "")).toBeUndefined();
+
+    // Search finds the shop's own products by name or barcode, a few at a time, sorted by name.
+    const api = createSampleSalesApi({ sales: sampleSales, products }, "en");
+    expect(await api.findProducts("   ")).toEqual([]);
+    expect((await api.findProducts(water.sku!)).map((product) => product.id)).toEqual(["water"]);
+    const milks = await api.findProducts("MILK");
+    expect(milks.length).toBeGreaterThan(1);
+    expect(milks.length).toBeLessThanOrEqual(PRODUCT_MATCHES);
+    expect(milks.map((product) => product.name)).toEqual(sortByName(milks, "en").map((product) => product.name));
+  });
+
+  test("the checkout: a changed sale time can't be empty or in the future", () => {
+    const now = new Date(2026, 11, 11, 9, 30, 45); // 11 Dec 2026, 09:30:45 on the phone
+    expect(dateTimeValue(now)).toBe("2026-12-11T09:30");
+    expect(checkSaleTime("", now)).toEqual({ error: "timeRequired" });
+    expect(checkSaleTime("2026-12-11T09:31", now)).toEqual({ error: "timeFuture" });
+    expect(checkSaleTime("2026-12-11T09:30", now)).toEqual({ error: null, soldAt: new Date(2026, 11, 11, 9, 30).toISOString() });
+    expect(checkSaleTime("2026-12-10T18:05", now).error).toBeNull();
   });
 });
 
@@ -170,56 +226,83 @@ for (const lang of languages) {
   test.describe(`${lang}: recording and cancelling`, () => {
     test.use({ viewport: { width: 1280, height: 900 } });
 
-    test("record a sale: errors, two products, the total, then it's first in the list and stock went down", async ({ page }) => {
+    test("record a sale on the New sale page: scan, search, errors, then it's first in the list and stock went down", async ({ page }) => {
+      const c = t.checkout;
+      const pcs = dictionaries[lang].products.units.pcs.amount;
+      const water = productsFor(lang).find((candidate) => candidate.id === "water")!;
+      const croissant = productsFor(lang).find((candidate) => candidate.id === "croissant")!;
+
       await page.goto(`/${lang}/sales`);
-      await page.getByRole("button", { name: t.record }).first().click();
-      const dialog = page.getByRole("dialog", { name: t.form.title });
-      const lines = dialog.locator("fieldset");
-      const product = (n: number) => lines.nth(n).getByLabel(t.form.productLabel, { exact: true });
-      const quantity = (n: number) => lines.nth(n).getByLabel(t.form.quantityLabel);
-      await expect(product(0)).toBeFocused();
+      await page.getByRole("link", { name: t.record }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/sales/new$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.heading);
+      const finder = page.getByRole("combobox", { name: c.finderLabel });
+      await expect(finder).toBeFocused();
+      const submit = page.getByRole("button", { name: c.submit });
+      const lines = page.locator("[data-line]");
+      const quantity = (name: string) => page.getByLabel(fill(c.quantityLabel, { product: name }), { exact: true });
 
-      // Nothing picked: the error sits under the product list, and focus goes there.
-      await dialog.getByRole("button", { name: t.form.submit }).click();
-      await expect(dialog.getByText(t.form.errors.productRequired)).toBeVisible();
-      await expect(product(0)).toBeFocused();
+      // An empty sale: the error sits under the scan box, and focus goes there.
+      await submit.click();
+      await expect(page.getByText(c.errors.saleEmpty)).toBeVisible();
+      await expect(finder).toBeFocused();
 
-      // Picking a product fills in its price and a quantity of 1.
-      await product(0).selectOption("croissant");
-      await expect(lines.nth(0).getByLabel(t.form.priceLabel)).toHaveValue("2.50");
-      await expect(quantity(0)).toHaveValue("1");
+      // A scanner types the barcode, then Enter. Two quick scans of the same product make 2.
+      await finder.fill(water.sku!);
+      await finder.press("Enter");
+      await finder.fill(water.sku!);
+      await finder.press("Enter");
+      await expect(lines).toHaveCount(1);
+      await expect(quantity(water.name)).toHaveValue("2");
+      await expect(page.getByText(fill(c.added, { product: water.name, quantity: formatQuantity(lang, 2, pcs) }))).toBeVisible();
+      await expect(finder).toHaveValue("");
 
-      await dialog.getByRole("button", { name: t.form.addLine }).click();
-      await expect(lines).toHaveCount(2);
-      await expect(product(1)).toBeFocused();
-      await product(1).selectOption("milk");
-      await quantity(1).fill("2.5"); // milk is counted in pieces
-      await dialog.getByRole("button", { name: t.form.submit }).click();
-      await expect(dialog.getByText(t.form.errors.wholeNumber)).toBeVisible();
-      await expect(quantity(1)).toBeFocused();
+      // A code that isn't one of the shop's products: nothing is added, and the code stays to check.
+      await finder.fill("0000000000000");
+      await finder.press("Enter");
+      await expect(page.getByText(fill(c.errors.noProduct, { query: "0000000000000" }))).toBeVisible();
+      await expect(finder).toHaveValue("0000000000000");
+      await expect(lines).toHaveCount(1);
 
-      await quantity(1).fill("2");
-      const total = formatPrice(saleTotal([{ quantity: 1, unitPrice: 2.5 }, { quantity: 2, unitPrice: 1.5 }]));
-      await expect(dialog.getByText(total, { exact: true })).toBeVisible();
-      await dialog.getByRole("button", { name: t.form.submit }).click();
-      await expect(dialog).toBeHidden();
+      // Search by name and pick from the list: the new product goes on top, at its usual price.
+      await finder.fill(croissant.name);
+      await page.getByRole("option").filter({ hasText: croissant.name }).click();
+      await expect(lines.first()).toHaveAttribute("data-line", "croissant");
+      await expect(page.getByLabel(fill(c.priceLabel, { product: croissant.name }))).toHaveValue(priceText(croissant.unitPrice));
 
-      const message = page.getByRole("status").getByText(fill(t.messages.recorded, { total }));
-      await expect(message).toBeVisible();
-      await expect(message).toBeFocused();
+      // Croissants are counted in pieces, and a sale can't be in the future.
+      await quantity(croissant.name).fill("1.5");
+      await page.getByRole("button", { name: c.changeTime }).click();
+      const time = page.getByLabel(c.timeLabel, { exact: true });
+      await expect(time).toBeFocused();
+      await time.fill("2099-01-01T10:00");
+      await submit.click();
+      await expect(page.getByText(c.errors.wholeNumber)).toBeVisible();
+      await expect(page.getByText(c.errors.timeFuture)).toBeVisible();
+      await expect(quantity(croissant.name)).toBeFocused();
+      await quantity(croissant.name).fill("2");
+      await page.getByRole("button", { name: c.useNow }).click();
+      await expect(page.getByRole("button", { name: c.changeTime })).toBeFocused();
+
+      const total = formatPrice(saleTotal([{ quantity: 2, unitPrice: water.unitPrice }, { quantity: 2, unitPrice: croissant.unitPrice }]));
+      await expect(page.getByTestId("sale-total")).toHaveText(total);
+      await submit.click();
+      await expect(page.getByRole("status").getByText(fill(t.messages.recorded, { total }))).toBeVisible();
+      await expect(lines).toHaveCount(0);
+      await expect(finder).toBeFocused();
+
+      // Back on the list (same visit), the sale is first.
+      await page.getByRole("link", { name: c.back }).click();
       const first = page.locator("[data-testid=sale-table] tbody tr").first();
       await expect(first).toContainText(names.croissant);
-      await expect(first).toContainText(names.milk);
+      await expect(first).toContainText(names.water);
       await expect(page.getByTestId("sale-count")).toContainText(plural(lang, sampleSales.length + 1, t.count));
 
-      // The form now shows one croissant fewer in stock.
-      await page.getByRole("button", { name: t.record }).first().click();
-      await product(0).selectOption("croissant");
-      const croissant = productsFor(lang).find((candidate) => candidate.id === "croissant")!;
-      const left = formatQuantity(lang, croissant.quantity - 1, dictionaries[lang].products.units.pcs.amount);
-      await expect(dialog.getByText(fill(t.form.inStock, { quantity: left }))).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
+      // And the search on the New sale page shows two croissants fewer in stock.
+      await page.getByRole("link", { name: t.record }).first().click();
+      await page.getByRole("combobox", { name: c.finderLabel }).fill(croissant.name);
+      const left = formatQuantity(lang, croissant.quantity - 2, pcs);
+      await expect(page.getByRole("option").filter({ hasText: fill(c.inStock, { quantity: left }) })).toBeVisible();
     });
 
     test("cancel a sale: Enter in the reason doesn't cancel; the sale stays, marked Cancelled", async ({ page }) => {
@@ -269,19 +352,31 @@ for (const lang of languages) {
   });
 }
 
-test("ar: the sales page and its Record sale modal have no English left", async ({ page }) => {
+test("ar: the Sales page and the New sale page have no English left", async ({ page }) => {
+  const pageText = () =>
+    page.evaluate(() => {
+      const copy = document.body.cloneNode(true) as HTMLElement;
+      // The language switcher names the other language in that language on purpose; it is marked data-i18n-ignore.
+      copy.querySelectorAll("[data-i18n-ignore], script, style").forEach((element) => element.remove());
+      const labels = [...copy.querySelectorAll("[aria-label],[placeholder]")].flatMap((element) => [
+        element.getAttribute("aria-label") ?? "",
+        element.getAttribute("placeholder") ?? "",
+      ]);
+      return [copy.textContent ?? "", ...labels, document.title].join("\n");
+    });
+
   await page.goto("/ar/sales");
-  await page.getByRole("button", { name: ar.sales.record }).first().click();
-  await page.getByRole("dialog").locator("fieldset select").selectOption("croissant");
-  const text = await page.evaluate(() => {
-    const copy = document.body.cloneNode(true) as HTMLElement;
-    // The language switcher names the other language in that language on purpose; it is marked data-i18n-ignore.
-    copy.querySelectorAll("[data-i18n-ignore], script, style").forEach((element) => element.remove());
-    const labels = [...copy.querySelectorAll("[aria-label],[placeholder]")].flatMap((element) => [
-      element.getAttribute("aria-label") ?? "",
-      element.getAttribute("placeholder") ?? "",
-    ]);
-    return [copy.textContent ?? "", ...labels, document.title].join("\n");
-  });
-  expect(text.match(/[A-Za-z]+/g) ?? []).toEqual([]);
+  expect((await pageText()).match(/[A-Za-z]+/g) ?? []).toEqual([]);
+
+  // The New sale page with a product in it, the search list open and the time field showing.
+  await page.goto("/ar/sales/new");
+  const croissant = productsFor("ar").find((product) => product.id === "croissant")!;
+  const finder = page.getByRole("combobox", { name: ar.sales.checkout.finderLabel });
+  await finder.fill(croissant.sku!);
+  await finder.press("Enter");
+  await expect(page.locator("[data-line=croissant]")).toBeVisible();
+  await page.getByRole("button", { name: ar.sales.checkout.changeTime }).click();
+  await finder.fill(croissant.name);
+  await expect(page.getByRole("option").first()).toBeVisible();
+  expect((await pageText()).match(/[A-Za-z]+/g) ?? []).toEqual([]);
 });

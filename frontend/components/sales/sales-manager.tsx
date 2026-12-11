@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { CircleCheck, Plus, Receipt, SearchX } from "lucide-react";
 
 import { mainButtonClass } from "@/components/app/button-styles";
@@ -11,15 +12,15 @@ import { SampleTag } from "@/components/app/sample-tag";
 import { SelectField } from "@/components/app/select-field";
 import { TextField } from "@/components/auth/text-field";
 import { CancelSaleDialog } from "@/components/sales/cancel-sale-dialog";
-import { RecordSaleDialog } from "@/components/sales/record-sale-dialog";
 import { SaleList } from "@/components/sales/sale-list";
 import { Button } from "@/components/ui/button";
 import { fill, formatAsOf, formatDay, formatPrice, plural } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import type { Product } from "@/lib/products";
-import { ALL_DAYS, daysWithSales, type DayFilter, type NewSaleItem, type Sale } from "@/lib/sales";
-import { SALES_PAGE_SIZE, createSampleSalesApi, pageOfSales, type SalePage } from "@/lib/sales-api";
+import { newSalePath } from "@/lib/routes";
+import { ALL_DAYS, daysWithSales, type DayFilter, type Sale } from "@/lib/sales";
+import { SALES_PAGE_SIZE, pageOfSales, sampleSalesApi, type SalePage } from "@/lib/sales-api";
 
 type SalesManagerProps = {
   lang: Locale;
@@ -39,14 +40,14 @@ const namesOf = (products: Product[]) =>
 
 /**
  * The Sales screen: the shop's sales, newest first, 10 per page, with search (by product), a day
- * filter, a modal to record a sale and one to cancel a sale. Built the same way as the Products
- * screen (components/products/products-manager.tsx).
+ * filter and a modal to cancel a sale. "Record sale" opens the New sale page (the checkout).
+ * Built the same way as the Products screen (components/products/products-manager.tsx).
  *
  * All data goes through the sales API (lib/sales-api.ts), one page at a time. For now that's an
- * in-memory stand-in, so a reload goes back to the sample sales.
+ * in-memory stand-in shared with the New sale page, so a reload goes back to the sample sales.
  */
 export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesManagerProps) {
-  const [api] = useState(() => createSampleSalesApi(seed));
+  const [api] = useState(() => sampleSalesApi(seed, lang));
 
   // `query` is what's in the search box; `search` is what the list was last fetched for.
   const [query, setQuery] = useState("");
@@ -63,18 +64,17 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
   // Bumped after every sale or cancellation, to fetch the page, the days and the products again.
   const [version, setVersion] = useState(0);
 
-  const [recordOpen, setRecordOpen] = useState(false);
   // The cancel confirmation. `cancelling` stays set while the modal animates closed, so its title doesn't blank.
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState<Sale>();
 
-  // "Sale recorded: $12.50." and similar, announced to screen readers and shown above the list.
+  // "Sale from 4 Dec, 10:13 cancelled.", announced to screen readers and shown above the list.
   const [message, setMessage] = useState("");
   const messageRef = useRef<HTMLParagraphElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const dayRef = useRef<HTMLSelectElement>(null);
-  // After a sale is recorded or cancelled, focus goes to the message instead of back to the
-  // button that opened the modal: that button may be gone (a cancelled sale has no Cancel button).
+  // After a sale is cancelled, focus goes to the message instead of back to the button that
+  // opened the modal: that button is gone (a cancelled sale has no Cancel button).
   const focusMessageNext = useRef(false);
 
   // Fetch the page whenever what's asked for changes. A slow answer to an old request is ignored.
@@ -154,27 +154,6 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
     if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: "start" });
   }
 
-  async function recordSale(items: NewSaleItem[]) {
-    const sale = await api.recordSale(items, new Date().toISOString());
-    setMessage(fill(strings.messages.recorded, { total: formatPrice(sale.total) }));
-
-    // Show the page the new sale is on. If the search or day filter would hide it, clear them.
-    let filters = { search: query, day: dayFilter };
-    let salePage = await api.pageOf(sale.id, filters);
-    if (salePage === null) {
-      filters = { search: "", day: ALL_DAYS };
-      salePage = await api.pageOf(sale.id, filters);
-    }
-    setQuery(filters.search);
-    setSearch(filters.search);
-    setDayFilter(filters.day);
-    setPage(salePage ?? 1);
-    setVersion((current) => current + 1);
-
-    focusMessageNext.current = true;
-    setRecordOpen(false);
-  }
-
   async function confirmCancel(reason: string) {
     if (!cancelling) return;
     await api.cancelSale(cancelling.id, reason);
@@ -217,9 +196,11 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
           <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{strings.heading}</h1>
           <p className="text-base text-muted-foreground">{strings.subheading}</p>
         </div>
-        <Button type="button" onClick={() => setRecordOpen(true)} className={mainButtonClass}>
-          <Plus className="size-5" aria-hidden />
-          {strings.record}
+        <Button asChild className={mainButtonClass}>
+          <Link href={newSalePath(lang)}>
+            <Plus className="size-5" aria-hidden />
+            {strings.record}
+          </Link>
         </Button>
       </div>
 
@@ -270,8 +251,8 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
         {data.total === 0 && !isFiltered ? (
           <div className="flex flex-col items-start gap-4">
             <EmptyState Icon={Receipt} title={strings.empty.title} line={strings.empty.line} />
-            <Button type="button" variant="outline" onClick={() => setRecordOpen(true)} className={mainButtonClass}>
-              {strings.record}
+            <Button asChild variant="outline" className={mainButtonClass}>
+              <Link href={newSalePath(lang)}>{strings.record}</Link>
             </Button>
           </div>
         ) : data.total === 0 ? (
@@ -296,16 +277,6 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
         )}
       </Card>
 
-      <RecordSaleDialog
-        open={recordOpen}
-        onOpenChange={setRecordOpen}
-        lang={lang}
-        products={products}
-        strings={strings}
-        units={units}
-        onSave={recordSale}
-        onCloseAutoFocus={handleModalClosed}
-      />
       <CancelSaleDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}

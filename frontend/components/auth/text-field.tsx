@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 type TextFieldProps = Omit<ComponentProps<"input">, "id" | "type"> & {
   label: string;
-  type?: "text" | "email" | "password" | "date";
+  type?: "text" | "email" | "password" | "date" | "datetime-local";
   /** Help text below the input, such as a password rule. An error replaces it. */
   hint?: string;
   /** Message shown below the input; also marks the input as invalid. */
