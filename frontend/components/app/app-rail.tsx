@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleUser } from "lucide-react";
 
-import { isCurrent, mainNavItems, type AppNavLabels, type NavItem } from "@/components/app/nav-items";
+import { isCurrent, mainNavItems, type AppNavLabels } from "@/components/app/nav-items";
 import { LanguageSwitcher } from "@/components/home/language-switcher";
 import { Logo } from "@/components/home/logo";
 import { ThemeToggle } from "@/components/home/theme-toggle";
 import type { Locale } from "@/lib/i18n-config";
-import { dashboardPath, settingsPath } from "@/lib/routes";
+import { dashboardPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 type AppRailProps = {
@@ -25,16 +24,13 @@ type AppRailProps = {
 
 /**
  * Ledger AppNav side rail, from 1024px up (phones and tablets get the top bar and bottom tabs instead).
- * Logo at the top, then the same destinations as the tabs, with Account last instead of More.
+ * Logo at the top, then the same four destinations as the phone tabs.
  * The language switcher and the light/dark button sit at the bottom, out of the way of the destinations.
  * It stays in place while the page scrolls, and sits on the right in Arabic.
  */
 export function AppRail({ lang, labels, brand, switchLanguageLabel, toggleThemeLabel }: AppRailProps) {
   const pathname = usePathname();
-  const items: NavItem[] = [
-    ...mainNavItems(lang, labels),
-    { href: settingsPath(lang), label: labels.account, Icon: CircleUser },
-  ];
+  const items = mainNavItems(lang, labels);
 
   return (
     <nav

@@ -216,6 +216,8 @@ for (const lang of languages) {
 
       // Two products (water and croissant, by barcode) and the time field open.
       const finder = page.getByRole("combobox", { name: t.finderLabel });
+      // The page focuses the scan box once React is running; a scan typed before that is lost.
+      await expect(finder).toBeFocused();
       for (const code of ["5280000010031", "2000000000015"]) {
         await finder.fill(code);
         await finder.press("Enter");

@@ -2,28 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ellipsis } from "lucide-react";
 
-import { isCurrent, mainNavItems, type AppNavLabels, type NavItem } from "@/components/app/nav-items";
+import { isCurrent, mainNavItems, type AppNavLabels } from "@/components/app/nav-items";
 import type { Locale } from "@/lib/i18n-config";
-import { morePath, settingsPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 /**
  * Ledger AppNav bottom tabs, phones and tablets only (hidden from 1024px, where the side rail takes over).
- * Always the same four tabs, each an icon over a word. The current one is teal with a soft pill
- * behind its icon, and screen readers hear it as the current page.
+ * Always the same four tabs (Home, Products, Sales, Account), each an icon over a word. The current
+ * one is teal with a soft pill behind its icon, and screen readers hear it as the current page.
  *
  * It's a Client Component ("use client") because it reads the address bar with usePathname,
  * which only works in the browser.
  */
 export function AppTabBar({ lang, labels }: { lang: Locale; labels: AppNavLabels }) {
   const pathname = usePathname();
-  const tabs: NavItem[] = [
-    ...mainNavItems(lang, labels),
-    // Settings, help and log out live under More, so More stays lit on the settings page.
-    { href: morePath(lang), label: labels.more, Icon: Ellipsis, currentOn: [settingsPath(lang)] },
-  ];
+  const tabs = mainNavItems(lang, labels);
 
   return (
     <nav

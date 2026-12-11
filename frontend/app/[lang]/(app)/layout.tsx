@@ -22,7 +22,6 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[lan
       <AppTopBar
         lang={lang}
         shopName={appNav.sampleShopName}
-        accountLabel={appNav.account}
         switchLanguageLabel={nav.switchLanguage}
         toggleThemeLabel={nav.toggleTheme}
       />
