@@ -54,3 +54,25 @@ test("toggle switches theme and the choice survives a reload and a language chan
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   expect(await bodyBackground(page)).toBe(LIGHT_BG);
 });
+
+test("the toggle reveals the new theme with a transition, or switches instantly with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/en");
+  const html = page.locator("html");
+
+  // While the circle grows, <html> has `theme-switching`; afterwards it's gone and the theme stays.
+  await page.getByTestId("theme-toggle").click();
+  await expect(html).toHaveClass(/theme-switching/);
+  await expect(html).not.toHaveClass(/theme-switching/);
+  await expect(html).toHaveClass(/dark/);
+  expect(await bodyBackground(page)).toBe(DARK_BG);
+
+  // Reduced motion: no transition at all, the theme is already switched when the click returns.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByTestId("theme-toggle").click();
+  const classes = await html.getAttribute("class");
+  expect(classes).not.toMatch(/theme-switching/);
+  expect(classes).not.toMatch(/dark/);
+  expect(await bodyBackground(page)).toBe(LIGHT_BG);
+});

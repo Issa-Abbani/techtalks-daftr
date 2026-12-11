@@ -10,14 +10,16 @@ import { stockStatus, type StockStatus } from "@/lib/stock-status";
  * products API can be dropped in without the rules changing:
  *   product.name           text, 1-200 characters, unique per shop ignoring case and spacing
  *   product.sku            text or null, 1-64 characters, unique per shop (exact)
- *   product.category_id    one of the shop's categories (the screen always asks for one)
+ *   product.category_id    one of the shop's categories, or null once its category is deleted
+ *                          (on delete set null). The form always asks for one, picked from a list:
+ *                          categories are made on the Categories page.
  *   product.unit           text, 1-20 characters, default 'pcs'
  *   product.reorder_level  numeric(12,3) >= 0, or null for "no reorder level"
  *   product.cost_price     numeric(14,2) >= 0
  *   product.sell_price     numeric(14,2) >= 0
  *   product.expires_at     date or null
  *   product_stock.quantity_on_hand  numeric(12,3), per location
- *   category.name          text, 1-60 characters
+ *   category.name          text, 1-60 characters, unique per shop ignoring case and spacing
  */
 
 /** What a product is counted in. Their names live in the locale files ("products.units"). */
@@ -39,7 +41,7 @@ const AMOUNT_DECIMALS = 3;
 const MAX_PRICE = 1_000_000_000_000;
 const PRICE_DECIMALS = 2;
 
-/** One of the shop's own categories, like "Drinks". Owners add them as they go. */
+/** One of the shop's own categories, like "Drinks". Owners make them on the Categories page. */
 export type Category = {
   id: string;
   name: string;
@@ -51,7 +53,8 @@ export type Product = {
   name: string;
   /** The barcode or the shop's own product code, or null if it has none. */
   sku: string | null;
-  categoryId: string;
+  /** Null when its category was deleted: the product stays, without a category. */
+  categoryId: string | null;
   unit: UnitId;
   /** How much is on the shelf (at the shop's location). */
   quantity: number;
@@ -121,8 +124,16 @@ export function normalizeName(name: string) {
 
 /** The category filter's "All categories" option. */
 export const ALL_CATEGORIES = "all";
-/** A category id, or "all". */
+/** The category filter's "No category" option: products whose category was deleted. */
+export const NO_CATEGORY = "none";
+/** A category id, "all" or "none". */
 export type CategoryFilter = string;
+
+function inCategory(product: Product, filter: CategoryFilter) {
+  if (filter === ALL_CATEGORIES) return true;
+  if (filter === NO_CATEGORY) return product.categoryId === null;
+  return product.categoryId === filter;
+}
 
 /**
  * The products in the chosen category whose name contains the search text, or whose
@@ -132,7 +143,7 @@ export function filterProducts(products: Product[], query: string, categoryFilte
   const wanted = normalizeForSearch(query);
   return products.filter(
     (product) =>
-      (categoryFilter === ALL_CATEGORIES || product.categoryId === categoryFilter) &&
+      inCategory(product, categoryFilter) &&
       (wanted === "" ||
         normalizeForSearch(product.name).includes(wanted) ||
         (product.sku !== null && normalizeForSearch(product.sku).includes(wanted)))
@@ -149,6 +160,31 @@ export function sortByName<T extends { name: string }>(items: T[], lang: string)
 export function findCategory(categories: Category[], name: string) {
   const wanted = normalizeForSearch(name);
   return categories.find((category) => normalizeForSearch(category.name) === wanted);
+}
+
+/** Why a category name was rejected. Each maps to a sentence in "products.categories.errors". */
+export type CategoryNameError = "required" | "tooLong" | "taken";
+
+/**
+ * Checks a category name typed in the Categories modal. Returns the tidied name, or why it
+ * can't be used. "taken" also gives the category that already has it, so the screen can name it.
+ * A name counts as taken when it matches another category ignoring case, accents and spacing,
+ * a little stricter than the database (case and spacing), so near twins like "Dairy" and
+ * "dairy " never both exist. `exceptId` is the category being renamed: it may keep its own name.
+ */
+export function validateCategoryName(
+  value: string,
+  categories: Category[],
+  exceptId?: string
+): { name: string } | { error: CategoryNameError; existing?: Category } {
+  const name = tidy(value);
+  if (!name) return { error: "required" };
+  if (name.length > CATEGORY_NAME_MAX) return { error: "tooLong" };
+  const existing = findCategory(
+    categories.filter((category) => category.id !== exceptId),
+    name
+  );
+  return existing ? { error: "taken", existing } : { name };
 }
 
 /* ---------- Reading numbers ---------- */
@@ -190,7 +226,7 @@ function decimalPlaces(value: number) {
 
 /* ---------- The add/edit form ---------- */
 
-/** What the form fields hold, as typed. The category is its name, picked or typed. */
+/** What the form fields hold, as typed. The category is the id picked from the list ("" for none yet). */
 export type ProductFormValues = {
   name: string;
   sku: string;
@@ -213,7 +249,7 @@ type ProductFormError =
   | "skuTooLong"
   | "skuTaken"
   | "categoryRequired"
-  | "categoryTooLong"
+  | "categoryGone"
   | "quantityRequired"
   | "amountInvalid"
   | "wholeNumber"
@@ -225,13 +261,8 @@ type ProductFormError =
 
 export type ProductFormErrors = Partial<Record<ProductFormField, ProductFormError>>;
 
-/**
- * A checked product, ready to save. Its category is either one the shop has (`id`), or a new
- * name the owner typed (`newName`), which becomes a category when the product is saved.
- */
-export type ProductDetails = Omit<Product, "id" | "categoryId"> & {
-  category: { id: string } | { newName: string };
-};
+/** A checked product, ready to save: always in one of the shop's categories. */
+export type ProductDetails = Omit<Product, "id" | "categoryId"> & { categoryId: string };
 
 /** The order fields appear in, so the first error found is the first one on screen. */
 export const FORM_FIELD_ORDER: ProductFormField[] = [
@@ -261,8 +292,7 @@ function isIsoDate(text: string) {
  *
  * - `otherNames`: names of the shop's other products the screen knows about. The products API
  *   checks against all of them too (the screen only holds one page).
- * - `categories`: the shop's categories. A typed category matching one of them (ignoring case
- *   and spacing) uses it; anything else becomes a new category.
+ * - `categories`: the shop's categories. The picked one must still be one of them.
  */
 export function validateProductForm(
   values: ProductFormValues,
@@ -279,10 +309,9 @@ export function validateProductForm(
   const sku = westernDigits(values.sku).replace(/\s+/g, "");
   if (sku.length > SKU_MAX) errors.sku = "skuTooLong";
 
-  const categoryName = tidy(values.category);
-  const existingCategory = categoryName ? findCategory(categories, categoryName) : undefined;
-  if (!categoryName) errors.category = "categoryRequired";
-  else if (!existingCategory && categoryName.length > CATEGORY_NAME_MAX) errors.category = "categoryTooLong";
+  const categoryId = values.category;
+  if (!categoryId) errors.category = "categoryRequired";
+  else if (!categories.some((category) => category.id === categoryId)) errors.category = "categoryGone";
 
   // The unit always has a value (it's a list with a default), but check anyway.
   const unit: UnitId = isUnitId(values.unit) ? values.unit : "pcs";
@@ -322,7 +351,7 @@ export function validateProductForm(
     product: {
       name,
       sku: sku || null,
-      category: existingCategory ? { id: existingCategory.id } : { newName: categoryName },
+      categoryId,
       unit,
       quantity: quantity as number,
       reorderLevel,
@@ -351,7 +380,8 @@ export function formValuesFor(product: Product | undefined, categories: Category
   return {
     name: product.name,
     sku: product.sku ?? "",
-    category: categories.find((category) => category.id === product.categoryId)?.name ?? "",
+    // A product whose category was deleted starts with none picked, so saving asks for one.
+    category: categories.some((category) => category.id === product.categoryId) ? (product.categoryId ?? "") : "",
     unit: product.unit,
     quantity: String(product.quantity),
     reorderLevel: product.reorderLevel === null ? "" : String(product.reorderLevel),

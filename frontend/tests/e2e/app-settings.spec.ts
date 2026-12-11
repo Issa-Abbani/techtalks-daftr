@@ -29,7 +29,7 @@ for (const lang of languages) {
       // The rail is hidden at this size, so the tabs are the only visible main navigation.
       const tabs = page.getByRole("navigation", { name: t.appNav.label });
       await expect(tabs).toHaveCount(1);
-      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.products, t.appNav.sales, t.appNav.more]);
+      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.categories, t.appNav.products, t.appNav.sales, t.appNav.more]);
       await expect(tabs.getByRole("link", { name: t.appNav.more })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("banner").getByText(t.appNav.sampleShopName)).toBeVisible();
       await expect(page.getByRole("link", { name: t.appNav.account })).toHaveAttribute("href", `/${lang}/settings`);

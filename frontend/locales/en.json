@@ -255,6 +255,7 @@
   "appNav": {
     "label": "Main",
     "home": "Home",
+    "categories": "Categories",
     "products": "Products",
     "sales": "Sales",
     "more": "More",
@@ -441,6 +442,60 @@
     },
     "categoryFilterLabel": "Category",
     "allCategories": "All categories",
+    "noCategory": "No category",
+    "categories": {
+      "metaTitle": "Categories | Daftr",
+      "heading": "Categories",
+      "subheading": "Your product groups, and how many products are in each.",
+      "listTitle": "Your categories",
+      "add": "Add category",
+      "addLine": "Name a group for your products, like Drinks.",
+      "renameTitle": "Rename {category}",
+      "renameLine": "Its products move with it.",
+      "nameLabel": "Category name",
+      "namePlaceholder": "Frozen food",
+      "save": "Save",
+      "cancel": "Cancel",
+      "renameLabel": "Rename {category}",
+      "deleteLabel": "Delete {category}",
+      "viewProducts": "View products",
+      "selectLabel": "Select {category}",
+      "selectAll": "Select all on this page",
+      "selected": "{n} selected",
+      "clearSelection": "Clear",
+      "deleteSelected": "Delete selected",
+      "deleteTitle": "Delete {category}?",
+      "deleteTitleMany": "Delete {categories}?",
+      "unused": "No products use it.",
+      "unusedMany": "No products use them.",
+      "used": "Its products stay, without a category: {products}.",
+      "usedMany": "Their products stay, without a category: {products}.",
+      "confirmDelete": "Delete category",
+      "confirmDeleteMany": "Delete categories",
+      "added": "{category} added.",
+      "renamed": "{old} is now called {category}.",
+      "deleted": "{category} deleted.",
+      "deletedMany": "{categories} deleted.",
+      "count": {
+        "zero": "{n} categories",
+        "one": "{n} category",
+        "two": "{n} categories",
+        "few": "{n} categories",
+        "many": "{n} categories",
+        "other": "{n} categories"
+      },
+      "empty": {
+        "title": "No categories yet",
+        "line": "Add your first category to group your products."
+      },
+      "errors": {
+        "required": "Enter a category name.",
+        "tooLong": "Use 60 characters or fewer.",
+        "taken": "This category already exists: {category}. Use another name.",
+        "notFound": "That category was deleted in the meantime. The list is up to date now.",
+        "failed": "That didn't work. Check your connection and try again."
+      }
+    },
     "columns": {
       "product": "Product",
       "inStock": "In stock",
@@ -453,6 +508,11 @@
     "deleteButton": "Delete",
     "editLabel": "Edit {product}",
     "deleteLabel": "Delete {product}",
+    "selectLabel": "Select {product}",
+    "selectAll": "Select all on this page",
+    "selected": "{n} selected",
+    "clearSelection": "Clear",
+    "deleteSelected": "Delete selected",
     "expires": "Expires {date}",
     "expired": "Expired {date}",
     "units": {
@@ -537,7 +597,7 @@
       "skuPlaceholder": "Scan or type the code",
       "skuHint": "No barcode? Make one with the wand button.",
       "categoryLabel": "Category",
-      "categoryPlaceholder": "Drinks",
+      "categoryPlaceholder": "Choose a category",
       "quantityLabel": "In stock",
       "unitLabel": "Counted in",
       "reorderLabel": "Reorder level (optional)",
@@ -553,7 +613,7 @@
         "nameTaken": "You already have a product called {product}.",
         "skuTooLong": "Use 64 characters or fewer.",
         "skuTaken": "Another product already uses this barcode or SKU.",
-        "categoryRequired": "Enter a category, or pick one from the list.",
+        "categoryRequired": "Choose a category.",
         "quantityRequired": "Enter how much you have.",
         "amountInvalid": "Use a number of 0 or more, like 12 or 2.5.",
         "wholeNumber": "Use a whole number, like 12.",
@@ -563,23 +623,25 @@
         "priceInvalid": "Use a price of 0 or more, like 2.50.",
         "tooBig": "That number is too big. Check it and try again.",
         "nameTooLong": "Use 200 characters or fewer.",
-        "categoryTooLong": "Use 60 characters or fewer."
+        "categoryGone": "That category was deleted. Choose another one."
       },
-      "categoryHint": "Pick one, or type a new one to add it."
+      "categoryHint": "Missing one? Add it on the Categories page."
     },
     "deleteDialog": {
       "title": "Delete {product}?",
       "line": "This removes the product and its stock count from Daftr. You can't undo this.",
       "confirm": "Delete product",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "titleMany": "Delete {products}?",
+      "lineMany": "This removes these products and their stock counts from Daftr. You can't undo this.",
+      "confirmMany": "Delete products"
     },
     "close": "Close",
     "messages": {
       "added": "{product} added.",
       "saved": "Changes to {product} saved.",
       "deleted": "{product} deleted.",
-      "addedWithCategory": "{product} added, in the new category {category}.",
-      "savedWithCategory": "Changes to {product} saved, in the new category {category}."
+      "deletedMany": "{products} deleted."
     },
     "sampleCategories": {
       "coffee": "Coffee and tea",

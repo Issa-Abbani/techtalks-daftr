@@ -2,6 +2,7 @@
 
 import { Pencil, Printer, Trash2 } from "lucide-react";
 
+import { SelectBox } from "@/components/app/select-box";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { asEan13 } from "@/lib/barcode";
@@ -26,12 +27,16 @@ type ProductListProps = {
   onDelete: (product: Product) => void;
   /** Opens label printing. Only offered for products whose barcode can be printed (EAN-13 or UPC-A). */
   onPrintLabel: (product: Product, ean: string) => void;
+  /** The ticked products, by id, to delete several together. */
+  selected: ReadonlySet<string>;
+  onToggle: (id: string, checked: boolean) => void;
 };
 
 /**
  * The products, shown two ways for two screen sizes:
  * - phones (below 768px): one card per product, with Edit and Delete buttons spelled out
  * - tablets and up: a table, one row per product, with icon buttons to save space
+ * Each has a tick box at its start, for deleting several products together.
  * Only one is visible at a time (the other is display: none, so screen readers skip it too).
  */
 export function ProductList({
@@ -43,6 +48,8 @@ export function ProductList({
   onEdit,
   onDelete,
   onPrintLabel,
+  selected,
+  onToggle,
 }: ProductListProps) {
   const quantity = (row: ProductRow, n: number | null) =>
     n === null ? "—" : formatQuantity(lang, n, strings.units[row.unit].amount);
@@ -50,13 +57,21 @@ export function ProductList({
   const editLabel = (row: ProductRow) => fill(strings.editLabel, { product: row.name });
   const deleteLabel = (row: ProductRow) => fill(strings.deleteLabel, { product: row.name });
   const printLabel = (row: ProductRow) => fill(strings.labels.buttonLabel, { product: row.name });
+  const selectBox = (row: ProductRow, className?: string) => (
+    <SelectBox
+      checked={selected.has(row.id)}
+      onChange={(checked) => onToggle(row.id, checked)}
+      label={fill(strings.selectLabel, { product: row.name })}
+      className={className}
+    />
+  );
   const printable = (row: ProductRow) => (row.sku ? asEan13(row.sku) : null);
 
   // Under the name: the category and barcode, then the expiry date if it has one.
   const details = (row: ProductRow) => (
     <>
       <span className="block text-sm break-words text-muted-foreground">
-        {categoryNames[row.categoryId]}
+        {(row.categoryId && categoryNames[row.categoryId]) || strings.noCategory}
         {row.sku ? (
           <>
             {" · "}
@@ -83,9 +98,18 @@ export function ProductList({
     <>
       <ul className="flex flex-col gap-3 md:hidden" data-testid="product-cards">
         {rows.map((row) => (
-          <li key={row.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+          <li
+            key={row.id}
+            className={cn(
+              "flex flex-col gap-3 rounded-lg border p-4 transition-colors",
+              selected.has(row.id) ? "border-primary bg-primary-soft/40" : "border-border"
+            )}
+          >
+            {/* On the narrowest phones the status badge wraps under the name instead of squeezing it. */}
+            <div className="flex flex-wrap items-start gap-1">
+              {/* -ms-3 -mt-2.5 line the tick box up with the name while keeping its 44px tap area. */}
+              {selectBox(row, "-ms-3 -mt-2.5")}
+              <div className="min-w-32 flex-1">
                 <p className="font-semibold break-words text-ink">{row.name}</p>
                 {details(row)}
               </div>
@@ -155,6 +179,10 @@ export function ProductList({
         <table className="w-full text-base">
           <thead>
             <tr className="border-b border-border text-sm text-muted-foreground">
+              {/* The tick boxes' column; "Select all" is in the bar above the list. */}
+              <th scope="col" className="w-11 py-3 pe-1">
+                <span className="sr-only">{strings.selectAll}</span>
+              </th>
               <th scope="col" className="py-3 pe-4 text-start font-medium">
                 {strings.columns.product}
               </th>
@@ -177,7 +205,11 @@ export function ProductList({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b border-border last:border-0">
+              <tr
+                key={row.id}
+                className={cn("border-b border-border transition-colors last:border-0", selected.has(row.id) && "bg-primary-soft/40")}
+              >
+                <td className="py-3 pe-1">{selectBox(row)}</td>
                 <th scope="row" className="py-3 pe-4 text-start font-normal">
                   <span className="block font-semibold break-words text-ink">{row.name}</span>
                   {details(row)}

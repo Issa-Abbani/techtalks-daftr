@@ -6,12 +6,13 @@ import { CircleCheck, Package, Plus, ScanBarcode, SearchX } from "lucide-react";
 import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { mainButtonClass } from "@/components/app/button-styles";
 import { Card } from "@/components/app/card";
+import { ConfirmDeleteDialog } from "@/components/app/confirm-delete-dialog";
 import { EmptyState } from "@/components/app/empty-state";
 import { Pagination } from "@/components/app/pagination";
 import { SampleTag } from "@/components/app/sample-tag";
 import { SelectField } from "@/components/app/select-field";
+import { SelectionBar } from "@/components/app/selection-bar";
 import { TextField } from "@/components/auth/text-field";
-import { DeleteProductDialog } from "@/components/products/delete-product-dialog";
 import { LabelPrintDialog } from "@/components/products/label-print-dialog";
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { ProductList, type ProductRow } from "@/components/products/product-list";
@@ -21,6 +22,7 @@ import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import {
   ALL_CATEGORIES,
+  NO_CATEGORY,
   productStatus,
   sortByName,
   todayIso,
@@ -29,7 +31,7 @@ import {
   type Product,
   type ProductDetails,
 } from "@/lib/products";
-import { PAGE_SIZE, createSampleProductsApi, pageOfProducts, type ProductPage } from "@/lib/products-api";
+import { PAGE_SIZE, pageOfProducts, sampleProductsApi, type ProductPage } from "@/lib/products-api";
 import { sampleAsOf } from "@/lib/sample-dashboard";
 
 type ProductsManagerProps = {
@@ -50,13 +52,15 @@ const noChanges = () => () => {};
 
 /**
  * The Products screen: the shop's products, 10 per page, with search, a category filter,
- * and modals to add, edit and delete them.
+ * and modals to add, edit and delete them. Categories are managed on their own page, which
+ * links back here with ?category=<id> to show one category's products.
  *
  * All data goes through the products API (lib/products-api.ts), one page at a time. For now
- * that's an in-memory stand-in, so a reload goes back to the sample products.
+ * that's an in-memory stand-in shared with the Categories page, so a reload goes back to the
+ * sample products.
  */
 export function ProductsManager({ lang, seed, strings, statusWords, countForms, sampleLabel }: ProductsManagerProps) {
-  const [api] = useState(() => createSampleProductsApi(seed, lang));
+  const [api] = useState(() => sampleProductsApi(seed, lang));
   // Today's date on this device, for expiry. The server renders the sample data's date, and the
   // browser switches to its own right after loading.
   const today = useSyncExternalStore(noChanges, () => todayIso(), () => todayIso(sampleAsOf));
@@ -73,6 +77,8 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     pageOfProducts(seed.products, { page: 1, search: "", categoryId: ALL_CATEGORIES }, lang)
   );
   const [categories, setCategories] = useState<Category[]>(() => sortByName(seed.categories, lang));
+  // How many products have no category (theirs was deleted). The filter offers "No category" only then.
+  const [uncategorized, setUncategorized] = useState(0);
   // Bumped after every save or delete, to fetch the page and the categories again.
   const [version, setVersion] = useState(0);
 
@@ -80,9 +86,13 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product>();
 
-  // The delete confirmation. `deleting` stays set while the modal animates closed, so its title doesn't blank.
+  // The delete confirmation: one product, or the ticked ones. `deleting` stays set while the modal
+  // animates closed, so its title doesn't blank.
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState<Product>();
+  const [deleting, setDeleting] = useState<Product[]>([]);
+  // The ticked products, for the list they were ticked in: moving to another page, search or
+  // category starts again with none, so nothing out of sight is deleted by surprise.
+  const [selection, setSelection] = useState<{ view: string; ids: ReadonlySet<string> }>({ view: "", ids: new Set() });
 
   // Printing barcode labels. `labelFor` stays set while the modal animates closed.
   const [labelOpen, setLabelOpen] = useState(false);
@@ -112,7 +122,17 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
 
   useEffect(() => {
     let stale = false;
-    api.listCategories().then((result) => !stale && setCategories(result));
+    Promise.all([api.listCategories(), api.countByCategory()]).then(([result, counts]) => {
+      if (stale) return;
+      setCategories(result);
+      setUncategorized(counts[NO_CATEGORY] ?? 0);
+      // A category from the address (?category=) that doesn't exist (any more) shows everything instead.
+      setCategoryFilter((current) =>
+        current === ALL_CATEGORIES || current === NO_CATEGORY || result.some((category) => category.id === current)
+          ? current
+          : ALL_CATEGORIES
+      );
+    });
     return () => {
       stale = true;
     };
@@ -144,7 +164,18 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
       setPage(1);
     };
     syncSearch();
-    if (categoryList.value !== ALL_CATEGORIES) syncCategory();
+    // A category in the address (?category=, from the Categories page's links) wins. It also
+    // covers coming back to this page: Next.js keeps the page as it was, so the list may still
+    // show the category from last time. Otherwise, a category picked while loading counts.
+    const fromAddress = new URLSearchParams(window.location.search).get("category");
+    if (fromAddress) {
+      if (fromAddress !== categoryList.value) {
+        setCategoryFilter(fromAddress);
+        setPage(1);
+      }
+    } else if (categoryList.value !== ALL_CATEGORIES) {
+      syncCategory();
+    }
     searchBox.addEventListener("input", syncSearch);
     categoryList.addEventListener("change", syncCategory);
     return () => {
@@ -152,6 +183,31 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
       categoryList.removeEventListener("change", syncCategory);
     };
   }, []);
+
+  // Keep the address in step with the filter, so a reload or a shared link shows the same category.
+  useEffect(() => {
+    const address = new URL(window.location.href);
+    if (categoryFilter === ALL_CATEGORIES) address.searchParams.delete("category");
+    else address.searchParams.set("category", categoryFilter);
+    if (address.href !== window.location.href) window.history.replaceState(null, "", address);
+  }, [categoryFilter]);
+
+  // Ticks belong to the list they were made in: a new page, search or filter clears them, so
+  // coming back doesn't bring old ticks back. (Updating state while rendering is React's
+  // "adjusting state when a prop changes" pattern: no render with stale ticks.)
+  const view = `${data.page}|${search}|${categoryFilter}`;
+  if (selection.view !== view && selection.ids.size > 0) setSelection({ view, ids: new Set() });
+  // Only products still on screen count.
+  const selectedIds: ReadonlySet<string> = new Set(
+    selection.view === view ? data.items.filter((product) => selection.ids.has(product.id)).map((product) => product.id) : []
+  );
+
+  function toggleProduct(id: string, checked: boolean) {
+    const next = new Set(selectedIds);
+    if (checked) next.add(id);
+    else next.delete(id);
+    setSelection({ view, ids: next });
+  }
 
   const rows: ProductRow[] = data.items.map((product) => ({ ...product, status: productStatus(product, today) }));
   const categoryNames = Object.fromEntries(categories.map((category) => [category.id, category.name]));
@@ -166,8 +222,8 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     setFormOpen(true);
   }
 
-  function openDelete(product: Product) {
-    setDeleting(product);
+  function openDelete(chosen: Product[]) {
+    setDeleting(chosen);
     setDeleteOpen(true);
   }
 
@@ -190,13 +246,14 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
 
   async function saveProduct(details: ProductDetails) {
     const result = await api.saveProduct(details, editing?.id);
-    if (!result.ok) return result.error;
+    if (!result.ok) {
+      // A category deleted meanwhile: fetch the list again, so the form offers only real ones.
+      if (result.error === "categoryGone") setVersion((current) => current + 1);
+      return result.error;
+    }
 
-    const { product, newCategory } = result;
-    const template = editing
-      ? newCategory ? strings.messages.savedWithCategory : strings.messages.saved
-      : newCategory ? strings.messages.addedWithCategory : strings.messages.added;
-    setMessage(fill(template, { product: product.name, category: newCategory?.name ?? "" }));
+    const { product } = result;
+    setMessage(fill(editing ? strings.messages.saved : strings.messages.added, { product: product.name }));
 
     // Show the page the product is now on. A new product that the search or filter would hide
     // clears them, so it's on screen; an edited one that no longer matches simply leaves the list.
@@ -217,9 +274,14 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   }
 
   async function confirmDelete() {
-    if (!deleting) return;
-    await api.deleteProduct(deleting.id);
-    setMessage(fill(strings.messages.deleted, { product: deleting.name }));
+    if (deleting.length === 0) return;
+    await api.deleteProducts(deleting.map((product) => product.id));
+    setMessage(
+      deleting.length === 1
+        ? fill(strings.messages.deleted, { product: deleting[0].name })
+        : fill(strings.messages.deletedMany, { products: plural(lang, deleting.length, countForms) })
+    );
+    setSelection({ view: "", ids: new Set() });
     setVersion((current) => current + 1); // the API moves back a page if this one is now empty
     focusMessageNext.current = true;
     setDeleteOpen(false);
@@ -305,6 +367,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
             options={[
               { value: ALL_CATEGORIES, label: strings.allCategories },
               ...categories.map((category) => ({ value: category.id, label: category.name })),
+              ...(uncategorized > 0 || categoryFilter === NO_CATEGORY ? [{ value: NO_CATEGORY, label: strings.noCategory }] : []),
             ]}
           />
         </div>
@@ -351,7 +414,9 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
           <div className="flex flex-col items-start gap-4">
             <EmptyState
               Icon={SearchX}
-              title={fill(strings.noneInCategory.title, { category: categoryNames[categoryFilter] ?? "" })}
+              title={fill(strings.noneInCategory.title, {
+                category: categoryFilter === NO_CATEGORY ? strings.noCategory : (categoryNames[categoryFilter] ?? ""),
+              })}
               line={strings.noneInCategory.line}
             />
             <Button type="button" variant="outline" onClick={() => changeCategory(ALL_CATEGORIES)} className={mainButtonClass}>
@@ -360,6 +425,16 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
           </div>
         ) : (
           <>
+            <SelectionBar
+              total={data.items.length}
+              selected={selectedIds.size}
+              onSelectAll={(checked) =>
+                setSelection({ view, ids: new Set(checked ? data.items.map((product) => product.id) : []) })
+              }
+              onClear={() => setSelection({ view, ids: new Set() })}
+              onDelete={() => openDelete(data.items.filter((product) => selectedIds.has(product.id)))}
+              strings={strings}
+            />
             <ProductList
               lang={lang}
               rows={rows}
@@ -367,8 +442,10 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
               statusWords={statusWords}
               categoryNames={categoryNames}
               onEdit={openEdit}
-              onDelete={openDelete}
+              onDelete={(product) => openDelete([product])}
               onPrintLabel={openLabel}
+              selected={selectedIds}
+              onToggle={toggleProduct}
             />
             <Pagination page={data.page} pageCount={data.pageCount} onPageChange={goToPage} labels={strings.pagination} />
           </>
@@ -385,11 +462,18 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         onNewBarcode={() => api.newBarcode()}
         onCloseAutoFocus={handleModalClosed}
       />
-      <DeleteProductDialog
+      <ConfirmDeleteDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        productName={deleting?.name ?? ""}
-        strings={strings}
+        title={
+          deleting.length > 1
+            ? fill(strings.deleteDialog.titleMany, { products: plural(lang, deleting.length, countForms) })
+            : fill(strings.deleteDialog.title, { product: deleting[0]?.name ?? "" })
+        }
+        line={deleting.length > 1 ? strings.deleteDialog.lineMany : strings.deleteDialog.line}
+        confirmLabel={deleting.length > 1 ? strings.deleteDialog.confirmMany : strings.deleteDialog.confirm}
+        cancelLabel={strings.deleteDialog.cancel}
+        closeLabel={strings.close}
         onConfirm={confirmDelete}
         onCloseAutoFocus={handleModalClosed}
       />

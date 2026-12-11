@@ -50,8 +50,10 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       lang={lang}
       dir={getDirection(lang)}
       suppressHydrationWarning
+      // Smooth scrolling is set in globals.css; this tells Next.js to switch it off while it
+      // jumps to the top of a new page, so changing pages doesn't glide.
       data-scroll-behavior="smooth"
-      className={`${fontVariables} h-full scroll-smooth antialiased`}
+      className={`${fontVariables} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <BootScript />

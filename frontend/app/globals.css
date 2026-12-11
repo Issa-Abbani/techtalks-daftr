@@ -288,6 +288,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /*
+   * Smooth scrolling on every page: links to a section (#pricing), and the list jumping back
+   * to its top after Next. The root layout's data-scroll-behavior="smooth" makes Next.js turn
+   * it off while it moves to the top of a new page, so changing pages stays instant.
+   */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /*
    * Scroll-in: elements with `data-reveal` start invisible and 28px lower.
    * ScrollReveal adds `data-revealed` when they come into view, and they slide up into place.
    * `--reveal-delay` (set with the revealDelay() helper) staggers items in a list.
@@ -352,6 +361,26 @@
   .lift:hover {
     translate: 0 -4px;
     border-color: var(--primary);
+  }
+
+  /*
+   * Switching light/dark mode: ThemeToggle reveals the new theme in a growing circle
+   * over a picture of the old one. These turn off the browser's default cross-fade
+   * for that one transition, so only the circle moves.
+   */
+  html.theme-switching::view-transition-old(root),
+  html.theme-switching::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  /* The old theme stays underneath while the new one grows over it. */
+  html.theme-switching::view-transition-old(root) {
+    z-index: 0;
+  }
+
+  html.theme-switching::view-transition-new(root) {
+    z-index: 1;
   }
 }
 

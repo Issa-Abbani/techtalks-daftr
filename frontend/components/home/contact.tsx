@@ -75,7 +75,7 @@ export function Contact({ dict }: { dict: Dictionary }) {
             </FormField>
 
             <FormField id="message" label={form.message}>
-              <Textarea id="message" placeholder={form.messagePlaceholder} className="min-h-36 text-base md:text-base" />
+              <Textarea id="message" placeholder={form.messagePlaceholder} className="min-h-36 resize-none text-base md:text-base" />
             </FormField>
 
             <Button type="button" size="lg" className="h-12 text-base sm:w-fit sm:px-7">

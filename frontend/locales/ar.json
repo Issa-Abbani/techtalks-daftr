@@ -255,6 +255,7 @@
   "appNav": {
     "label": "القائمة الرئيسية",
     "home": "الرئيسية",
+    "categories": "الفئات",
     "products": "المنتجات",
     "sales": "المبيعات",
     "more": "المزيد",
@@ -441,6 +442,60 @@
     },
     "categoryFilterLabel": "الفئة",
     "allCategories": "كل الفئات",
+    "noCategory": "بلا فئة",
+    "categories": {
+      "metaTitle": "الفئات | دفتر",
+      "heading": "الفئات",
+      "subheading": "مجموعات منتجاتك، وعدد المنتجات في كل منها.",
+      "listTitle": "فئاتك",
+      "add": "إضافة فئة",
+      "addLine": "سمِّ مجموعة لمنتجاتك، مثل المشروبات.",
+      "renameTitle": "إعادة تسمية {category}",
+      "renameLine": "تنتقل منتجاتها معها.",
+      "nameLabel": "اسم الفئة",
+      "namePlaceholder": "أطعمة مجمّدة",
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "renameLabel": "إعادة تسمية {category}",
+      "deleteLabel": "حذف {category}",
+      "viewProducts": "عرض المنتجات",
+      "selectLabel": "تحديد {category}",
+      "selectAll": "تحديد كل ما في هذه الصفحة",
+      "selected": "المحدد: {n}",
+      "clearSelection": "مسح",
+      "deleteSelected": "حذف المحدد",
+      "deleteTitle": "حذف {category}؟",
+      "deleteTitleMany": "حذف {categories}؟",
+      "unused": "لا توجد منتجات في هذه الفئة.",
+      "unusedMany": "لا توجد منتجات في هذه الفئات.",
+      "used": "ستبقى منتجاتها، لكن بلا فئة: {products}.",
+      "usedMany": "ستبقى منتجاتها، لكن بلا فئة: {products}.",
+      "confirmDelete": "حذف الفئة",
+      "confirmDeleteMany": "حذف الفئات",
+      "added": "تمت إضافة {category}.",
+      "renamed": "أصبح اسم {old} الآن {category}.",
+      "deleted": "تم حذف {category}.",
+      "deletedMany": "تم حذف {categories}.",
+      "count": {
+        "zero": "{n} فئة",
+        "one": "فئة واحدة",
+        "two": "فئتان",
+        "few": "{n} فئات",
+        "many": "{n} فئةً",
+        "other": "{n} فئة"
+      },
+      "empty": {
+        "title": "لا توجد فئات بعد",
+        "line": "أضف أول فئة لتجمع منتجاتك فيها."
+      },
+      "errors": {
+        "required": "أدخل اسم الفئة.",
+        "tooLong": "استخدم 60 حرفًا أو أقل.",
+        "taken": "هذه الفئة موجودة بالفعل: {category}. استخدم اسمًا آخر.",
+        "notFound": "حُذفت هذه الفئة في هذه الأثناء. القائمة محدّثة الآن.",
+        "failed": "لم ينجح ذلك. تحقّق من اتصالك وحاول مرة أخرى."
+      }
+    },
     "columns": {
       "product": "المنتج",
       "inStock": "في المخزون",
@@ -453,6 +508,11 @@
     "deleteButton": "حذف",
     "editLabel": "تعديل {product}",
     "deleteLabel": "حذف {product}",
+    "selectLabel": "تحديد {product}",
+    "selectAll": "تحديد كل ما في هذه الصفحة",
+    "selected": "المحدد: {n}",
+    "clearSelection": "مسح",
+    "deleteSelected": "حذف المحدد",
     "expires": "ينتهي في {date}",
     "expired": "انتهى في {date}",
     "units": {
@@ -537,7 +597,7 @@
       "skuPlaceholder": "امسح الرمز أو اكتبه",
       "skuHint": "لا يوجد باركود؟ أنشئ واحدًا بزر العصا.",
       "categoryLabel": "الفئة",
-      "categoryPlaceholder": "مشروبات",
+      "categoryPlaceholder": "اختر فئة",
       "quantityLabel": "الكمية في المخزون",
       "unitLabel": "وحدة العدّ",
       "reorderLabel": "حدّ إعادة الطلب (اختياري)",
@@ -553,7 +613,7 @@
         "nameTaken": "لديك منتج باسم {product} بالفعل.",
         "skuTooLong": "استخدم 64 حرفًا أو أقل.",
         "skuTaken": "هذا الباركود أو الرمز مستخدم لمنتج آخر.",
-        "categoryRequired": "أدخل فئة، أو اختر واحدة من القائمة.",
+        "categoryRequired": "اختر فئة.",
         "quantityRequired": "أدخل الكمية الموجودة لديك.",
         "amountInvalid": "استخدم رقمًا يساوي 0 أو أكثر، مثل 12 أو 2.5.",
         "wholeNumber": "استخدم عددًا صحيحًا، مثل 12.",
@@ -563,23 +623,25 @@
         "priceInvalid": "استخدم سعرًا يساوي 0 أو أكثر، مثل 2.50.",
         "tooBig": "هذا الرقم كبير جدًا. تحقق منه وحاول مجددًا.",
         "nameTooLong": "استخدم 200 حرف أو أقل.",
-        "categoryTooLong": "استخدم 60 حرفًا أو أقل."
+        "categoryGone": "حُذفت هذه الفئة. اختر فئة أخرى."
       },
-      "categoryHint": "اختر فئة، أو اكتب اسم فئة جديدة لإضافتها."
+      "categoryHint": "لا تجد الفئة؟ أضفها في صفحة الفئات."
     },
     "deleteDialog": {
       "title": "حذف {product}؟",
       "line": "سيُزال المنتج وكمية مخزونه من دفتر. لا يمكن التراجع عن ذلك.",
       "confirm": "حذف المنتج",
-      "cancel": "إلغاء"
+      "cancel": "إلغاء",
+      "titleMany": "حذف {products}؟",
+      "lineMany": "ستُزال هذه المنتجات وكميات مخزونها من دفتر. لا يمكن التراجع عن ذلك.",
+      "confirmMany": "حذف المنتجات"
     },
     "close": "إغلاق",
     "messages": {
       "added": "تمت إضافة {product}.",
       "saved": "تم حفظ التغييرات على {product}.",
       "deleted": "تم حذف {product}.",
-      "addedWithCategory": "تمت إضافة {product} ضمن الفئة الجديدة {category}.",
-      "savedWithCategory": "تم حفظ التغييرات على {product} ضمن الفئة الجديدة {category}."
+      "deletedMany": "تم حذف {products}."
     },
     "sampleCategories": {
       "coffee": "قهوة وشاي",

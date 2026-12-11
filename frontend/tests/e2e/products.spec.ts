@@ -21,14 +21,17 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
 import { asEan13, checkDigit, ean13Stripes, inStoreBarcode, inStoreNumber } from "../../lib/barcode";
-import { formatDate, formatPrice } from "../../lib/format";
+import { fill, formatDate, formatPrice, plural } from "../../lib/format";
 import {
   ALL_CATEGORIES,
+  NO_CATEGORY,
   formValuesFor,
   normalizeForSearch,
   parseAmount,
+  sortByName,
   productStatus,
   todayIso,
+  validateCategoryName,
   validateProductForm,
   type Category,
   type Product,
@@ -84,7 +87,7 @@ test.describe("rules", () => {
     const good = {
       name: "Oat milk 2L",
       sku: "",
-      category: "Dairy",
+      category: "dairy",
       unit: "pcs",
       quantity: "12",
       reorderLevel: "4",
@@ -107,7 +110,7 @@ test.describe("rules", () => {
       expect(result.product).toEqual({
         name: "Oat milk 2L",
         sku: null,
-        category: { id: "dairy" },
+        categoryId: "dairy",
         unit: "pcs",
         quantity: 12,
         reorderLevel: 4,
@@ -117,15 +120,12 @@ test.describe("rules", () => {
       });
     }
 
-    // An existing category matches whatever the capitals and spacing; anything else is a new one.
-    const sameCategory = check({ category: "  dairy " });
-    expect(!sameCategory.errors && sameCategory.product.category).toEqual({ id: "dairy" });
-    const newCategory = check({ category: "Frozen   food" });
-    expect(!newCategory.errors && newCategory.product.category).toEqual({ newName: "Frozen food" });
+    // The category is picked from the list: it must be one of the shop's (not one deleted meanwhile).
+    expect(check({ category: "" }).errors).toEqual({ category: "categoryRequired" });
+    expect(check({ category: "deleted-category" }).errors).toEqual({ category: "categoryGone" });
 
     expect(check({ name: "butter CROISSANT" }).errors).toEqual({ name: "nameTaken" });
     expect(check({ name: "x".repeat(201) }).errors).toEqual({ name: "nameTooLong" });
-    expect(check({ category: "c".repeat(61) }).errors).toEqual({ category: "categoryTooLong" });
     expect(check({ quantity: "2.5" }).errors).toEqual({ quantity: "wholeNumber" }); // half a piece
     expect(check({ unit: "kg", quantity: "2.5" }).errors).toBeNull(); // half a kilo is fine
     expect(check({ unitPrice: "2.505" }).errors).toEqual({ unitPrice: "priceInvalid" });
@@ -213,30 +213,96 @@ test.describe("rules", () => {
       unitCost: 1,
       unitPrice: 2,
     };
-    expect(await api.saveProduct({ ...details, name: " BUTTER croissant ", category: { id: "bakery" } })).toEqual({ ok: false, error: "nameTaken" });
+    expect(await api.saveProduct({ ...details, name: " BUTTER croissant ", categoryId: "bakery" })).toEqual({ ok: false, error: "nameTaken" });
     // Barcodes are unique too (product_org_sku_active_key), but a product keeps its own.
     const milk = seed.products.find((p) => p.id === "milk")!;
-    expect(await api.saveProduct({ ...details, sku: milk.sku, category: { id: "bakery" } })).toEqual({ ok: false, error: "skuTaken" });
+    expect(await api.saveProduct({ ...details, sku: milk.sku, categoryId: "bakery" })).toEqual({ ok: false, error: "skuTaken" });
     const { id, categoryId, ...milkDetails } = milk;
-    expect((await api.saveProduct({ ...milkDetails, category: { id: categoryId }, quantity: 1 }, id)).ok).toBe(true);
+    expect((await api.saveProduct({ ...milkDetails, categoryId: categoryId!, quantity: 1 }, id)).ok).toBe(true);
 
     // New barcodes carry on after the highest of the shop's own codes, and are never handed out twice.
     const highest = Math.max(...seed.products.map((p) => (p.sku && inStoreNumber(p.sku)) || 0));
     expect(await api.newBarcode()).toBe(inStoreBarcode(highest + 1));
     expect(await api.newBarcode()).toBe(inStoreBarcode(highest + 2));
 
-    const saved = await api.saveProduct({ ...details, category: { newName: "Frozen food" } });
-    expect(saved.ok && saved.newCategory?.name).toBe("Frozen food");
-    // A second product typed into the same new category (different capitals) reuses it.
-    const again = await api.saveProduct({ ...details, name: "Frozen corn", category: { newName: "frozen FOOD" } });
-    expect(again.ok && again.newCategory).toBeUndefined();
-    expect(again.ok && saved.ok && again.product.categoryId).toBe(saved.ok && saved.product.categoryId);
-    expect((await api.listCategories()).map((c) => c.name)).toContain("Frozen food");
-    expect((await api.listCategories()).filter((c) => c.name === "Frozen food")).toHaveLength(1);
+    // Products go into categories made on the Categories page; one deleted meanwhile is refused.
+    const frozen = await api.saveCategory("Frozen food");
+    const frozenId = frozen.ok ? frozen.category.id : "";
+    const saved = await api.saveProduct({ ...details, categoryId: frozenId });
+    expect(saved.ok && saved.product.categoryId).toBe(frozenId);
+    expect(await api.saveProduct({ ...details, name: "Frozen corn", categoryId: "no-such-category" })).toEqual({
+      ok: false,
+      error: "categoryGone",
+    });
 
-    const frozenId = saved.ok ? saved.product.categoryId : "";
+    // Counts per category, for the Categories page.
+    const counts = await api.countByCategory();
+    expect(counts[frozenId]).toBe(1);
+    expect(counts.dairy).toBe(seed.products.filter((p) => p.categoryId === "dairy").length);
+    expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBe(seed.products.length + 1);
+
     expect(await api.pageOf(saved.ok ? saved.product.id : "", { search: "", categoryId: frozenId })).toBe(1);
     expect(await api.pageOf(saved.ok ? saved.product.id : "", { search: "zzz", categoryId: ALL_CATEGORIES })).toBeNull();
+  });
+
+  test("category names: required, at most 60 characters, and never a twin of another category", () => {
+    const categories: Category[] = [
+      { id: "dairy", name: "Dairy" },
+      { id: "cafe", name: "Café" },
+    ];
+    expect(validateCategoryName("   ", categories)).toEqual({ error: "required" });
+    expect(validateCategoryName("x".repeat(61), categories)).toEqual({ error: "tooLong" });
+    expect(validateCategoryName("  Frozen   food ", categories)).toEqual({ name: "Frozen food" });
+    // Case, spacing and accents don't make a new name, and the warning names the one that exists.
+    expect(validateCategoryName(" DAIRY ", categories)).toEqual({ error: "taken", existing: categories[0] });
+    expect(validateCategoryName("cafe", categories)).toEqual({ error: "taken", existing: categories[1] });
+    // Renaming a category may keep its own name, in other capitals too.
+    expect(validateCategoryName("dairy", categories, "dairy")).toEqual({ name: "dairy" });
+  });
+
+  test("the API adds, renames and deletes categories like the database", async () => {
+    const seed = seedFor("en");
+    const api = createSampleProductsApi(seed, "en");
+    const dairy = seed.categories.find((c) => c.id === "dairy")!;
+    const bakery = seed.categories.find((c) => c.id === "bakery")!;
+
+    const added = await api.saveCategory("Frozen food");
+    expect(added.ok && added.category.name).toBe("Frozen food");
+    expect(await api.saveCategory("frozen  FOOD")).toEqual({ ok: false, error: "categoryTaken", existing: added.ok && added.category });
+    expect(await api.saveCategory(bakery.name, "dairy")).toEqual({ ok: false, error: "categoryTaken", existing: bakery });
+    expect(await api.saveCategory("Dairy and eggs", "dairy")).toEqual({ ok: true, category: { id: "dairy", name: "Dairy and eggs" } });
+    expect(await api.saveCategory("Anything", "no-such-category")).toEqual({ ok: false, error: "categoryNotFound" });
+    expect((await api.listCategories()).map((c) => c.name)).toContain("Dairy and eggs");
+    expect((await api.listCategories()).map((c) => c.name)).not.toContain(dairy.name);
+
+    // Deleting keeps the products, without a category (on delete set null).
+    const inDairy = seed.products.filter((p) => p.categoryId === "dairy").map((p) => p.id);
+    expect(inDairy.length).toBeGreaterThan(0);
+    expect(await api.deleteCategories(["dairy"])).toBe(1);
+    expect(await api.deleteCategories(["dairy"])).toBe(0); // already gone
+    expect((await api.listCategories()).some((c) => c.id === "dairy")).toBe(false);
+    const all = await api.listProducts({ page: 1, search: "", categoryId: ALL_CATEGORIES });
+    expect(all.total).toBe(seed.products.length);
+    for (const id of inDairy) {
+      const page = await api.pageOf(id, { search: "", categoryId: ALL_CATEGORIES });
+      const items = (await api.listProducts({ page: page!, search: "", categoryId: ALL_CATEGORIES })).items;
+      expect(items.find((p) => p.id === id)!.categoryId).toBeNull();
+    }
+    // They're found under "No category", and counted there.
+    const none = await api.listProducts({ page: 1, search: "", categoryId: NO_CATEGORY });
+    expect(none.items.map((p) => p.id).sort()).toEqual([...inDairy].sort());
+    expect((await api.countByCategory())[NO_CATEGORY]).toBe(inDairy.length);
+
+    // Several at once: only the ones that exist count, and all their products join No category.
+    const inBakeryOrSnacks = seed.products.filter((p) => p.categoryId === "bakery" || p.categoryId === "snacks").length;
+    expect(await api.deleteCategories(["bakery", "snacks", "no-such-category"])).toBe(2);
+    expect((await api.countByCategory())[NO_CATEGORY]).toBe(inDairy.length + inBakeryOrSnacks);
+
+    // Products can be deleted several at once too.
+    const firstThree = (await api.listProducts({ page: 1, search: "", categoryId: ALL_CATEGORIES })).items.slice(0, 3);
+    await api.deleteProducts(firstThree.map((p) => p.id));
+    expect((await api.listProducts({ page: 1, search: "", categoryId: ALL_CATEGORIES })).total).toBe(seed.products.length - 3);
+    for (const gone of firstThree) expect(await api.pageOf(gone.id, { search: "", categoryId: ALL_CATEGORIES })).toBeNull();
   });
 });
 
@@ -258,14 +324,14 @@ for (const lang of languages) {
   const products = seed.products;
   const pageCount = Math.ceil(products.length / PAGE_SIZE);
   const byId = (id: string) => products.find((p) => p.id === id) as Product;
-  const categoryName = (id: string) => seed.categories.find((c) => c.id === id)!.name;
+  const categoryName = (id: string | null) => seed.categories.find((c) => c.id === id)!.name;
   const field = (page: Page, label: string) => page.getByRole("dialog").getByLabel(label, { exact: true });
   const pageOf = (n: number) => t.pagination.pageOf.replace("{page}", String(n)).replace("{pages}", String(pageCount));
   const pager = (page: Page) => page.getByRole("navigation", { name: t.pagination.label });
 
   async function fillProduct(page: Page, values: { name: string; category: string; quantity: string; reorder: string; cost: string; price: string }) {
     await field(page, t.form.nameLabel).fill(values.name);
-    await field(page, t.form.categoryLabel).fill(values.category);
+    await field(page, t.form.categoryLabel).selectOption({ label: values.category });
     await field(page, t.form.quantityLabel).fill(values.quantity);
     await field(page, t.form.reorderLabel).fill(values.reorder);
     await field(page, t.form.costLabel).fill(values.cost);
@@ -372,11 +438,11 @@ for (const lang of languages) {
       await expect(dialog.getByText(t.form.errors.nameTaken.replace("{product}", lastPageName))).toBeVisible();
       await expect(field(page, t.form.nameLabel)).toBeFocused();
 
-      // A good product in an existing category typed in lower case, with Arabic digits on the Arabic page.
+      // A good product, with Arabic digits on the Arabic page.
       const name = lang === "en" ? "Green apple juice" : "عصير تفاح أخضر";
       await fillProduct(page, {
         name,
-        category: lang === "en" ? categoryName("drinks").toLowerCase() : categoryName("drinks"),
+        category: categoryName("drinks"),
         quantity: lang === "ar" ? "٠" : "0",
         reorder: lang === "ar" ? "٥" : "5",
         cost: lang === "ar" ? "١٫٥" : "1.5",
@@ -391,39 +457,38 @@ for (const lang of languages) {
       await expect(row).toBeVisible(); // the list moved to the page it's on
       await expect(row).toContainText(categoryName("drinks"));
       await expect(row).toContainText(dict.stockStatus.out);
-      // No new category was made: the filter still lists the same ones.
+      // The filter still lists the same categories.
       await expect(page.getByLabel(t.categoryFilterLabel, { exact: true }).locator("option")).toHaveCount(seed.categories.length + 1);
     });
 
-    test("typing a new category adds it, and it can be filtered by", async ({ page }) => {
+    test("the category is picked from a list of the shop's categories, and must be picked", async ({ page }) => {
       await page.goto(`/${lang}/products`);
       await page.getByRole("button", { name: t.add }).first().click();
-      // The category field suggests the shop's categories.
-      const suggestions = await page
-        .getByRole("dialog")
-        .locator("datalist option")
-        .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-      expect(suggestions.sort()).toEqual(seed.categories.map((c) => c.name).sort());
+      const select = field(page, t.form.categoryLabel);
+      await expect(select).toHaveJSProperty("tagName", "SELECT"); // a list, not a box to type in
+      await expect(select).toHaveValue(""); // nothing picked yet: "Choose a category"
+      const options = await select.locator("option:not([disabled])").allTextContents();
+      expect(options).toEqual(sortByName(seed.categories, lang).map((c) => c.name));
+      // The hint says where new categories are made.
+      await expect(page.getByRole("dialog").getByText(t.form.categoryHint, { exact: true })).toBeVisible();
 
-      const category = lang === "en" ? "Frozen food" : "أطعمة مجمدة";
-      const name = lang === "en" ? "Frozen peas" : "بازلاء مجمدة";
-      await fillProduct(page, { name, category, quantity: "4", reorder: "2", cost: "1", price: "2" });
+      // Saving without picking one asks for it.
+      await field(page, t.form.nameLabel).fill(lang === "en" ? "Frozen peas" : "بازلاء مجمدة");
+      await field(page, t.form.quantityLabel).fill("4");
+      await field(page, t.form.costLabel).fill("1");
+      await field(page, t.form.priceLabel).fill("2");
       await page.getByRole("dialog").getByRole("button", { name: t.form.submitAdd }).click();
+      await expect(page.getByRole("dialog").getByText(t.form.errors.categoryRequired)).toBeVisible();
+      await expect(select).toBeFocused();
 
-      await expect(page.getByRole("status")).toContainText(
-        t.messages.addedWithCategory.replace("{product}", name).replace("{category}", category)
+      // Picking one clears the error, and the product saves in it.
+      await select.selectOption({ label: categoryName("bakery") });
+      await expect(page.getByRole("dialog").getByText(t.form.errors.categoryRequired)).toBeHidden();
+      await page.getByRole("dialog").getByRole("button", { name: t.form.submitAdd }).click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(productRows(page).filter({ hasText: lang === "en" ? "Frozen peas" : "بازلاء مجمدة" })).toContainText(
+        categoryName("bakery")
       );
-      const filter = page.getByLabel(t.categoryFilterLabel, { exact: true });
-      await expect(filter.locator("option", { hasText: category })).toHaveCount(1);
-      await filter.selectOption({ label: category });
-      await expect.poll(() => rowNames(page)).toEqual([name]);
-
-      // Once its only product is deleted, the category stays (as in the database) and shows its own empty state.
-      await productRows(page).first().getByRole("button", { name: t.deleteLabel.replace("{product}", name) }).click();
-      await page.getByRole("dialog").getByRole("button", { name: t.deleteDialog.confirm }).click();
-      await expect(page.getByText(t.noneInCategory.title.replace("{category}", category))).toBeVisible();
-      await page.getByRole("button", { name: t.noneInCategory.button }).click();
-      await expect(filter).toHaveValue(ALL_CATEGORIES);
     });
 
     test("editing: the form starts filled in, and saving updates the row and its status", async ({ page }) => {
@@ -433,7 +498,7 @@ for (const lang of languages) {
       await page.getByRole("button", { name: t.editLabel.replace("{product}", first.name) }).click();
       await expect(page.getByRole("dialog", { name: t.form.editTitle })).toBeVisible();
       await expect(field(page, t.form.nameLabel)).toHaveValue(first.name);
-      await expect(field(page, t.form.categoryLabel)).toHaveValue(categoryName(first.categoryId));
+      await expect(field(page, t.form.categoryLabel)).toHaveValue(first.categoryId!);
       await expect(field(page, t.form.quantityLabel)).toHaveValue(String(first.quantity));
 
       // Its own name isn't "taken"; dropping to 0 makes it Out of stock.
@@ -468,6 +533,55 @@ for (const lang of languages) {
       await expect(pager(page)).toContainText(t.pagination.pageOf.replace("{page}", String(remaining)).replace("{pages}", String(remaining)));
       await expect(productRows(page)).toHaveCount(PAGE_SIZE);
       await expect(page.getByRole("status")).toContainText(t.messages.deleted.replace("{product}", onLastPage.at(-1)!));
+    });
+
+    test("ticking several products deletes them together; changing page clears the ticks", async ({ page }) => {
+      await page.goto(`/${lang}/products`);
+      const names = expectedNames(lang, 1);
+      const selectBox = (name: string) => page.getByRole("checkbox", { name: fill(t.selectLabel, { product: name }), exact: true });
+      const selectAll = page.getByRole("checkbox", { name: t.selectAll, exact: true });
+      const deleteSelected = page.getByRole("button", { name: t.deleteSelected, exact: true });
+      const selectedText = (n: number) => page.locator("#products").getByText(fill(t.selected, { n }), { exact: true });
+      const count = (n: number) => plural(lang, n, dict.dashboard.products);
+      await expect(deleteSelected).toHaveCount(0);
+
+      // Select all ticks the 10 on this page; unticking one leaves a dash; Clear unticks the rest.
+      await selectAll.check();
+      await expect(selectedText(PAGE_SIZE)).toBeVisible();
+      for (const name of names) await expect(selectBox(name)).toBeChecked();
+      await selectBox(names[0]).uncheck();
+      await expect(selectedText(PAGE_SIZE - 1)).toBeVisible();
+      await expect(selectAll).toHaveJSProperty("indeterminate", true);
+      await page.getByRole("button", { name: t.clearSelection, exact: true }).click();
+      for (const name of names) await expect(selectBox(name)).not.toBeChecked();
+      await expect(deleteSelected).toHaveCount(0);
+
+      // Ticks belong to the page they were made on.
+      await selectBox(names[0]).check();
+      await pager(page).getByRole("button", { name: t.pagination.next }).click();
+      await expect(pager(page)).toContainText(pageOf(2));
+      await expect(deleteSelected).toHaveCount(0);
+      await pager(page).getByRole("button", { name: t.pagination.previous }).click();
+      await expect(selectBox(names[0])).not.toBeChecked();
+
+      const chosen = names.slice(0, 3);
+      for (const name of chosen) await selectBox(name).check();
+      await expect(selectedText(3)).toBeVisible();
+      await deleteSelected.click();
+      const question = page.getByRole("dialog", { name: fill(t.deleteDialog.titleMany, { products: count(3) }) });
+      await expect(question).toContainText(t.deleteDialog.lineMany);
+      await expect(question.getByRole("button", { name: t.deleteDialog.cancel })).toBeFocused();
+      await question.getByRole("button", { name: t.deleteDialog.cancel }).click();
+      await expect(deleteSelected).toBeFocused();
+      await expect(productRows(page)).toHaveCount(PAGE_SIZE);
+
+      await deleteSelected.click();
+      await question.getByRole("button", { name: t.deleteDialog.confirmMany }).click();
+      await expect(question).toBeHidden();
+      await expect(page.getByRole("status").getByText(fill(t.messages.deletedMany, { products: count(3) }), { exact: true })).toBeFocused();
+      await expect(page.getByTestId("product-count")).toContainText(count(products.length - 3));
+      for (const name of chosen) await expect(productRows(page).filter({ hasText: name })).toHaveCount(0);
+      await expect(page.locator("#products").getByRole("checkbox", { checked: true })).toHaveCount(0);
     });
 
     test("barcodes and expiry: a USB scanner's Enter doesn't save, codes are unique, and the list shows both", async ({ page }) => {
@@ -587,8 +701,377 @@ for (const lang of languages) {
     });
   });
 
+  test.describe(`${lang}: the Categories page`, () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+    const c = t.categories;
+    const nav = (page: Page) => page.getByRole("navigation", { name: dict.appNav.label });
+    const categoryRows = (page: Page) => page.getByTestId("category-rows").getByRole("listitem");
+    const categoryLink = (page: Page, name: string) =>
+      page.getByTestId("category-rows").getByRole("link").filter({ has: page.getByText(name, { exact: true }) });
+    const filterSelect = (page: Page) => page.getByLabel(t.categoryFilterLabel, { exact: true });
+    const notice = (page: Page) => page.locator("#categories").getByRole("status");
+    const count = (n: number) => plural(lang, n, dict.dashboard.products);
+    const categoryCount = (n: number) => plural(lang, n, c.count);
+    const inCategory = (id: string) => products.filter((p) => p.categoryId === id).length;
+    const rowButton = (page: Page, label: string, name: string) =>
+      page.getByRole("button", { name: fill(label, { category: name }), exact: true });
+    const selectBox = (page: Page, name: string) => page.getByRole("checkbox", { name: fill(c.selectLabel, { category: name }), exact: true });
+    const selectAll = (page: Page) => page.locator("#categories").getByRole("checkbox", { name: c.selectAll, exact: true });
+    /** Opens the Categories page from the navbar (moving inside the app keeps its changes). */
+    const goToCategories = async (page: Page) => {
+      await nav(page).getByRole("link", { name: dict.appNav.categories, exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.heading);
+    };
+    const goToProducts = async (page: Page) => {
+      await nav(page).getByRole("link", { name: dict.appNav.products, exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.heading);
+    };
+
+    test("the navbar has Categories above Products; it lists every category with its count, and a category opens its products", async ({ page }) => {
+      await page.goto(`/${lang}/products`);
+      const tabs = (await nav(page).getByRole("link").allInnerTexts()).map((tab) => tab.trim());
+      expect(tabs).toContain(dict.appNav.categories);
+      expect(tabs.indexOf(dict.appNav.categories)).toBe(tabs.indexOf(dict.appNav.products) - 1);
+
+      await goToCategories(page);
+      await expect(page).toHaveURL(`/${lang}/categories`);
+      await expect(nav(page).getByRole("link", { name: dict.appNav.categories, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(nav(page).getByRole("link", { name: dict.appNav.products, exact: true })).not.toHaveAttribute("aria-current", "page");
+
+      const sorted = sortByName(seed.categories, lang);
+      await expect(categoryRows(page)).toHaveCount(sorted.length);
+      for (const [index, category] of sorted.entries()) {
+        const row = categoryRows(page).nth(index);
+        await expect(row).toContainText(category.name);
+        await expect(row).toContainText(count(inCategory(category.id)));
+        await expect(row.getByRole("link").getByText(c.viewProducts, { exact: true })).toBeVisible();
+        // Each row has its own Rename and Delete buttons.
+        await expect(row.getByRole("button", { name: fill(c.renameLabel, { category: category.name }), exact: true })).toBeVisible();
+        await expect(row.getByRole("button", { name: fill(c.deleteLabel, { category: category.name }), exact: true })).toBeVisible();
+      }
+
+      // A category opens the Products page showing just its products, and the address keeps it.
+      await categoryLink(page, categoryName("dairy")).click();
+      await expect(page).toHaveURL(`/${lang}/products?category=dairy`);
+      await expect(filterSelect(page)).toHaveValue("dairy");
+      await expect.poll(() => rowNames(page)).toEqual(expectedNames(lang, 1, "", "dairy"));
+      await page.reload();
+      await expect(filterSelect(page)).toHaveValue("dairy");
+      await expect.poll(() => rowNames(page)).toEqual(expectedNames(lang, 1, "", "dairy"));
+      // Choosing all categories takes the category out of the address.
+      await filterSelect(page).selectOption(ALL_CATEGORIES);
+      await expect(page).toHaveURL(`/${lang}/products`);
+
+      // An address with a category that doesn't exist shows every product.
+      await page.goto(`/${lang}/products?category=no-such-category`);
+      await expect(filterSelect(page)).toHaveValue(ALL_CATEGORIES);
+      await expect(page.getByTestId("product-count")).toContainText(count(products.length));
+    });
+
+    test("Add category: a twin gets a warning; the new one is listed and can be picked for a product", async ({ page }) => {
+      await page.goto(`/${lang}/categories`);
+      const addButton = page.getByRole("button", { name: c.add, exact: true });
+      await addButton.click();
+      const dialog = page.getByRole("dialog", { name: c.add });
+      const nameField = dialog.getByLabel(c.nameLabel, { exact: true });
+      await expect(nameField).toBeFocused();
+
+      await dialog.getByRole("button", { name: c.add, exact: true }).click();
+      await expect(dialog.getByText(c.errors.required)).toBeVisible();
+      await expect(nameField).toBeFocused();
+
+      // A name another category has, in other capitals and spacing: warned while typing and on saving.
+      const dairy = categoryName("dairy");
+      const warning = fill(c.errors.taken, { category: dairy });
+      await nameField.fill(`  ${dairy.toUpperCase()}  `);
+      await expect(dialog.getByText(warning)).toBeVisible();
+      await expect(nameField).toHaveAttribute("aria-invalid", "true");
+      await nameField.press("Enter");
+      await expect(dialog.getByText(warning)).toBeVisible();
+      await expect(nameField).toBeFocused();
+
+      // Cancel closes it without adding anything, back on the button.
+      await dialog.getByRole("button", { name: c.cancel, exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(addButton).toBeFocused();
+      await expect(categoryRows(page)).toHaveCount(seed.categories.length);
+
+      const name = lang === "en" ? "Frozen food" : "أطعمة مجمدة";
+      await addButton.click();
+      await expect(nameField).toHaveValue(""); // starts fresh
+      await nameField.fill(name);
+      await nameField.press("Enter");
+      await expect(dialog).toBeHidden();
+      await expect(notice(page).getByText(fill(c.added, { category: name }), { exact: true })).toBeFocused();
+      await expect(categoryRows(page)).toHaveCount(seed.categories.length + 1);
+      await expect(categoryLink(page, name)).toContainText(count(0));
+
+      // On Products, the product form offers it; a product saved in it counts on the Categories page.
+      await goToProducts(page);
+      await page.getByRole("button", { name: t.add }).first().click();
+      const product = lang === "en" ? "Frozen peas" : "بازلاء مجمدة";
+      await fillProduct(page, { name: product, category: name, quantity: "4", reorder: "2", cost: "1", price: "2" });
+      await page.getByRole("dialog").getByRole("button", { name: t.form.submitAdd }).click();
+      await expect(page.getByRole("status")).toContainText(t.messages.added.replace("{product}", product));
+      await expect(filterSelect(page).locator("option", { hasText: name })).toHaveCount(1);
+      await goToCategories(page);
+      await expect(categoryLink(page, name)).toContainText(count(1));
+    });
+
+    test("the pencil renames: another category's name is refused, and products show the new name", async ({ page }) => {
+      await page.goto(`/${lang}/categories`);
+      const drinks = categoryName("drinks");
+      const bakery = categoryName("bakery");
+
+      await rowButton(page, c.renameLabel, drinks).click();
+      const dialog = page.getByRole("dialog", { name: fill(c.renameTitle, { category: drinks }) });
+      const input = dialog.getByLabel(c.nameLabel, { exact: true });
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue(drinks);
+      await input.fill(` ${bakery.toLowerCase()} `);
+      await expect(dialog.getByText(fill(c.errors.taken, { category: bakery }))).toBeVisible();
+      await dialog.getByRole("button", { name: c.save, exact: true }).click();
+      await expect(input).toBeFocused();
+      await input.fill("");
+      await input.press("Enter");
+      await expect(dialog.getByText(c.errors.required)).toBeVisible();
+
+      const renamed = lang === "en" ? "Cold drinks" : "مشروبات باردة";
+      await input.fill(renamed);
+      await dialog.getByRole("button", { name: c.save, exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(notice(page).getByText(fill(c.renamed, { old: drinks, category: renamed }), { exact: true })).toBeFocused();
+
+      // Cancel leaves the name as it was and goes back to the row's pencil.
+      await rowButton(page, c.renameLabel, bakery).click();
+      await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).fill("Something else");
+      await page.getByRole("dialog").getByRole("button", { name: c.cancel, exact: true }).click();
+      await expect(rowButton(page, c.renameLabel, bakery)).toBeFocused();
+      await expect(categoryLink(page, bakery)).toHaveCount(1);
+
+      await expect(categoryLink(page, renamed)).toContainText(count(inCategory("drinks")));
+      await categoryLink(page, renamed).click();
+      await expect(productRows(page)).toHaveCount(inCategory("drinks"));
+      for (const row of await productRows(page).all()) await expect(row).toContainText(renamed);
+    });
+
+    test("the bin deletes one: asks first, says how many products it has, and keeps them under No category", async ({ page }) => {
+      await page.goto(`/${lang}/products?category=dairy`);
+      await expect(filterSelect(page)).toHaveValue("dairy");
+      await goToCategories(page);
+      const dairy = categoryName("dairy");
+      const dairyProducts = products.filter((p) => p.categoryId === "dairy");
+      const question = (name: string) => page.getByRole("dialog", { name: fill(c.deleteTitle, { category: name }) });
+
+      await rowButton(page, c.deleteLabel, dairy).click();
+      await expect(question(dairy)).toContainText(fill(c.used, { products: count(dairyProducts.length) }));
+      // Cancel comes first and has focus, so Enter by reflex doesn't delete.
+      await expect(question(dairy).getByRole("button", { name: c.cancel, exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(question(dairy)).toBeHidden();
+      await expect(rowButton(page, c.deleteLabel, dairy)).toBeFocused();
+      await expect(categoryRows(page)).toHaveCount(seed.categories.length);
+
+      await rowButton(page, c.deleteLabel, dairy).click();
+      await question(dairy).getByRole("button", { name: c.confirmDelete, exact: true }).click();
+      await expect(question(dairy)).toBeHidden();
+      await expect(notice(page).getByText(fill(c.deleted, { category: dairy }), { exact: true })).toBeFocused();
+      await expect(categoryLink(page, dairy)).toHaveCount(0);
+
+      // A category no product uses says so.
+      const spare = lang === "en" ? "Spare shelf" : "رف احتياطي";
+      await page.getByRole("button", { name: c.add, exact: true }).click();
+      await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).fill(spare);
+      await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).press("Enter");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await rowButton(page, c.deleteLabel, spare).click();
+      await expect(question(spare)).toContainText(c.unused);
+      await question(spare).getByRole("button", { name: c.confirmDelete, exact: true }).click();
+      await expect(categoryLink(page, spare)).toHaveCount(0);
+
+      // The page now lists "No category" (with no box to tick) with the products that were in Dairy, and it opens them.
+      await expect(categoryRows(page)).toHaveCount(seed.categories.length); // the others, plus No category
+      // Boxes: Select all, and one per remaining category (the seed's, less Dairy).
+      await expect(page.locator("#categories").getByRole("checkbox")).toHaveCount(seed.categories.length);
+      await expect(categoryLink(page, t.noCategory)).toContainText(count(dairyProducts.length));
+      await categoryLink(page, t.noCategory).click();
+      await expect(filterSelect(page)).toHaveValue(NO_CATEGORY);
+      await expect(productRows(page)).toHaveCount(dairyProducts.length);
+      for (const row of await productRows(page).all()) await expect(row).toContainText(t.noCategory);
+
+      // Going back to the list that was filtered by Dairy shows every product instead.
+      await page.goBack();
+      await page.goBack();
+      await expect(page).toHaveURL(/category=dairy|\/products$/);
+      await expect(filterSelect(page)).toHaveValue(ALL_CATEGORIES);
+      await expect(filterSelect(page).locator("option", { hasText: dairy })).toHaveCount(0);
+    });
+
+    test("10 categories to a page: an 11th opens page 2, ticks stay on their page, and emptying the last page goes back", async ({ page }) => {
+      await page.goto(`/${lang}/categories`);
+      await expect(pager(page)).toHaveCount(0); // the sample's 6 fit on one page
+
+      const added = [1, 2, 3, 4, 5].map((n) => (lang === "en" ? `Shelf ${n}` : `رف ${n}`));
+      for (const name of added) {
+        await page.getByRole("button", { name: c.add, exact: true }).click();
+        await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).fill(name);
+        await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).press("Enter");
+        await expect(page.getByRole("dialog")).toBeHidden();
+        await expect(categoryLink(page, name)).toBeVisible(); // the list shows the page it's on
+      }
+      const sorted = sortByName([...seed.categories, ...added.map((name) => ({ id: name, name }))], lang).map((category) => category.name);
+      const pageText = (n: number) => t.pagination.pageOf.replace("{page}", String(n)).replace("{pages}", "2");
+      const previous = pager(page).getByRole("button", { name: t.pagination.previous });
+      const next = pager(page).getByRole("button", { name: t.pagination.next });
+      if ((await previous.getAttribute("aria-disabled")) !== "true") await previous.click();
+      await expect(pager(page)).toContainText(pageText(1));
+      await expect(categoryRows(page)).toHaveCount(PAGE_SIZE);
+      for (const [index, name] of sorted.slice(0, PAGE_SIZE).entries()) await expect(categoryRows(page).nth(index)).toContainText(name);
+
+      // Select all ticks this page's 10; moving to page 2 clears them.
+      await selectAll(page).check();
+      await expect(page.locator("#categories").getByText(fill(c.selected, { n: PAGE_SIZE }), { exact: true })).toBeVisible();
+      await next.click();
+      await expect(pager(page)).toContainText(pageText(2));
+      await expect(categoryRows(page)).toHaveCount(1);
+      await expect(categoryRows(page).first()).toContainText(sorted[PAGE_SIZE]);
+      await expect(page.getByRole("button", { name: c.deleteSelected, exact: true })).toHaveCount(0);
+      await previous.click();
+      await expect(selectBox(page, sorted[0])).not.toBeChecked();
+
+      // Deleting the only category on page 2 goes back to page 1, and one page needs no pager.
+      // If it had products, they now show as "No category" at the end of the (now only) page.
+      const last = sorted[PAGE_SIZE];
+      const lastId = seed.categories.find((category) => category.name === last)?.id;
+      const moved = lastId ? inCategory(lastId) : 0;
+      await next.click();
+      await rowButton(page, c.deleteLabel, last).click();
+      await page.getByRole("dialog").getByRole("button", { name: c.confirmDelete, exact: true }).click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(pager(page)).toHaveCount(0);
+      await expect(categoryLink(page, last)).toHaveCount(0);
+      await expect(categoryRows(page)).toHaveCount(PAGE_SIZE + (moved > 0 ? 1 : 0));
+      if (moved > 0) await expect(categoryLink(page, t.noCategory)).toContainText(count(moved));
+    });
+
+    test("ticking several categories deletes them together, after one question", async ({ page }) => {
+      await page.goto(`/${lang}/categories`);
+      const dairy = categoryName("dairy");
+      const bakery = categoryName("bakery");
+      const deleteSelected = page.getByRole("button", { name: c.deleteSelected, exact: true });
+      const selectedText = (n: number) => page.locator("#categories").getByText(fill(c.selected, { n }), { exact: true });
+
+      // Nothing ticked: no Delete selected.
+      await expect(deleteSelected).toHaveCount(0);
+
+      // Select all ticks every row; again unticks them.
+      await selectAll(page).check();
+      await expect(selectedText(seed.categories.length)).toBeVisible();
+      for (const category of seed.categories) await expect(selectBox(page, category.name)).toBeChecked();
+      await selectAll(page).uncheck();
+      for (const category of seed.categories) await expect(selectBox(page, category.name)).not.toBeChecked();
+      await expect(deleteSelected).toHaveCount(0);
+
+      // Some ticked: Select all shows a dash, and Clear unticks them.
+      await selectBox(page, dairy).check();
+      await selectBox(page, bakery).check();
+      await expect(selectedText(2)).toBeVisible();
+      await expect(selectAll(page)).toHaveJSProperty("indeterminate", true);
+      await page.getByRole("button", { name: c.clearSelection, exact: true }).click();
+      await expect(selectBox(page, dairy)).not.toBeChecked();
+      await expect(selectBox(page, bakery)).not.toBeChecked();
+      await expect(selectAll(page)).toHaveJSProperty("indeterminate", false);
+
+      await selectBox(page, dairy).check();
+      await selectBox(page, bakery).check();
+      await deleteSelected.click();
+      const question = page.getByRole("dialog", { name: fill(c.deleteTitleMany, { categories: categoryCount(2) }) });
+      const moved = inCategory("dairy") + inCategory("bakery");
+      await expect(question).toContainText(fill(c.usedMany, { products: count(moved) }));
+      await expect(question.getByRole("button", { name: c.cancel, exact: true })).toBeFocused();
+      await question.getByRole("button", { name: c.cancel, exact: true }).click();
+      await expect(deleteSelected).toBeFocused();
+      await expect(categoryRows(page)).toHaveCount(seed.categories.length); // nothing deleted
+      await expect(selectBox(page, dairy)).toBeChecked(); // and still ticked
+
+      await deleteSelected.click();
+      await question.getByRole("button", { name: c.confirmDeleteMany, exact: true }).click();
+      await expect(question).toBeHidden();
+      await expect(notice(page).getByText(fill(c.deletedMany, { categories: categoryCount(2) }), { exact: true })).toBeFocused();
+      await expect(categoryLink(page, dairy)).toHaveCount(0);
+      await expect(categoryLink(page, bakery)).toHaveCount(0);
+      await expect(categoryLink(page, t.noCategory)).toContainText(count(moved));
+      await expect(deleteSelected).toHaveCount(0); // the ticks went with them
+
+      // The Products filter no longer lists them.
+      await goToProducts(page);
+      await expect(filterSelect(page).locator("option", { hasText: dairy })).toHaveCount(0);
+      await expect(filterSelect(page).locator("option", { hasText: bakery })).toHaveCount(0);
+    });
+  });
+
   test.describe(`${lang}: products on a phone`, () => {
     test.use({ viewport: { width: 390, height: 844 } });
+
+    test("the Categories page, its selection bar and its modals fit small phones, with 44px tap targets", async ({ page }) => {
+      const c = t.categories;
+      const dialog = page.getByRole("dialog");
+      const settle = () => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      const checkPage = async () => {
+        await settle();
+        const audit = await auditLayout(page, { minTarget: 44 });
+        expect(audit.pageOverflow.scrollWidth).toBeLessThanOrEqual(audit.pageOverflow.clientWidth);
+        expect(audit.leaking).toEqual([]);
+        expect(audit.smallTargets).toEqual([]);
+        expect(audit.overflowingText).toEqual([]);
+      };
+      const checkModal = async () => {
+        // The modal zooms in from 95%: measure it once it has settled.
+        await expect(dialog).toBeVisible();
+        await settle();
+        const audit = await auditLayout(page, { minTarget: 44, scope: '[role="dialog"]' });
+        expect(audit.leaking).toEqual([]);
+        expect(audit.smallTargets).toEqual([]);
+        expect(audit.smallInputs).toEqual([]);
+        expect(audit.overflowingText).toEqual([]);
+        const size = await dialog.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
+        expect(size.scroll).toBeLessThanOrEqual(size.client);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+      };
+      const dairy = categoryName("dairy");
+      const bakery = categoryName("bakery");
+
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(`/${lang}/products`);
+        // The Categories tab is in the bottom bar.
+        await page.getByRole("link", { name: dict.appNav.categories, exact: true }).click();
+        await expect(page.getByTestId("category-rows").getByRole("listitem")).toHaveCount(seed.categories.length);
+        // No room for "View products" beside the name on a phone: the arrow says it alone.
+        await expect(page.getByTestId("category-rows").getByText(c.viewProducts, { exact: true }).first()).toBeHidden();
+        await checkPage();
+
+        // With rows ticked, the bar's count, Clear and Delete selected still fit.
+        await page.getByRole("checkbox", { name: fill(c.selectLabel, { category: dairy }), exact: true }).check();
+        await page.getByRole("checkbox", { name: fill(c.selectLabel, { category: bakery }), exact: true }).check();
+        await checkPage();
+
+        await page.getByRole("button", { name: c.add, exact: true }).click();
+        // A name and its warning wrap instead of widening the modal.
+        await dialog.getByLabel(c.nameLabel, { exact: true }).fill(dairy);
+        await expect(dialog.getByText(fill(c.errors.taken, { category: dairy }))).toBeVisible();
+        await checkModal();
+
+        await page.getByRole("button", { name: fill(c.renameLabel, { category: bakery }), exact: true }).click();
+        await checkModal();
+        await page.getByRole("button", { name: fill(c.deleteLabel, { category: bakery }), exact: true }).click();
+        await checkModal();
+        await page.getByRole("button", { name: c.deleteSelected, exact: true }).click();
+        await expect(dialog.getByRole("button", { name: c.confirmDeleteMany, exact: true })).toBeVisible();
+        await checkModal();
+      }
+    });
 
     test("shows cards with pages, fits the screen and keeps 44px tap targets", async ({ page }) => {
       await page.goto(`/${lang}/products`);
@@ -785,5 +1268,38 @@ test("the Arabic products page, its modals and messages have no English left", a
   expect(await englishWords()).toEqual([]);
   await page.getByRole("button", { name: ar.products.add }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: ar.products.form.submitAdd }).click();
+  expect(await englishWords()).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  // The Categories page, then its modals: a warning, a rename, one delete and several.
+  const c = ar.products.categories;
+  const dairy = ar.products.sampleCategories.dairy;
+  const bakery = ar.products.sampleCategories.bakery;
+  await page
+    .getByRole("navigation", { name: ar.appNav.label })
+    .getByRole("link", { name: ar.appNav.categories, exact: true })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.heading);
+  expect(await englishWords()).toEqual([]);
+  await page.getByRole("button", { name: c.add, exact: true }).click();
+  await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).fill(dairy);
+  await expect(page.getByRole("dialog").getByText(fill(c.errors.taken, { category: dairy }))).toBeVisible();
+  expect(await englishWords()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: fill(c.renameLabel, { category: dairy }), exact: true }).click();
+  expect(await englishWords()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: fill(c.deleteLabel, { category: dairy }), exact: true }).click();
+  const inDairy = seedFor("ar").products.filter((p) => p.categoryId === "dairy").length;
+  await expect(page.getByRole("dialog")).toContainText(fill(c.used, { products: plural("ar", inDairy, ar.dashboard.products) }));
+  expect(await englishWords()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("checkbox", { name: fill(c.selectLabel, { category: dairy }), exact: true }).check();
+  await page.getByRole("checkbox", { name: fill(c.selectLabel, { category: bakery }), exact: true }).check();
+  await page.getByRole("button", { name: c.deleteSelected, exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await englishWords()).toEqual([]);
+  await page.getByRole("dialog").getByRole("button", { name: c.confirmDeleteMany, exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   expect(await englishWords()).toEqual([]);
 });

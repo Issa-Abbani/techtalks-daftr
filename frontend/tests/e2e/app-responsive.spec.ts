@@ -40,7 +40,7 @@ const viewports = [
 const LG = 1024; // from here the app shows the side rail instead of the top bar and tabs
 const TOP_BAR_HEIGHT = 56;
 
-const appPages = ["dashboard", "products", "sales", "sales/new", "settings", "settings/profile", "settings/business"];
+const appPages = ["dashboard", "products", "categories", "sales", "sales/new", "settings", "settings/profile", "settings/business"];
 const authPages = ["login", "signup", "forgot-password", "verify-email"];
 
 /** Every responsiveness problem on the current page, as readable lines ("" when all is well). */
