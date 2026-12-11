@@ -381,3 +381,37 @@ test("ar: the Sales page and the New sale page have no English left", async ({ p
   await expect(page.getByRole("option").first()).toBeVisible();
   expect((await pageText()).match(/[A-Za-z]+/g) ?? []).toEqual([]);
 });
+
+test("scans made while the New sale page is still loading are added once it starts, without reloading", async ({ page }) => {
+  // Hold the page's JavaScript back, like a slow phone connection, so the scanner types into the plain HTML.
+  let release: () => void = () => {};
+  const scriptsHeld = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+    await scriptsHeld;
+    await route.continue();
+  });
+  const navigations: string[] = [];
+  page.on("request", (request) => request.isNavigationRequest() && navigations.push(request.method()));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/en/sales/new", { waitUntil: "commit" });
+
+  // Two scans (code + Enter, like a USB scanner), then a name typed without Enter.
+  const box = page.locator("input[name=find]");
+  for (const code of ["5280000010031", "2000000000015"]) {
+    await box.fill(code);
+    await box.press("Enter");
+    await expect(box).toHaveValue(""); // ready for the next scan, not glued to this one
+  }
+  await box.pressSequentially("Bott");
+
+  release(); // now let the page start
+  await expect(page.locator("[data-line]")).toHaveCount(2, { timeout: 20_000 });
+  const names = namesFor("en");
+  // Added in the order they were scanned: the newest line is on top, so the croissant is first.
+  await expect(page.locator("[data-line]").first()).toContainText(names.croissant);
+  await expect(page.locator("[data-line]").nth(1)).toContainText(names.water);
+  // The typed text stays and searches, and Enter never submitted (reloaded) the page.
+  await expect(box).toHaveValue("Bott");
+  await expect(page.getByRole("option", { name: new RegExp(names.water) })).toBeVisible();
+  expect(navigations).toEqual(["GET"]);
+});

@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Ledger AppNav bottom tabs, phones and tablets only (hidden from 1024px, where the side rail takes over).
- * Always the same four tabs (Home, Products, Sales, Account), each an icon over a word. The current
- * one is teal with a soft pill behind its icon, and screen readers hear it as the current page.
+ * Always the same five tabs (Home, Categories, Products, Sales, Account), each an icon over a word.
+ * The current one is teal with a soft pill behind its icon, and screen readers hear it as the current page.
  *
  * It's a Client Component ("use client") because it reads the address bar with usePathname,
  * which only works in the browser.
@@ -23,7 +23,7 @@ export function AppTabBar({ lang, labels }: { lang: Locale; labels: AppNavLabels
     <nav
       aria-label={labels.label}
       // The bottom padding keeps the tabs above the phone's gesture bar.
-      className="fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 grid grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {tabs.map((tab) => {
         const { href, label, Icon } = tab;
@@ -35,7 +35,8 @@ export function AppTabBar({ lang, labels }: { lang: Locale; labels: AppNavLabels
             aria-current={current ? "page" : undefined}
             className={cn(
               // The focus outline is drawn just inside the tab: outside it would fall off the bottom of the screen.
-              "flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs focus-visible:-outline-offset-3",
+              // Under 320px (folding phones) five tabs are 56px each: tighter letters keep "Categories" inside.
+              "flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs focus-visible:-outline-offset-3 max-[319px]:tracking-tighter",
               current ? "font-semibold text-primary" : "font-medium text-muted-foreground"
             )}
           >

@@ -24,7 +24,7 @@ type AppRailProps = {
 
 /**
  * Ledger AppNav side rail, from 1024px up (phones and tablets get the top bar and bottom tabs instead).
- * Logo at the top, then the same four destinations as the phone tabs.
+ * Logo at the top, then the same five destinations as the phone tabs.
  * The language switcher and the light/dark button sit at the bottom, out of the way of the destinations.
  * It stays in place while the page scrolls, and sits on the right in Arabic.
  */

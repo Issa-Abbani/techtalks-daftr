@@ -1,5 +1,6 @@
 import { inStoreBarcode, inStoreNumber } from "@/lib/barcode";
 import {
+  NO_CATEGORY,
   filterProducts,
   findCategory,
   normalizeName,
@@ -16,18 +17,26 @@ import {
  * goes through here too.
  *
  * The backend has no products API yet, so createSampleProductsApi() keeps the shop's products
- * in memory (they reset when the page reloads). When the API exists, write a version of
- * ProductsApi that calls it; the screen won't need to change. How each call maps to the
- * database (supabase/migrations):
+ * in memory (they reset when the page reloads). The Products and Categories pages share one
+ * through sampleProductsApi(), so a category added on one shows on the other. When the API
+ * exists, write a version of ProductsApi that calls it; the screens won't need to change.
+ * How each call maps to the database (supabase/migrations):
  *   listProducts   select from product (archived_at is null), joined to product_stock for the
  *                  quantity, ordered by name, .range() for the page, count: "exact" for the total
  *   listCategories select from category
- *   saveProduct    insert into category first if the category is new; insert/update product;
+ *   countByCategory select category_id, count(*) from product where archived_at is null
+ *                  group by category_id (a null category_id counts under NO_CATEGORY)
+ *   saveCategory   insert into category (org_id, name), or update category set name where id;
+ *                  needs products.edit. A unique violation on category_org_name_key is
+ *                  "categoryTaken"; an update that matches no row is "categoryNotFound".
+ *   deleteCategories delete from category where id in (...); needs products.edit. Their
+ *                  products stay, with category_id set to null by the foreign key (on delete set null).
+ *   saveProduct    insert/update product (its category is always an existing one);
  *                  then adjust_stock(...) with type 'initial' for a new product's quantity, or
  *                  'adjustment' with the difference when an edit changes it. A unique violation
  *                  on product_org_name_active_key is "nameTaken", on product_org_sku_active_key
- *                  is "skuTaken".
- *   deleteProduct  delete from product (needs products.delete)
+ *                  is "skuTaken", and a category deleted meanwhile (foreign key) "categoryGone".
+ *   deleteProducts delete from product where id in (...) (needs products.delete)
  *   newBarcode     the next number from a per-shop counter (a new sequence or table: the schema
  *                  has none yet), turned into a barcode with inStoreBarcode(). A counter, rather
  *                  than "the highest code + 1", so two phones adding products at once can't get
@@ -56,16 +65,35 @@ export type ProductPage = {
 };
 
 export type SaveResult =
-  | { ok: true; product: Product; newCategory?: Category }
-  /** Another product already has this name, or this barcode (the database refuses both). */
-  | { ok: false; error: "nameTaken" | "skuTaken" };
+  | { ok: true; product: Product }
+  /**
+   * Another product already has this name or this barcode (the database refuses both), or
+   * the picked category was deleted meanwhile.
+   */
+  | { ok: false; error: "nameTaken" | "skuTaken" | "categoryGone" };
+
+export type CategoryResult =
+  | { ok: true; category: Category }
+  /** Another category already has this name (`existing`), or the category was deleted meanwhile. */
+  | { ok: false; error: "categoryTaken"; existing: Category }
+  | { ok: false; error: "categoryNotFound" };
 
 export type ProductsApi = {
   listProducts(query: ProductQuery): Promise<ProductPage>;
   listCategories(): Promise<Category[]>;
-  /** Adds a product, or updates the one with `id`. Creates its category first if it's new. */
+  /** How many products each category has, by id; products without one count under NO_CATEGORY. */
+  countByCategory(): Promise<Record<string, number>>;
+  /** Adds a product, or updates the one with `id`. */
   saveProduct(details: ProductDetails, id?: string): Promise<SaveResult>;
-  deleteProduct(id: string): Promise<void>;
+  /** Deletes these products: one, or several picked together. */
+  deleteProducts(ids: string[]): Promise<void>;
+  /** Adds a category, or renames the one with `id`. `name` is already checked (validateCategoryName). */
+  saveCategory(name: string, id?: string): Promise<CategoryResult>;
+  /**
+   * Deletes these categories: one, or several picked together. Their products stay, without a
+   * category. Resolves to how many were deleted (fewer if some were already gone).
+   */
+  deleteCategories(ids: string[]): Promise<number>;
   /** The page a product is on for this search and filter, or null if it doesn't match them. */
   pageOf(id: string, query: Omit<ProductQuery, "page">): Promise<number | null>;
   /** A barcode for a product that has none: one of the shop's own (lib/barcode.ts), never handed out before. */
@@ -106,6 +134,15 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
       return sortByName(categories, lang).map((category) => ({ ...category }));
     },
 
+    async countByCategory() {
+      const counts: Record<string, number> = {};
+      for (const product of products) {
+        const key = product.categoryId ?? NO_CATEGORY;
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      return counts;
+    },
+
     async saveProduct(details, id) {
       const others = products.filter((product) => product.id !== id);
       // The same checks as the database's unique indexes: names ignoring case and spacing,
@@ -117,27 +154,15 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
         return { ok: false, error: "skuTaken" };
       }
 
-      let categoryId: string;
-      let newCategory: Category | undefined;
-      if ("id" in details.category) {
-        categoryId = details.category.id;
-      } else {
-        // Someone may have created the same category meanwhile: reuse it rather than add a twin.
-        const existing = findCategory(categories, details.category.newName);
-        if (existing) {
-          categoryId = existing.id;
-        } else {
-          newCategory = { id: `category-${nextId++}`, name: details.category.newName };
-          categories = [...categories, newCategory];
-          categoryId = newCategory.id;
-        }
+      if (!categories.some((category) => category.id === details.categoryId)) {
+        return { ok: false, error: "categoryGone" };
       }
 
       const product: Product = {
         id: id ?? `product-${nextId++}`,
         name: details.name,
         sku: details.sku,
-        categoryId,
+        categoryId: details.categoryId,
         unit: details.unit,
         quantity: details.quantity,
         reorderLevel: details.reorderLevel,
@@ -146,11 +171,35 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
         expiresOn: details.expiresOn,
       };
       products = id ? products.map((existing) => (existing.id === id ? product : existing)) : [...products, product];
-      return { ok: true, product: { ...product }, newCategory: newCategory && { ...newCategory } };
+      return { ok: true, product: { ...product } };
     },
 
-    async deleteProduct(id) {
-      products = products.filter((product) => product.id !== id);
+    async deleteProducts(ids) {
+      const gone = new Set(ids);
+      products = products.filter((product) => !gone.has(product.id));
+    },
+
+    async saveCategory(name, id) {
+      // The database's unique index, plus accents: see validateCategoryName().
+      const existing = findCategory(
+        categories.filter((category) => category.id !== id),
+        name
+      );
+      if (existing) return { ok: false, error: "categoryTaken", existing: { ...existing } };
+      if (id && !categories.some((category) => category.id === id)) return { ok: false, error: "categoryNotFound" };
+
+      const category: Category = { id: id ?? `category-${nextId++}`, name };
+      categories = id ? categories.map((current) => (current.id === id ? category : current)) : [...categories, category];
+      return { ok: true, category: { ...category } };
+    },
+
+    async deleteCategories(ids) {
+      const gone = new Set(ids.filter((id) => categories.some((category) => category.id === id)));
+      categories = categories.filter((category) => !gone.has(category.id));
+      products = products.map((product) =>
+        product.categoryId !== null && gone.has(product.categoryId) ? { ...product, categoryId: null } : product
+      );
+      return gone.size;
     },
 
     async pageOf(id, query) {
@@ -164,4 +213,20 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
       return inStoreBarcode(lastBarcode);
     },
   };
+}
+
+// One in-memory shop per language, kept while the visitor moves between pages (not across reloads).
+const sharedApis = new Map<string, ProductsApi>();
+
+/**
+ * The in-memory products API the screens share: the Products and Categories pages see the same
+ * products and categories, so a change on one shows on the other. Starts from `seed` the first time.
+ */
+export function sampleProductsApi(seed: { products: Product[]; categories: Category[] }, lang: string): ProductsApi {
+  let api = sharedApis.get(lang);
+  if (!api) {
+    api = createSampleProductsApi(seed, lang);
+    sharedApis.set(lang, api);
+  }
+  return api;
 }

@@ -1,8 +1,8 @@
 /*
  * The signed-in app frame (navbar) and the settings pages.
  *
- * - Phones and tablets get the top bar and four bottom tabs (Home, Products, Sales, Account); from
- *   1024px the side rail instead, with the same four. The top bar has no account button.
+ * - Phones and tablets get the top bar and five bottom tabs (Home, Categories, Products, Sales,
+ *   Account); from 1024px the side rail instead, with the same five. The top bar has no account button.
  * - The current section is marked for screen readers too: Account on settings and its pages.
  * - Settings lists Your profile and Your business; each opens its own page with one form.
  * - Field errors follow Ledger: message under the field, focus moved to it, cleared on typing.
@@ -25,12 +25,12 @@ for (const lang of languages) {
   test.describe(`${lang}: app navbar on phones`, () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
-    test("top bar and four tabs, with Account marked on settings", async ({ page }) => {
+    test("top bar and five tabs, with Account marked on settings", async ({ page }) => {
       await page.goto(`/${lang}/settings`);
       // The rail is hidden at this size, so the tabs are the only visible main navigation.
       const tabs = page.getByRole("navigation", { name: t.appNav.label });
       await expect(tabs).toHaveCount(1);
-      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.products, t.appNav.sales, t.appNav.account]);
+      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.categories, t.appNav.products, t.appNav.sales, t.appNav.account]);
       const account = tabs.getByRole("link", { name: t.appNav.account });
       await expect(account).toHaveAttribute("href", `/${lang}/settings`);
       await expect(account).toHaveAttribute("aria-current", "page");

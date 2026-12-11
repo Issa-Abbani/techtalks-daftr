@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { CircleCheck, ScanBarcode } from "lucide-react";
 
 import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { TextField } from "@/components/auth/text-field";
+import { KEEPS_EARLY_ENTRIES, takeEarlyEntries } from "@/lib/early-entries";
 import { fill, formatPrice, formatQuantity } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
@@ -44,6 +45,7 @@ type FinderError = { code: "noProduct"; query: string } | { code: "pickOne" };
  *   the list, Enter or a tap adds one). Enter with only one match adds it.
  * - On phones, the camera button reads the barcode instead (components/app/barcode-scanner.tsx).
  * Enter never records the sale, because scanners press it after every code.
+ * Scans made while the page is still loading aren't lost: they're added once it has started.
  */
 export function ProductFinder({
   lang,
@@ -66,6 +68,7 @@ export function ProductFinder({
   // The highlighted match (arrow keys), or -1 for none.
   const [active, setActive] = useState(-1);
   const [error, setError] = useState<FinderError | null>(null);
+  const ownInput = useRef<HTMLInputElement | null>(null);
 
   // Search once typing pauses. A slow answer to an older search is ignored.
   useEffect(() => {
@@ -85,6 +88,19 @@ export function ProductFinder({
       clearTimeout(timer);
     };
   }, [query, findProducts]);
+
+  // Catch up on what happened while the page was loading: scans (code + Enter) kept by the boot
+  // script are added in order, and text typed without Enter becomes the search.
+  const catchUp = useEffectEvent(async () => {
+    const box = ownInput.current;
+    const typed = box?.value ?? "";
+    for (const code of takeEarlyEntries("find")) await lookUp(code);
+    if (typed.trim()) changeText(typed);
+  });
+
+  useEffect(() => {
+    void catchUp();
+  }, []);
 
   function close() {
     setOpen(false);
@@ -161,7 +177,12 @@ export function ProductFinder({
   return (
     <div className="flex flex-col gap-2">
       <TextField
-        ref={inputRef}
+        ref={(node) => {
+          ownInput.current = node;
+          if (typeof inputRef === "function") inputRef(node);
+          else if (inputRef) inputRef.current = node;
+        }}
+        {...KEEPS_EARLY_ENTRIES}
         label={strings.finderLabel}
         name="find"
         value={query}

@@ -8,7 +8,7 @@ Further sections: **Copy** (every label and message), **Accessibility** (the con
 
 1. **Shop owner first.** Write and design for someone who has never used inventory software. If a screen needs a tutorial, the screen is wrong.
 2. **Phone first, thumb first.** Design at 390px. Every tap target is at least `tap-min` (44px); buttons and inputs are `control-height` (52px). Primary actions are full width on phones.
-3. **Feels like a notebook.** One task per screen, one primary button per screen, no dense menus, no tab bars with more than four items, no settings sprawl.
+3. **Feels like a notebook.** One task per screen, one primary button per screen, no dense menus, no tab bars with more than five items, no settings sprawl.
 4. **Status in words.** Stock status is always an icon plus a word (Healthy, Low stock, Out of stock, Expired). Colour only reinforces.
 5. **Light and fast.** No photos in the product UI, no gradients, no shadows, no decorative animation. A screen should be usable on a slow 3G connection after a power cut.
 6. **Every colour is a token.** Components never contain hex values, so a business can later set its own `primary` and the whole product follows.
@@ -66,7 +66,7 @@ Use Lucide React, stroke width 2, at three sizes: `icon-sm` 16px in badges and c
 | A group of related rows | Card | Nested cards |
 | One headline number | StatCard | A card with three numbers |
 | Brand in the header | Logo | A redrawn mark |
-| Moving between app screens when signed in | AppNav (top bar + four bottom tabs; side rail from 1024px) | TopNav, a hamburger menu, or more than four tabs |
+| Moving between app screens when signed in | AppNav (top bar + five bottom tabs; side rail from 1024px) | TopNav, a hamburger menu, or more than five tabs |
 | A comparison over products | Chart (one question, one series) | A dual-axis chart or a pie |
 
 ## Do and don't

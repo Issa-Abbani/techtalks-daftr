@@ -7,14 +7,12 @@ import { ScanBarcode, WandSparkles } from "lucide-react";
 import { TextField } from "@/components/auth/text-field";
 import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { mainButtonClass } from "@/components/app/button-styles";
-import { ComboField } from "@/components/app/combo-field";
 import { Modal } from "@/components/app/modal";
 import { SelectField } from "@/components/app/select-field";
 import { Button } from "@/components/ui/button";
 import { fill } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import {
-  CATEGORY_NAME_MAX,
   FORM_FIELD_ORDER,
   PRODUCT_NAME_MAX,
   SKU_MAX,
@@ -35,11 +33,14 @@ type ProductFormDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The product being edited, or undefined to add a new one. */
   product?: Product;
-  /** The shop's categories: suggested in the category field, and matched by name. */
+  /** The shop's categories: the category list to pick from. */
   categories: Category[];
   strings: Dictionary["products"];
-  /** Saves the checked details. Resolves to "nameTaken" or "skuTaken" if another product already has the name or code. */
-  onSave: (details: ProductDetails) => Promise<"nameTaken" | "skuTaken" | void>;
+  /**
+   * Saves the checked details. Resolves to "nameTaken" or "skuTaken" if another product already
+   * has the name or code, or "categoryGone" if the picked category was deleted meanwhile.
+   */
+  onSave: (details: ProductDetails) => Promise<"nameTaken" | "skuTaken" | "categoryGone" | void>;
   /** Hands out one of the shop's own barcodes, for a product that has none. */
   onNewBarcode: () => Promise<string>;
   onCloseAutoFocus?: (event: Event) => void;
@@ -138,9 +139,10 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
 
     saving.current = true;
     try {
-      const taken = await onSave(result.product);
-      if (taken === "nameTaken") showErrors(formElement, { name: "nameTaken" }, result.product.name);
-      if (taken === "skuTaken") showErrors(formElement, { sku: "skuTaken" }, result.product.name);
+      const refused = await onSave(result.product);
+      if (refused === "nameTaken") showErrors(formElement, { name: "nameTaken" }, result.product.name);
+      if (refused === "skuTaken") showErrors(formElement, { sku: "skuTaken" }, result.product.name);
+      if (refused === "categoryGone") showErrors(formElement, { category: "categoryGone" }, result.product.name);
     } finally {
       saving.current = false;
     }
@@ -219,14 +221,14 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
           </>
         }
       />
-      <ComboField
+      {/* Only the shop's own categories: they're added, renamed and deleted on the Categories page. */}
+      <SelectField
         label={form.categoryLabel}
         name="category"
         defaultValue={start.category}
         placeholder={form.categoryPlaceholder}
+        options={categories.map((category) => ({ value: category.id, label: category.name }))}
         hint={form.categoryHint}
-        maxLength={CATEGORY_NAME_MAX}
-        suggestions={categories.map((category) => category.name)}
         className={fieldHeight}
         error={message("category")}
         onChange={() => clearError("category")}

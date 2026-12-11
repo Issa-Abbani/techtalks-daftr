@@ -10,6 +10,7 @@ import { SampleTag } from "@/components/app/sample-tag";
 import { TextField } from "@/components/auth/text-field";
 import { TextLink, textLinkClassName } from "@/components/auth/text-link";
 import { ProductFinder } from "@/components/sales/product-finder";
+import { JS_ONLY_FORM } from "@/lib/early-entries";
 import { SaleLineList } from "@/components/sales/sale-line-list";
 import { Button } from "@/components/ui/button";
 import { fill, formatPrice, formatQuantity, plural } from "@/lib/format";
@@ -242,6 +243,8 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
       <form
         ref={formRef}
         method="post"
+        // Before the page has started, a scanner's Enter must not submit (and reload) the sale.
+        {...JS_ONLY_FORM}
         noValidate
         onSubmit={handleSubmit}
         className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"

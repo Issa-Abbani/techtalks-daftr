@@ -238,9 +238,10 @@ export type WeekSummary = {
 
 /**
  * Completed sales in the 7 Lebanese calendar days ending on the as-of day (up to the as-of time).
- * Cancelled sales don't count: their money was given back.
+ * Cancelled sales don't count: their money was given back. Products without a category
+ * (`categoryOf` null) count everywhere except the by-category totals.
  */
-export function summarizeWeek(sales: Sale[], categoryOf: Record<string, string>, asOf: Date): WeekSummary {
+export function summarizeWeek(sales: Sale[], categoryOf: Record<string, string | null>, asOf: Date): WeekSummary {
   const lastDay = dayOf(asOf);
   const days = Array.from({ length: 7 }, (_, i) => daysBefore(lastDay, 6 - i));
   const week = sales.filter(

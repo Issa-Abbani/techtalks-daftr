@@ -249,3 +249,20 @@ test.describe("screenshots for visual review", () => {
     }
   }
 });
+
+test("the contact form's message box has no resize handle: visitors can't drag it to another size", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/en");
+  const message = page.locator("#contact textarea#message");
+  await expect(message).toHaveCSS("resize", "none");
+
+  // Dragging where the handle used to be (the bottom corner) leaves the size as it was.
+  await message.scrollIntoViewIfNeeded();
+  const before = (await message.boundingBox())!;
+  await page.mouse.move(before.x + before.width - 3, before.y + before.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width + 150, before.y + before.height + 150, { steps: 5 });
+  await page.mouse.up();
+  const after = (await message.boundingBox())!;
+  expect([after.width, after.height]).toEqual([before.width, before.height]);
+});

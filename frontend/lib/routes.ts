@@ -16,7 +16,7 @@ export function signupPath(lang: Locale) {
   return `/${lang}/signup`;
 }
 
-// Pages inside the signed-in app (the (app) folder), in the order the navbar shows them.
+// Pages inside the signed-in app (the (app) folder).
 
 /** The dashboard, which the navbar's "Home" tab opens, e.g. "/en/dashboard". */
 export function dashboardPath(lang: Locale) {
@@ -26,6 +26,16 @@ export function dashboardPath(lang: Locale) {
 /** The products list, e.g. "/en/products". */
 export function productsPath(lang: Locale) {
   return `/${lang}/products`;
+}
+
+/** The Categories page, the navbar's tab above Products, e.g. "/en/categories". */
+export function categoriesPath(lang: Locale) {
+  return `/${lang}/categories`;
+}
+
+/** The products in one category: the Products page with its filter set, e.g. "/en/products?category=dairy". */
+export function productsInCategoryPath(lang: Locale, categoryId: string) {
+  return `/${lang}/products?category=${encodeURIComponent(categoryId)}`;
 }
 
 /** Sales, e.g. "/en/sales". */
