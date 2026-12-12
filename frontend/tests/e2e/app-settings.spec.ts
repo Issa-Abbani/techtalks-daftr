@@ -1,8 +1,9 @@
 /*
  * The signed-in app frame (navbar) and the settings pages.
  *
- * - Phones and tablets get the top bar and four bottom tabs; from 1024px the side rail instead.
- * - The current section is marked for screen readers too: More on phones, Account on the rail.
+ * - Phones and tablets get the top bar and five bottom tabs (Home, Categories, Products, Sales,
+ *   Account); from 1024px the side rail instead, with the same five. The top bar has no account button.
+ * - The current section is marked for screen readers too: Account on settings and its pages.
  * - Settings lists Your profile and Your business; each opens its own page with one form.
  * - Field errors follow Ledger: message under the field, focus moved to it, cleared on typing.
  * - Every page fits a 375px phone with 44px tap targets, and the Arabic pages have no English left.
@@ -24,15 +25,26 @@ for (const lang of languages) {
   test.describe(`${lang}: app navbar on phones`, () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
-    test("top bar and four tabs, with More marked on settings", async ({ page }) => {
+    test("top bar and five tabs, with Account marked on settings", async ({ page }) => {
       await page.goto(`/${lang}/settings`);
       // The rail is hidden at this size, so the tabs are the only visible main navigation.
       const tabs = page.getByRole("navigation", { name: t.appNav.label });
       await expect(tabs).toHaveCount(1);
-      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.categories, t.appNav.products, t.appNav.sales, t.appNav.more]);
-      await expect(tabs.getByRole("link", { name: t.appNav.more })).toHaveAttribute("aria-current", "page");
-      await expect(page.getByRole("banner").getByText(t.appNav.sampleShopName)).toBeVisible();
-      await expect(page.getByRole("link", { name: t.appNav.account })).toHaveAttribute("href", `/${lang}/settings`);
+      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.categories, t.appNav.products, t.appNav.sales, t.appNav.account]);
+      const account = tabs.getByRole("link", { name: t.appNav.account });
+      await expect(account).toHaveAttribute("href", `/${lang}/settings`);
+      await expect(account).toHaveAttribute("aria-current", "page");
+
+      // The top bar keeps the shop, the language and the theme buttons; Account is only a tab now.
+      const bar = page.getByRole("banner");
+      await expect(bar.getByText(t.appNav.sampleShopName)).toBeVisible();
+      await expect(bar.getByTestId("language-switcher")).toBeVisible();
+      await expect(bar.getByTestId("theme-toggle")).toBeVisible();
+      await expect(page.getByRole("link", { name: t.appNav.account })).toHaveCount(1);
+
+      // Account stays marked on the pages inside Settings.
+      await page.goto(`/${lang}/settings/profile`);
+      await expect(account).toHaveAttribute("aria-current", "page");
     });
 
     for (const path of settingsPages) {

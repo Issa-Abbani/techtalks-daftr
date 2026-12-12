@@ -258,7 +258,6 @@
     "categories": "Categories",
     "products": "Products",
     "sales": "Sales",
-    "more": "More",
     "account": "Account",
     "sampleShopName": "Buzzy Beans"
   },
@@ -733,7 +732,7 @@
       "metaTitle": "New sale | Daftr",
       "back": "Back to sales",
       "heading": "New sale",
-      "subheading": "Scan each product or search for it by name. Prices come from your products; change one if you charged something else.",
+      "subheading": "Scan each product or search for it by name. Prices come from your products.",
       "finderLabel": "Scan or search a product",
       "finderPlaceholder": "Barcode or product name",
       "finderHint": "Barcode scanners type straight into this box.",

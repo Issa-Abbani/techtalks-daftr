@@ -48,12 +48,7 @@ export function newSalePath(lang: Locale) {
   return `/${lang}/sales/new`;
 }
 
-/** The "More" tab on phones: settings, help and log out, e.g. "/en/more". */
-export function morePath(lang: Locale) {
-  return `/${lang}/more`;
-}
-
-/** Settings, which the account button opens, e.g. "/en/settings". */
+/** Settings, which the Account tab opens, e.g. "/en/settings". */
 export function settingsPath(lang: Locale) {
   return `/${lang}/settings`;
 }

@@ -372,6 +372,7 @@ test("ar: the Sales page and the New sale page have no English left", async ({ p
   await page.goto("/ar/sales/new");
   const croissant = productsFor("ar").find((product) => product.id === "croissant")!;
   const finder = page.getByRole("combobox", { name: ar.sales.checkout.finderLabel });
+  await expect(finder).toBeFocused();
   await finder.fill(croissant.sku!);
   await finder.press("Enter");
   await expect(page.locator("[data-line=croissant]")).toBeVisible();
