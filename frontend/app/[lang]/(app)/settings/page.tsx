@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { LogOutButton } from "@/components/settings/log-out-button";
 import { SettingsList } from "@/components/settings/settings-list";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
@@ -36,6 +37,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/settin
           { href: invitationsSettingsPath(lang), ...settings.invitations },
         ]}
       />
+      <LogOutButton lang={lang} label={settings.logout} />
     </div>
   );
 }

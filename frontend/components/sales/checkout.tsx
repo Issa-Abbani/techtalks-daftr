@@ -31,7 +31,8 @@ import {
   type SaleLineValues,
   type SaleTimeError,
 } from "@/lib/sales";
-import { sampleSalesApi } from "@/lib/sales-api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
+import { salesApiFor } from "@/lib/sales-api";
 import { cn } from "@/lib/utils";
 
 type CheckoutProps = {
@@ -42,6 +43,7 @@ type CheckoutProps = {
   scanner: Dictionary["products"]["scanner"];
   units: Dictionary["products"]["units"];
   sampleLabel: string;
+  dataStatus: Dictionary["dataStatus"];
 };
 
 /** "Now" until someone picks another time (for a sale written down later). */
@@ -56,9 +58,9 @@ type SaleTime = { mode: "now" } | { mode: "chosen"; value: string; latest: strin
  * and the time. Where the sale happened, who made it and what each unit cost the shop are filled
  * in by the backend.
  */
-export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: CheckoutProps) {
+export function Checkout({ lang, seed, strings, scanner, units, sampleLabel, dataStatus }: CheckoutProps) {
   const t = strings.checkout;
-  const [api] = useState(() => sampleSalesApi(seed, lang));
+  const [api] = useState(() => salesApiFor(seed, lang));
   const [lines, setLines] = useState<SaleLineValues[]>([]);
   // The lines as of the last change, for handlers that run before React re-renders (two quick scans).
   const latestLines = useRef<SaleLineValues[]>([]);
@@ -70,6 +72,19 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
   const [timeError, setTimeError] = useState<SaleTimeError | null>(null);
   const [added, setAdded] = useState("");
   const [recorded, setRecorded] = useState("");
+  // A save or search that failed (offline, server down). The till keeps its lines, to try again.
+  const [problem, setProblem] = useState("");
+  // The finder's search, with a failure shown here rather than as "no product found".
+  const [findProducts] = useState(() => async (search: string) => {
+    try {
+      const found = await api.findProducts(search);
+      setProblem("");
+      return found;
+    } catch {
+      setProblem(dataStatus.loadFailed);
+      return [];
+    }
+  });
 
   const finderRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
@@ -200,6 +215,7 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
     if (checked.errors) return; // (already handled above; tells TypeScript the items are there)
 
     saving.current = true;
+    setProblem("");
     try {
       const soldAt = timeCheck && timeCheck.error === null ? timeCheck.soldAt : new Date().toISOString();
       const sale = await api.recordSale(checked.items, soldAt);
@@ -212,6 +228,8 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
       setAdded("");
       setRecorded(fill(strings.messages.recorded, { total: formatPrice(sale.total) }));
       finderRef.current?.focus();
+    } catch {
+      setProblem(dataStatus.saveFailed);
     } finally {
       saving.current = false;
     }
@@ -238,6 +256,11 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
             {recorded}
           </p>
         ) : null}
+        {problem ? (
+          <p className="flex items-start gap-2 rounded-[8px] bg-danger-soft p-3 text-base font-medium text-danger">
+            {problem}
+          </p>
+        ) : null}
       </div>
 
       <form
@@ -253,7 +276,7 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
           <ProductFinder
             lang={lang}
             inputRef={finderRef}
-            findProducts={api.findProducts}
+            findProducts={findProducts}
             onPick={add}
             saleError={emptyError ? t.errors.saleEmpty : undefined}
             status={added}
@@ -263,7 +286,7 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
             closeLabel={strings.close}
           />
 
-          <Card id="sale-lines" title={t.listTitle} action={<SampleTag label={sampleLabel} />}>
+          <Card id="sale-lines" title={t.listTitle} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
             {lines.length === 0 ? (
               <EmptyState Icon={ScanBarcode} title={t.empty.title} line={t.empty.line} />
             ) : (

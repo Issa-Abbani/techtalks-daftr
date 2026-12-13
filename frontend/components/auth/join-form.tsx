@@ -12,7 +12,8 @@ import { fill, formatDate } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import { joinWithInvitation, lookupInvitation, type InvitationDetails } from "@/lib/invitations-api";
-import { signupPath } from "@/lib/routes";
+import { dashboardPath, signupPath } from "@/lib/routes";
+import { rememberPendingEmail, saveSession } from "@/lib/session";
 
 type JoinFormProps = {
   lang: Locale;
@@ -129,9 +130,17 @@ function ReadyForm({ lang, strings, auth, token, invitation }: JoinFormProps & {
     const result = await joinWithInvitation({ email: invitation.email, password, token });
     submittingRef.current = false;
     setSubmitting(false);
-    // Like signing up: the new login confirms its email next.
-    if (result.ok) router.push(`/${lang}/verify-email`);
-    else setRequestError(result.message ?? auth.errors.requestFailed);
+    if (!result.ok) {
+      setRequestError(result.message ?? auth.errors.requestFailed);
+    } else if (result.session) {
+      // Email confirmation is off: they're in straight away.
+      saveSession(result.session);
+      router.push(dashboardPath(lang));
+    } else {
+      // Like signing up: the new login confirms its email next, with the code it was sent.
+      rememberPendingEmail(invitation.email);
+      router.push(`/${lang}/verify-email`);
+    }
   }
 
   return (

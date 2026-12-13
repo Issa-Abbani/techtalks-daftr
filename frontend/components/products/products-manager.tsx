@@ -32,13 +32,15 @@ import {
   type Product,
   type ProductDetails,
 } from "@/lib/products";
-import { PAGE_SIZE, pageOfProducts, sampleProductsApi, type ProductPage, type SampleShop } from "@/lib/products-api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
+import { canSeeCosts, useMe } from "@/lib/me";
+import { EMPTY_PRODUCT_PAGE, PAGE_SIZE, pageOfProducts, productsApiFor, type ProductPage, type SampleShop } from "@/lib/products-api";
 import { stockPath } from "@/lib/routes";
 import { sampleAsOf } from "@/lib/sample-dashboard";
 
 type ProductsManagerProps = {
   lang: Locale;
-  /** The shop's categories and products to start with (sample data until the backend sends real ones). */
+  /** The sample shop, for sample builds (lib/data-source.ts). Real builds pass empty lists and ask the backend. */
   seed: SampleShop;
   strings: Dictionary["products"];
   statusWords: Dictionary["stockStatus"];
@@ -47,6 +49,7 @@ type ProductsManagerProps = {
   sampleLabel: string;
   /** "Stock changes": the link to the Stock changes page. */
   stockLinkLabel: string;
+  dataStatus: Dictionary["dataStatus"];
 };
 
 /** How long typing has to pause before the search runs, so a real API isn't asked on every key. */
@@ -63,8 +66,11 @@ const noChanges = () => () => {};
  * that's an in-memory stand-in shared with the Categories page, so a reload goes back to the
  * sample products.
  */
-export function ProductsManager({ lang, seed, strings, statusWords, countForms, sampleLabel, stockLinkLabel }: ProductsManagerProps) {
-  const [api] = useState(() => sampleProductsApi(seed, lang));
+export function ProductsManager({ lang, seed, strings, statusWords, countForms, sampleLabel, stockLinkLabel, dataStatus }: ProductsManagerProps) {
+  const [api] = useState(() => productsApiFor(seed, lang));
+  const me = useMe(!USE_SAMPLE_DATA);
+  // Only the owner sees and sets what products cost (the sample shop has no staff).
+  const showCost = USE_SAMPLE_DATA || (me !== null && canSeeCosts(me));
   // Today's date on this device, for expiry. The server renders the sample data's date, and the
   // browser switches to its own right after loading.
   const today = useSyncExternalStore(noChanges, () => todayIso(), () => todayIso(sampleAsOf));
@@ -76,15 +82,23 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>(ALL_CATEGORIES);
   const [page, setPage] = useState(1);
-  // The first page is worked out right away, so the list shows with the page instead of after a request.
+  // The sample shop's first page is worked out right away, so the list shows with the page instead
+  // of after a request. With the backend, the list shows "Loading…" until the first answer.
   const [data, setData] = useState<ProductPage>(() =>
-    pageOfProducts(seed.products, { page: 1, search: "", categoryId: ALL_CATEGORIES }, lang)
+    USE_SAMPLE_DATA ? pageOfProducts(seed.products, { page: 1, search: "", categoryId: ALL_CATEGORIES }, lang) : EMPTY_PRODUCT_PAGE
   );
   const [categories, setCategories] = useState<Category[]>(() => sortByName(seed.categories, lang));
   // How many products have no category (theirs was deleted). The filter offers "No category" only then.
   const [uncategorized, setUncategorized] = useState(0);
   // Bumped after every save or delete, to fetch the page and the categories again.
   const [version, setVersion] = useState(0);
+  // The list waits for both the page and the categories, so no row shows "No category" meanwhile.
+  const [loaded, setLoaded] = useState(USE_SAMPLE_DATA);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(USE_SAMPLE_DATA);
+  // The last fetch failed (offline, server down): the list offers Try again.
+  const [loadFailed, setLoadFailed] = useState(false);
+  // A delete that failed, shown where the success messages go.
+  const [problem, setProblem] = useState("");
 
   // The add/edit modal. `editing` is the product being edited, or undefined when adding.
   const [formOpen, setFormOpen] = useState(false);
@@ -116,7 +130,11 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     api.listProducts({ page, search, categoryId: categoryFilter }).then((result) => {
       if (stale) return;
       setData(result);
+      setLoaded(true);
+      setLoadFailed(false);
       if (result.page !== page) setPage(result.page); // e.g. the last page emptied after a delete
+    }, () => {
+      if (!stale) setLoadFailed(true);
     });
     return () => {
       stale = true;
@@ -128,6 +146,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     Promise.all([api.listCategories(), api.countByCategory()]).then(([result, counts]) => {
       if (stale) return;
       setCategories(result);
+      setCategoriesLoaded(true);
       setUncategorized(counts[NO_CATEGORY] ?? 0);
       // A category from the address (?category=) that doesn't exist (any more) shows everything instead.
       setCategoryFilter((current) =>
@@ -135,6 +154,8 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
           ? current
           : ALL_CATEGORIES
       );
+    }, () => {
+      if (!stale) setLoadFailed(true);
     });
     return () => {
       stale = true;
@@ -247,6 +268,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     }
 
     const { product } = result;
+    setProblem("");
     setMessage(fill(editing ? strings.messages.saved : strings.messages.added, { product: product.name }));
 
     // Show the page the product is now on. A new product that the search or filter would hide
@@ -269,7 +291,18 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
 
   async function confirmDelete() {
     if (deleting.length === 0) return;
-    await api.deleteProducts(deleting.map((product) => product.id));
+    setProblem("");
+    try {
+      await api.deleteProducts(deleting.map((product) => product.id));
+    } catch {
+      // Some may have gone before the failure: show the list as it is now.
+      setMessage("");
+      setProblem(dataStatus.saveFailed);
+      setVersion((current) => current + 1);
+      focusMessageNext.current = true;
+      setDeleteOpen(false);
+      return;
+    }
     setMessage(
       deleting.length === 1
         ? fill(strings.messages.deleted, { product: deleting[0].name })
@@ -336,7 +369,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         </div>
       </div>
 
-      <Card id="products" title={strings.listTitle} action={<SampleTag label={sampleLabel} />}>
+      <Card id="products" title={strings.listTitle} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
           <TextField
             ref={searchRef}
@@ -377,7 +410,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         {/* Which products are showing: "11–20 of 35 products". Polite live region: screen readers
             hear it after typing pauses or the page changes. */}
         <p aria-live="polite" className="text-sm text-muted-foreground tabular-nums" data-testid="product-count">
-          {countText}
+          {loaded && categoriesLoaded && !loadFailed ? countText : null}
         </p>
 
         {/* Always in the page, so screen readers notice when a message appears in it. */}
@@ -392,9 +425,29 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
               {message}
             </p>
           ) : null}
+          {problem ? (
+            <p
+              ref={message ? undefined : messageRef}
+              tabIndex={-1}
+              className="flex items-start gap-2 rounded-[8px] bg-danger-soft p-3 text-base font-medium text-danger"
+            >
+              {problem}
+            </p>
+          ) : null}
         </div>
 
-        {data.total === 0 && !isFiltered ? (
+        {loadFailed ? (
+          <div className="flex flex-col items-start gap-4">
+            <p role="alert" className="text-base text-danger">
+              {dataStatus.loadFailed}
+            </p>
+            <Button type="button" variant="outline" onClick={() => setVersion((current) => current + 1)} className={mainButtonClass}>
+              {dataStatus.retry}
+            </Button>
+          </div>
+        ) : !loaded || !categoriesLoaded ? (
+          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+        ) : data.total === 0 && !isFiltered ? (
           <div className="flex flex-col items-start gap-4">
             <EmptyState Icon={Package} title={strings.empty.title} line={strings.empty.line} />
             <Button type="button" variant="outline" onClick={openAdd} className={mainButtonClass}>
@@ -462,6 +515,8 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         strings={strings}
         onSave={saveProduct}
         onNewBarcode={() => api.newBarcode()}
+        showCost={showCost}
+        saveFailedText={dataStatus.saveFailed}
         onCloseAutoFocus={handleModalClosed}
       />
       <ConfirmDeleteDialog

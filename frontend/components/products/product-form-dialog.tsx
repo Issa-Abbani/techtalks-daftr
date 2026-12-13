@@ -43,6 +43,10 @@ type ProductFormDialogProps = {
   onSave: (details: ProductDetails) => Promise<"nameTaken" | "skuTaken" | "categoryGone" | void>;
   /** Hands out one of the shop's own barcodes, for a product that has none. */
   onNewBarcode: () => Promise<string>;
+  /** False hides the cost field: only the owner sees and sets what products cost. */
+  showCost?: boolean;
+  /** Shown when a save fails for another reason, like a lost connection. */
+  saveFailedText: string;
   onCloseAutoFocus?: (event: Event) => void;
 };
 
@@ -59,6 +63,8 @@ export function ProductFormDialog({
   onSave,
   onNewBarcode,
   onCloseAutoFocus,
+  showCost = true,
+  saveFailedText,
 }: ProductFormDialogProps) {
   const isEditing = product !== undefined;
 
@@ -79,23 +85,30 @@ export function ProductFormDialog({
         strings={strings}
         onSave={onSave}
         onNewBarcode={onNewBarcode}
+        showCost={showCost}
+        saveFailedText={saveFailedText}
         onCancel={() => onOpenChange(false)}
       />
     </Modal>
   );
 }
 
-type ProductFormProps = Pick<ProductFormDialogProps, "product" | "categories" | "strings" | "onSave" | "onNewBarcode"> & {
+type ProductFormProps = Pick<
+  ProductFormDialogProps,
+  "product" | "categories" | "strings" | "onSave" | "onNewBarcode" | "showCost" | "saveFailedText"
+> & {
   onCancel: () => void;
 };
 
 // Phones get 44px fields (still Ledger's tap-min) so the whole form fits; 52px from 640px.
 const fieldHeight = "h-11 sm:h-13";
 
-function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCancel }: ProductFormProps) {
+function ProductForm({ product, categories, strings, onSave, onNewBarcode, showCost, saveFailedText, onCancel }: ProductFormProps) {
   const form = strings.form;
   const start = formValuesFor(product, categories);
   const [errors, setErrors] = useState<ProductFormErrors>({});
+  // A save that failed for a reason the form can't point to (offline, the server down).
+  const [failed, setFailed] = useState(false);
   // The name as it was when the form was last checked, for "You already have a product called {product}."
   const [checkedName, setCheckedName] = useState("");
   // Ignores a second tap on Save while the first save is still running.
@@ -137,15 +150,18 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
     ) as ProductFormValues;
 
     // Duplicate names and codes are checked by the API, which can see every product (this page only has 10).
-    const result = validateProductForm(values, { otherNames: [], categories });
+    const result = validateProductForm(values, { otherNames: [], categories, withCost: showCost });
     if (result.errors) return showErrors(formElement, result.errors, values.name.trim());
 
     saving.current = true;
+    setFailed(false);
     try {
       const refused = await onSave(result.product);
       if (refused === "nameTaken") showErrors(formElement, { name: "nameTaken" }, result.product.name);
       if (refused === "skuTaken") showErrors(formElement, { sku: "skuTaken" }, result.product.name);
       if (refused === "categoryGone") showErrors(formElement, { category: "categoryGone" }, result.product.name);
+    } catch {
+      setFailed(true);
     } finally {
       saving.current = false;
     }
@@ -279,14 +295,17 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
         />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <TextField
-          {...amountProps}
-          label={form.costLabel}
-          name="unitCost"
-          defaultValue={start.unitCost}
-          error={message("unitCost")}
-          onChange={() => clearError("unitCost")}
-        />
+        {/* Only the owner sees what products cost; staff get the price alone. */}
+        {showCost ? (
+          <TextField
+            {...amountProps}
+            label={form.costLabel}
+            name="unitCost"
+            defaultValue={start.unitCost}
+            error={message("unitCost")}
+            onChange={() => clearError("unitCost")}
+          />
+        ) : null}
         <TextField
           {...amountProps}
           label={form.priceLabel}
@@ -296,6 +315,12 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
           onChange={() => clearError("unitPrice")}
         />
       </div>
+
+      {failed ? (
+        <p role="alert" className="text-sm font-medium text-danger">
+          {saveFailedText}
+        </p>
+      ) : null}
 
       {/* Cancel and the main button share a row, the main one at the end (right, or left in Arabic). */}
       <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:justify-end">

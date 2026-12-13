@@ -17,19 +17,21 @@ import { fill, formatAsOf, formatQuantity, plural } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import { sortByName, type Product } from "@/lib/products";
-import { PAGE_SIZE, pageOfStockChanges, sampleProductsApi, type SampleShop, type StockPage } from "@/lib/products-api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
+import { EMPTY_STOCK_PAGE, PAGE_SIZE, pageOfStockChanges, productsApiFor, type SampleShop, type StockPage } from "@/lib/products-api";
 import { productsPath } from "@/lib/routes";
 import { ALL_TYPES, STOCK_CHANGE_TYPES, type NewStockChange, type StockChangeType, type StockTypeFilter } from "@/lib/stock";
 import { cn } from "@/lib/utils";
 
 type StockManagerProps = {
   lang: Locale;
-  /** The sample shop to start with (until the backend sends the real products and history). */
+  /** The sample shop, for sample builds (lib/data-source.ts). Real builds pass empty lists and ask the backend. */
   seed: SampleShop;
   strings: Dictionary["stock"];
   /** Unit names and the Products page's words this page shares (pagination, Close). */
   productStrings: Dictionary["products"];
   sampleLabel: string;
+  dataStatus: Dictionary["dataStatus"];
 };
 
 const SEARCH_DELAY_MS = 250;
@@ -46,21 +48,27 @@ const typeStyles: Record<StockChangeType, { Icon: LucideIcon; className: string 
  * The Stock changes page (inside Products): record a delivery, waste or a shelf count, and see
  * the history, newest first, 10 to a page, searchable by product and filtered by type.
  *
- * It shares the in-memory products API with the Products page (sampleProductsApi), so a delivery
- * recorded here shows in the product's stock there.
+ * It uses the same products API as the Products page (productsApiFor): the backend, or in a
+ * sample build the shared in-memory shop, so a delivery recorded here shows in the product's stock there.
  */
-export function StockManager({ lang, seed, strings, productStrings, sampleLabel }: StockManagerProps) {
-  const [api] = useState(() => sampleProductsApi(seed, lang));
+export function StockManager({ lang, seed, strings, productStrings, sampleLabel, dataStatus }: StockManagerProps) {
+  const [api] = useState(() => productsApiFor(seed, lang));
   const [products, setProducts] = useState<Product[]>(() => sortByName(seed.products, lang));
   // `query` is what's in the search box; `search` is what the list was last fetched for.
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [type, setType] = useState<StockTypeFilter>(ALL_TYPES);
   const [page, setPage] = useState(1);
-  // The first page is worked out right away, so the list shows with the page instead of after a request.
+  // The sample shop's first page is worked out right away, so the list shows with the page instead
+  // of after a request. With the backend, the list shows "Loading…" until the first answer.
   const [data, setData] = useState<StockPage>(() =>
-    pageOfStockChanges(seed.stockChanges ?? [], seed.products, { page: 1, search: "", type: ALL_TYPES })
+    USE_SAMPLE_DATA ? pageOfStockChanges(seed.stockChanges ?? [], seed.products, { page: 1, search: "", type: ALL_TYPES }) : EMPTY_STOCK_PAGE
   );
+  // The history waits for the products too: a row shows its product's name and unit.
+  const [historyLoaded, setHistoryLoaded] = useState(USE_SAMPLE_DATA);
+  const [productsLoaded, setProductsLoaded] = useState(USE_SAMPLE_DATA);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loaded = historyLoaded && productsLoaded;
   // Bumped after every change, to fetch the history and the products again.
   const [version, setVersion] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
@@ -73,11 +81,18 @@ export function StockManager({ lang, seed, strings, productStrings, sampleLabel 
 
   useEffect(() => {
     let stale = false;
-    api.listStockChanges({ page, search, type }).then((result) => {
-      if (stale) return;
-      setData(result);
-      if (result.page !== page) setPage(result.page);
-    });
+    api.listStockChanges({ page, search, type }).then(
+      (result) => {
+        if (stale) return;
+        setData(result);
+        setHistoryLoaded(true);
+        setLoadFailed(false);
+        if (result.page !== page) setPage(result.page);
+      },
+      () => {
+        if (!stale) setLoadFailed(true);
+      }
+    );
     return () => {
       stale = true;
     };
@@ -85,9 +100,16 @@ export function StockManager({ lang, seed, strings, productStrings, sampleLabel 
 
   useEffect(() => {
     let stale = false;
-    api.listAllProducts().then((result) => {
-      if (!stale) setProducts(result);
-    });
+    api.listAllProducts().then(
+      (result) => {
+        if (stale) return;
+        setProducts(result);
+        setProductsLoaded(true);
+      },
+      () => {
+        if (!stale) setLoadFailed(true);
+      }
+    );
     return () => {
       stale = true;
     };
@@ -181,7 +203,7 @@ export function StockManager({ lang, seed, strings, productStrings, sampleLabel 
         </Button>
       </div>
 
-      <Card id="stock-history" title={strings.historyTitle} action={<SampleTag label={sampleLabel} />}>
+      <Card id="stock-history" title={strings.historyTitle} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
           <TextField
             ref={searchRef}
@@ -210,7 +232,7 @@ export function StockManager({ lang, seed, strings, productStrings, sampleLabel 
 
         {/* "1–10 of 12 changes", read out after typing pauses or the page changes. */}
         <p aria-live="polite" className="text-sm text-muted-foreground tabular-nums" data-testid="stock-count">
-          {countText}
+          {loaded && !loadFailed ? countText : null}
         </p>
 
         {/* Always in the page, so screen readers notice when a message appears in it. */}
@@ -228,7 +250,18 @@ export function StockManager({ lang, seed, strings, productStrings, sampleLabel 
           ) : null}
         </div>
 
-        {data.total === 0 && !isFiltered ? (
+        {loadFailed ? (
+          <div className="flex flex-col items-start gap-4">
+            <p role="alert" className="text-base text-danger">
+              {dataStatus.loadFailed}
+            </p>
+            <Button type="button" variant="outline" onClick={() => setVersion((current) => current + 1)} className={mainButtonClass}>
+              {dataStatus.retry}
+            </Button>
+          </div>
+        ) : !loaded ? (
+          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+        ) : data.total === 0 && !isFiltered ? (
           <EmptyState Icon={PackagePlus} title={strings.empty.title} line={strings.empty.line} />
         ) : data.total === 0 ? (
           <div className="flex flex-col items-start gap-4">

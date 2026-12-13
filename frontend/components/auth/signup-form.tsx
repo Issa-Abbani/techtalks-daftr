@@ -8,11 +8,13 @@ import { TextField } from "@/components/auth/text-field";
 import { isEmail } from "@/components/auth/validation";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/lib/i18n-config";
+import { dashboardPath } from "@/lib/routes";
+import { rememberPendingEmail, saveSession, type ApiSession } from "@/lib/session";
 
 type SignupResponse = {
   message: string;
   user: { id: string };
-  session: { access_token: string; refresh_token: string } | null;
+  session: ApiSession | null;
 };
 
 type SignupFormStrings = {
@@ -113,7 +115,7 @@ export function SignupForm({ lang, strings }: { lang: Locale; strings: SignupFor
         body: JSON.stringify({
           email: email.trim(),
           password,
-          fullName: organizationName.trim(),
+          organizationName: organizationName.trim(),
         }),
       });
       const data: unknown = await response.json();
@@ -162,8 +164,15 @@ export function SignupForm({ lang, strings }: { lang: Locale; strings: SignupFor
       ) {
         throw new Error();
       }
-      // Registration can succeed without a session when email verification is required.
-      router.push(`/${lang}/verify-email`);
+      // Registration can succeed without a session when email confirmation is on: the code in
+      // the email confirms it on the Verify email page. With a session, they're in straight away.
+      if (result.session) {
+        saveSession(result.session);
+        router.push(dashboardPath(lang));
+      } else {
+        rememberPendingEmail(email.trim().toLowerCase());
+        router.push(`/${lang}/verify-email`);
+      }
     } catch {
       setRequestError(strings.requestFailed);
     } finally {

@@ -98,6 +98,11 @@ E2E_SIGNUP_VIA_API=1 npm test
 | Check | Expected |
 |---|---|
 | Sign up with `organizationName`, then log in | Business created, access token returned |
+| `POST /api/auth/refresh` `{refreshToken}` | A new session whose token works; a bad token 401 `session_expired`; none 400 |
+| `POST /api/auth/logout` | 204; that session's refresh token then gets 401 `session_expired`; other sessions carry on; no token 401 |
+| `POST /api/auth/verify-email` `{email, code}` | A wrong code 400 `code_invalid`; a code that isn't 6 digits 400 `validation_error` (a right code needs a real email, so it's tried by hand) |
+| `PATCH /api/auth/reset-password` `{email, code, newPassword}` | A wrong code 400 `reset_invalid` and the password stays; no code 400 |
+| `POST /api/auth/resend-verification` | A bad email 400 (not sent for real: the project's email sending is rate-limited) |
 | `GET /api/organizations/me` | Business name, `starter` plan, `role: "owner"`, all 9 permissions |
 | `PATCH /api/organizations/me` `{name, currency: "LBP"}` | 200, both changed |
 | `PATCH /api/organizations/me` `{}` | 400 |
@@ -192,7 +197,7 @@ E2E_SIGNUP_VIA_API=1 npm test
 | `GET /api/inventory` | `{items, total, page, pageCount}`, sorted by name |
 | A page past the end | The last page |
 | `?search=` | Ignores hamza, accents and case; matches barcodes; `%` is not a wildcard |
-| `?categoryId=<id>` / `all` / not an id | Filtered / everything / 400 |
+| `?categoryId=<id>` / `all` / `none` / not an id | Filtered / everything / no category / 400 |
 | `GET /api/inventory/:id` | The product; unknown 404; malformed 400 |
 | `GET /api/inventory/:id/page` | The page it's on, or `null` |
 | `GET /api/categories` | `[{id, name}]`, by name |
@@ -210,13 +215,27 @@ E2E_SIGNUP_VIA_API=1 npm test
 |---|---|
 | `POST /api/inventory/stock-adjustments` without `locationId` | Uses the only location (it used to be required, with no way to get one) |
 | Positive waste; unknown product | 400 |
+| `GET /api/inventory/stock-adjustments` | `{items, total, page, pageCount}`, newest first: only `initial`, `restock`, `adjustment`, `waste` (no sales), as `{id, productId, type, quantityDelta, reason, at}` |
+| `?type=restock&search=ارز` | Just that product's restocks (search ignores case, accents and hamza); no match is an empty page; `?type=sale` 400 |
+| `?pageSize=1&page=999` | The last page |
 | `POST /api/inventory/barcodes` twice | `2000000000022`, `2000000000039`: in order, valid EAN-13, skipping `2000000000015` already on a product |
 
 ### Delete: `DELETE /api/inventory/:id`
 | Check | Expected |
 |---|---|
-| Archive | 204; gone from the list; GET and a second DELETE are 404 |
+| Archive | 204; gone from the list and the stock history; GET and a second DELETE are 404 |
 | Its name and barcode | Free to use again |
+
+### Categories: `/api/categories`
+| Check | Expected |
+|---|---|
+| `GET /api/categories/counts` | `{[categoryId]: n}`; products without a category under `none` |
+| `POST` `{name}` | 201 `{id, name}`, name trimmed |
+| A taken name (any case) | 409 `category_taken`, `details.existing` is the category that has it |
+| Blank or over 60 characters | 400 |
+| `PUT /api/categories/:id` `{name}` | Renamed; a taken name 409; unknown id 404 `category_not_found` |
+| `DELETE /api/categories` `{ids}` | `{deleted: n}` (unknown ids not counted); their products stay with `categoryId: null`; no ids 400 |
+| `?categoryId=none` and `/:id/page?categoryId=none` | Just the products without a category, and their page |
 
 ### Cost prices are the owner's alone
 | Check | Expected |
@@ -227,13 +246,16 @@ E2E_SIGNUP_VIA_API=1 npm test
 | Manager saves without it | Works; the owner's cost is kept |
 | Manager changes the quantity without `stock.adjust` | 403 |
 | Manager archives without `products.delete` | 403 |
-| Cashier adds, changes stock or archives | 403; can still list categories |
+| Cashier adds, changes stock or archives | 403; can still list categories; sees no stock history |
+| Cashier adds, renames or deletes categories | 403; can still read the counts |
 
 ### Another business
 | Check | Expected |
 |---|---|
 | Lists, reads, edits or archives these products | Empty list, 404 |
 | Uses this business's category | 400 `category_not_found` |
+| Renames, deletes or counts this business's categories | 404, `{deleted: 0}`, `{}` |
+| Reads this business's stock history | Empty |
 
 ### Several locations
 | Check | Expected |
@@ -350,8 +372,9 @@ Use the owner's token.
 | 2 | `GET /api/inventory` | | Add `?search=`, `?categoryId=`, `?page=`, `?pageSize=` |
 | 3 | `PUT /api/inventory/<id>` | the same body, changed | Send the whole product. Leave out `unitCost` to keep the cost, `quantity` to keep the stock |
 | 4 | `POST /api/inventory/stock-adjustments` | `{"productId":"<id>","type":"restock","quantityDelta":5}` | Types: `initial`, `restock`, `adjustment`, `waste` (negative) |
-| 5 | `POST /api/inventory/barcodes` | | A new code for a product with none |
-| 6 | `DELETE /api/inventory/<id>` | | Archives it |
+| 5 | `GET /api/inventory/stock-adjustments` | | The stock history. Add `?search=`, `?type=`, `?page=`, `?pageSize=` |
+| 6 | `POST /api/inventory/barcodes` | | A new code for a product with none |
+| 7 | `DELETE /api/inventory/<id>` | | Archives it |
 
 Only the owner may send `unitCost`, and only the owner gets a number back; everyone else gets `null`.
 

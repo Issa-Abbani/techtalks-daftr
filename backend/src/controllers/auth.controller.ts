@@ -8,6 +8,10 @@ import {
   loginUser,
   requestPasswordReset,
   completePasswordReset,
+  refreshSession,
+  resendVerification,
+  signOutSession,
+  verifyEmailCode,
 } from "../services/auth.services.js";
 
 const signUpSchema = z
@@ -42,7 +46,10 @@ interface ForgotPasswordBody {
 }
 
 interface ResetPasswordBody {
-  token_hash: string;
+  /** From a reset link. Or send email and code (from the reset email) instead. */
+  token_hash?: string;
+  email?: string;
+  code?: string;
   newPassword: string;
 }
 
@@ -163,15 +170,13 @@ export async function resetPassword(
   next: NextFunction,
 ) {
   try {
-    const { token_hash, newPassword } = req.body;
+    const { token_hash, email, code, newPassword } = req.body;
+    const withLink = typeof token_hash === "string" && token_hash.trim() !== "";
+    const withCode = typeof email === "string" && email.trim() !== "" && typeof code === "string" && /^\d{6}$/.test(code);
 
-    if (
-      typeof token_hash !== "string" ||
-      !token_hash.trim() ||
-      typeof newPassword !== "string"
-    ) {
+    if ((!withLink && !withCode) || typeof newPassword !== "string") {
       res.status(400).json({
-        message: "A recovery token and new password are required",
+        message: "A recovery token (or the email and its 6-digit code) and a new password are required",
       });
       return;
     }
@@ -183,11 +188,15 @@ export async function resetPassword(
       return;
     }
 
-    const { error } = await completePasswordReset(token_hash, newPassword);
+    const { error } = await completePasswordReset(
+      withLink ? { tokenHash: token_hash!.trim() } : { email: email!.trim().toLowerCase(), code: code! },
+      newPassword
+    );
 
     if (error) {
       res.status(400).json({
-        message: "Invalid or expired recovery link",
+        message: "Invalid or expired recovery link or code",
+        code: "reset_invalid",
       });
       return;
     }
@@ -198,4 +207,56 @@ export async function resetPassword(
   } catch (error) {
     next(error);
   }
+}
+
+const refreshSchema = z.object({
+  refreshToken: z.string({ error: "A refresh token is required." }).min(1, { error: "A refresh token is required." }),
+});
+
+// POST /api/auth/refresh  { refreshToken } -> { session }
+// Swaps the refresh token from log-in (or the last refresh) for a new session.
+// Each refresh token works once; keep the new one.
+export async function refresh(req: Request, res: Response) {
+  const { refreshToken } = parse(refreshSchema, req.body);
+  const { data, error } = await refreshSession(refreshToken);
+  if (error || !data.session) {
+    throw new HttpError(401, "Your session has ended. Log in again.", "session_expired");
+  }
+  res.json({ session: data.session });
+}
+
+const codeSchema = z.object({
+  email: emailSchema,
+  code: z.string({ error: "Enter the 6-digit code." }).regex(/^\d{6}$/, { error: "Enter the 6-digit code." }),
+});
+
+// POST /api/auth/verify-email  { email, code } -> { session }
+// Confirms a new account with the code from the sign-up email, and signs them in.
+export async function verifyEmail(req: Request, res: Response) {
+  const { email, code } = parse(codeSchema, req.body);
+  const { data, error } = await verifyEmailCode(email, code);
+  if (error || !data.session) {
+    throw new HttpError(400, "That code is wrong or has expired. Check the email, or send a new code.", "code_invalid");
+  }
+  res.json({ session: data.session });
+}
+
+// POST /api/auth/resend-verification  { email }
+// Sends the sign-up email again. Answers the same whether or not the account exists.
+export async function resendVerificationEmail(req: Request, res: Response) {
+  const { email } = parse(z.object({ email: emailSchema }), req.body);
+  const { error } = await resendVerification(email);
+  if (error?.status === 429) {
+    throw new HttpError(429, "Wait a minute before asking for another code.", "too_many_requests");
+  }
+  if (error) console.error("resend failed:", error.code, error.message);
+  res.json({ message: "If that account is waiting for confirmation, a new code is on its way." });
+}
+
+// POST /api/auth/logout  (signed in)
+// Ends this session: its refresh token stops working.
+export async function logout(_req: Request, res: Response) {
+  const { error } = await signOutSession(res.locals.accessToken);
+  if (error) console.error("logout failed:", error.code, error.message);
+  res.status(204).end();
 }

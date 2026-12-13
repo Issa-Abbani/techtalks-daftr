@@ -1,4 +1,4 @@
-import { MAX_AMOUNT, WHOLE_UNITS, normalizeForSearch, parseAmount, westernDigits, type Product } from "@/lib/products";
+import { MAX_AMOUNT, WHOLE_UNITS, normalizeForSearch, parseAmount, westernDigits, type Product, type UnitId } from "@/lib/products";
 
 /*
  * The rules behind the Sales screen and the dashboard's sales numbers: what a sale is, how search
@@ -17,8 +17,12 @@ export type SaleItem = {
   quantity: number;
   /** What one unit was sold for in this sale, in dollars. */
   unitPrice: number;
-  /** What one unit cost the shop when it was sold, for profit. */
+  /** What one unit cost the shop when it was sold, for profit. 0 when you may not see costs. */
   unitCost: number;
+  /** The product's name and unit as the backend sends them with the sale, so a sale names its
+   * products even when they've since been deleted. Not in sample sales. */
+  productName?: string;
+  unit?: UnitId;
 };
 
 export type Sale = {
@@ -86,7 +90,9 @@ export function filterSales(sales: Sale[], query: string, day: DayFilter, produc
     (sale) =>
       (day === ALL_DAYS || dayOf(sale.soldAt) === day) &&
       (wanted === "" ||
-        sale.items.some((item) => normalizeForSearch(productNames[item.productId] ?? "").includes(wanted)))
+        sale.items.some((item) =>
+          normalizeForSearch(productNames[item.productId] ?? item.productName ?? "").includes(wanted)
+        ))
   );
 }
 
@@ -109,7 +115,7 @@ type SaleLineError =
 export type SaleLineErrors = Partial<Record<SaleLineField, SaleLineError>>;
 
 /** An item ready to sell. What it cost the shop is filled in when the sale is recorded. */
-export type NewSaleItem = Omit<SaleItem, "unitCost">;
+export type NewSaleItem = Omit<SaleItem, "unitCost" | "productName" | "unit">;
 
 /** The order of a line's fields on screen, so the first error found is the first one shown. */
 export const SALE_LINE_FIELDS: SaleLineField[] = ["productId", "quantity", "unitPrice"];

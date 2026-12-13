@@ -15,17 +15,20 @@ import { fill, formatDate } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import type { Invitation, Member, Role } from "@/lib/team";
-import { rolesWithCounts, sampleTeamApi, type SampleTeam } from "@/lib/team-api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
+import { canManageTeam, useMe } from "@/lib/me";
+import { rolesWithCounts, teamApiFor, type SampleTeam } from "@/lib/team-api";
 
 type InvitationsManagerProps = {
   lang: Locale;
-  /** The team to start with (sample data until the page uses the backend). */
+  /** The sample team, for sample builds (lib/data-source.ts). Real builds pass EMPTY_TEAM and ask the backend. */
   seed: SampleTeam;
-  /** The business's name, for the message sent with an invitation link. */
+  /** The sample business's name, for the message sent with an invitation link. Real builds use the signed-in business's. */
   business: string;
   strings: Dictionary["team"];
   closeLabel: string;
   sampleLabel: string;
+  dataStatus: Dictionary["dataStatus"];
 };
 
 /**
@@ -33,9 +36,15 @@ type InvitationsManagerProps = {
  * see the open invitations and when their links stop working, make a new link for one (an
  * expired one, or a lost message), or cancel one. Shares the in-memory team with the Team page.
  */
-export function InvitationsManager({ lang, seed, business, strings, closeLabel, sampleLabel }: InvitationsManagerProps) {
+export function InvitationsManager({ lang, seed, business, strings, closeLabel, sampleLabel, dataStatus }: InvitationsManagerProps) {
   const text = strings.invitations;
-  const [api] = useState(() => sampleTeamApi(seed, lang));
+  const [api] = useState(() => teamApiFor(seed, lang));
+  const me = useMe(!USE_SAMPLE_DATA);
+  const shopName = USE_SAMPLE_DATA ? business : (me?.organization.name ?? "");
+  // Only people who manage the team (the owner, or a role with members.manage) can invite.
+  const canManage = USE_SAMPLE_DATA || (me !== null && canManageTeam(me));
+  const [loaded, setLoaded] = useState(USE_SAMPLE_DATA);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [invitations, setInvitations] = useState<Invitation[]>(seed.invitations);
   // For the invite form: the roles to choose from, and the people already in the team.
   const [roles, setRoles] = useState<Role[]>(() => rolesWithCounts(seed.roles, seed.members, lang));
@@ -54,12 +63,19 @@ export function InvitationsManager({ lang, seed, business, strings, closeLabel, 
 
   useEffect(() => {
     let stale = false;
-    Promise.all([api.listInvitations(), api.listRoles(), api.listMembers()]).then(([nextInvitations, nextRoles, nextMembers]) => {
-      if (stale) return;
-      setInvitations(nextInvitations);
-      setRoles(nextRoles);
-      setMembers(nextMembers);
-    });
+    Promise.all([api.listInvitations(), api.listRoles(), api.listMembers()]).then(
+      ([nextInvitations, nextRoles, nextMembers]) => {
+        if (stale) return;
+        setInvitations(nextInvitations);
+        setRoles(nextRoles);
+        setMembers(nextMembers);
+        setLoaded(true);
+        setLoadFailed(false);
+      },
+      () => {
+        if (!stale) setLoadFailed(true);
+      }
+    );
     return () => {
       stale = true;
     };
@@ -73,7 +89,13 @@ export function InvitationsManager({ lang, seed, business, strings, closeLabel, 
     const outcome = await inviting.reissue(invitation.email, invitation.role.id);
     busy.current = false;
     if ("error" in outcome) {
-      announce({ tone: "danger", text: outcome.error === "roleGone" ? strings.messages.roleGone : strings.messages.failed }, true);
+      const message =
+        outcome.error === "roleGone"
+          ? strings.messages.roleGone
+          : outcome.error === "planLimit"
+            ? strings.inviteForm.errors.planLimit
+            : strings.messages.failed;
+      announce({ tone: "danger", text: message }, true);
       return;
     }
     // The modal opens straight on the new link.
@@ -99,16 +121,29 @@ export function InvitationsManager({ lang, seed, business, strings, closeLabel, 
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <p className="text-base text-muted-foreground">{text.subheading}</p>
-        <Button type="button" onClick={() => setInviteOpen(true)} className={mainButtonClass}>
-          <UserPlus className="size-5" aria-hidden />
-          {strings.invite}
-        </Button>
+        {canManage ? (
+          <Button type="button" onClick={() => setInviteOpen(true)} className={mainButtonClass}>
+            <UserPlus className="size-5" aria-hidden />
+            {strings.invite}
+          </Button>
+        ) : null}
       </div>
 
       <NoticeLine notice={notice} noticeRef={noticeRef} />
 
-      <Card id="invitations" title={text.title} action={<SampleTag label={sampleLabel} />}>
-        {invitations.length === 0 ? (
+      <Card id="invitations" title={text.title} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
+        {loadFailed ? (
+          <div className="flex flex-col items-start gap-4">
+            <p role="alert" className="text-base text-danger">
+              {dataStatus.loadFailed}
+            </p>
+            <Button type="button" variant="outline" onClick={refresh} className={mainButtonClass}>
+              {dataStatus.retry}
+            </Button>
+          </div>
+        ) : !loaded ? (
+          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+        ) : invitations.length === 0 ? (
           <EmptyState Icon={MailPlus} title={text.empty.title} line={text.empty.line} />
         ) : (
           <ul className="flex flex-col divide-y divide-border" data-testid="invitations">
@@ -157,7 +192,7 @@ export function InvitationsManager({ lang, seed, business, strings, closeLabel, 
         link={inviting.link}
         roles={roles}
         members={members}
-        business={business}
+        business={shopName}
         strings={strings}
         closeLabel={closeLabel}
         onInvite={inviting.invite}

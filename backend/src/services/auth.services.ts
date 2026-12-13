@@ -40,18 +40,22 @@ export async function requestPasswordReset(email: string) {
   });
 }
 
-// Verify recovery token and update password
+/**
+ * Checks a password reset and sets the new password. `proof` is the token hash
+ * from a reset link, or the email and the 6-digit code from the reset email.
+ */
 export async function completePasswordReset(
-  tokenHash: string,
+  proof: { tokenHash: string } | { email: string; code: string },
   newPassword: string
 ) {
   const recoveryClient = createRecoveryClient();
 
   // Verify the recovery token
-  const { data, error } = await recoveryClient.auth.verifyOtp({
-    token_hash: tokenHash,
-    type: "recovery",
-  });
+  const { data, error } = await recoveryClient.auth.verifyOtp(
+    "tokenHash" in proof
+      ? { token_hash: proof.tokenHash, type: "recovery" }
+      : { email: proof.email, token: proof.code, type: "recovery" }
+  );
 
   if (error || !data.session) {
     return {
@@ -66,4 +70,24 @@ export async function completePasswordReset(
     });
 
   return { error: updateError };
+}
+
+/** A new session from a refresh token, for staying signed in after the access token expires. */
+export async function refreshSession(refreshToken: string) {
+  return await createAuthClient().auth.refreshSession({ refresh_token: refreshToken });
+}
+
+/** Confirms a new account's email with the 6-digit code from the sign-up email. Returns a session. */
+export async function verifyEmailCode(email: string, code: string) {
+  return await createAuthClient().auth.verifyOtp({ email, token: code, type: "email" });
+}
+
+/** Sends the sign-up email (with a new code) again, for an account not confirmed yet. */
+export async function resendVerification(email: string) {
+  return await createAuthClient().auth.resend({ type: "signup", email });
+}
+
+/** Ends the session this access token belongs to: its refresh token stops working. */
+export async function signOutSession(accessToken: string) {
+  return await supabase.auth.admin.signOut(accessToken, "local");
 }

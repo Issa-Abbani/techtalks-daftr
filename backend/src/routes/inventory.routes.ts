@@ -1,13 +1,18 @@
 import { Router } from "express";
 import {
   createBarcode,
+  createCategoryHandler,
   createProduct,
   createStockAdjustment,
+  deleteCategoriesHandler,
   deleteProduct,
   getCategories,
+  getCategoryCounts,
   getProductById,
   getProductPage,
   getProducts,
+  getStockChanges,
+  renameCategoryHandler,
   updateProduct,
 } from "../controllers/inventory.controller.js";
 import { loadContext, requireAnyPermission, requireAuth, requirePermission } from "../middleware/auth.middleware.js";
@@ -20,8 +25,9 @@ const canEditProducts = [requirePermission("products.edit"), canSeeProducts];
 export const inventoryRoutes = Router();
 inventoryRoutes.use(requireAuth, loadContext);
 
-// Read
+// Read. The stock history comes before /:productId, which would otherwise take its path.
 inventoryRoutes.get("/", canSeeProducts, getProducts);
+inventoryRoutes.get("/stock-adjustments", canSeeProducts, getStockChanges);
 inventoryRoutes.get("/:productId", canSeeProducts, getProductById);
 inventoryRoutes.get("/:productId/page", canSeeProducts, getProductPage);
 
@@ -42,3 +48,8 @@ inventoryRoutes.post("/barcodes", ...canEditProducts, createBarcode);
 export const categoryRoutes = Router();
 categoryRoutes.use(requireAuth, loadContext);
 categoryRoutes.get("/", canSeeProducts, getCategories);
+categoryRoutes.get("/counts", canSeeProducts, getCategoryCounts);
+// Adding, renaming and deleting categories. Products in a deleted category stay, without one.
+categoryRoutes.post("/", ...canEditProducts, createCategoryHandler);
+categoryRoutes.put("/:categoryId", ...canEditProducts, renameCategoryHandler);
+categoryRoutes.delete("/", ...canEditProducts, deleteCategoriesHandler);

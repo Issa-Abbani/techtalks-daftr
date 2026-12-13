@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { textLinkClassName } from "@/components/auth/text-link";
 import { VerifyEmailForm } from "@/components/auth/verify-email-form";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
@@ -31,20 +30,20 @@ export default async function VerifyEmailPage({ params }: PageProps<"/[lang]/ver
         <p className="text-base text-muted-foreground">{verifyEmail.subheading}</p>
       </div>
       <VerifyEmailForm
+        lang={lang}
         strings={{
           codeLabel: verifyEmail.codeLabel,
           digitLabels: verifyEmail.digitLabels,
           submit: verifyEmail.submit,
           codeIncomplete: errors.codeIncomplete,
+          codeInvalid: errors.codeInvalid,
+          requestFailed: errors.requestFailed,
+          resendPrompt: verifyEmail.resendPrompt,
+          resendButton: verifyEmail.resendButton,
+          resent: verifyEmail.resent,
+          tooSoon: errors.tooSoon,
         }}
       />
-      <div className="flex flex-col items-start">
-        <p className="text-base text-muted-foreground">{verifyEmail.resendPrompt}</p>
-        {/* Sending a new code is pending (Clerk, NJTH-12), so this button does nothing yet. */}
-        <button type="button" className={textLinkClassName}>
-          {verifyEmail.resendButton}
-        </button>
-      </div>
     </>
   );
 }

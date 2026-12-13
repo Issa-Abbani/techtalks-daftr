@@ -1,3 +1,5 @@
+import type { ApiSession } from "@/lib/session";
+
 /*
  * The Join page's two backend calls (backend/src/controllers):
  *   lookupInvitation  POST /api/invitations/lookup { token } (public): which business and role
@@ -20,8 +22,11 @@ export type InvitationDetails = {
 
 export type LookupResult = { ok: true; invitation: InvitationDetails } | { ok: false; error: "invalid" | "failed" };
 
-/** "Ok", or the server's own message (in English) for a problem, or null when the request failed. */
-export type JoinResult = { ok: true } | { ok: false; message: string | null };
+/**
+ * "Ok" (with a session when the email needs no confirming), or the server's own message (in
+ * English) for a problem, or null when the request failed.
+ */
+export type JoinResult = { ok: true; session: ApiSession | null } | { ok: false; message: string | null };
 
 function apiUrl(path: string) {
   return `${process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ?? ""}${path}`;
@@ -62,8 +67,11 @@ export async function joinWithInvitation(input: { email: string; password: strin
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: input.email, password: input.password, inviteToken: input.token }),
     });
-    if (response.ok) return { ok: true };
     const data: unknown = await response.json().catch(() => null);
+    if (response.ok) {
+      const session = typeof data === "object" && data !== null && "session" in data ? (data.session as ApiSession | null) : null;
+      return { ok: true, session: session?.access_token && session.refresh_token ? session : null };
+    }
     const message =
       typeof data === "object" && data !== null && "message" in data && typeof data.message === "string" ? data.message : null;
     return { ok: false, message };

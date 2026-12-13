@@ -1,5 +1,8 @@
-import { filterProducts, sortByName, ALL_CATEGORIES, type Product } from "@/lib/products";
+import { api } from "@/lib/api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
+import { filterProducts, sortByName, ALL_CATEGORIES, type Product, type UnitId } from "@/lib/products";
 import {
+  ALL_DAYS,
   daysWithSales,
   filterSales,
   newestFirst,
@@ -14,9 +17,9 @@ import {
  * way as lib/products-api.ts): the screen asks for one page of sales at a time (10 per page),
  * and recording or cancelling a sale goes through here too.
  *
- * The screens aren't connected to the backend's /api/sales yet, so createSampleSalesApi() keeps
- * the shop's sales and stock in memory (they reset when the page reloads). To connect them, write
- * a version of SalesApi that calls the backend; the screens won't need to change.
+ * createBackendSalesApi() calls the backend's /api/sales, as the signed-in user.
+ * createSampleSalesApi() keeps a sample shop's sales and stock in memory instead (they reset when
+ * the page reloads), for sample builds and the browser tests. salesApiFor() picks between them.
  */
 
 /** How many sales one page shows (and one request fetches). */
@@ -168,3 +171,103 @@ export function sampleSalesApi(seed: SampleSeed, lang: string): SalesApi {
   }
   return api;
 }
+
+/* ---------- The real API: the backend's /api/sales ---------- */
+
+/** A sale as the backend sends it (backend/src/services/sales.services.ts). */
+type ApiSale = {
+  id: string;
+  status: "completed" | "void";
+  soldAt: string;
+  total: number;
+  items: { productId: string; productName: string; unit: UnitId; quantity: number; unitPrice: number; unitCost: number | null }[];
+  voidReason: string | null;
+};
+
+const fromApi = (sale: ApiSale): Sale => ({
+  id: sale.id,
+  soldAt: sale.soldAt,
+  status: sale.status,
+  total: sale.total,
+  items: sale.items.map((item) => ({
+    productId: item.productId,
+    productName: item.productName,
+    unit: item.unit,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    // Only the owner sees costs.
+    unitCost: item.unitCost ?? 0,
+  })),
+  voidReason: sale.voidReason ?? undefined,
+});
+
+/** The sales API on the backend, as the signed-in user. */
+export function createBackendSalesApi(): SalesApi {
+  const filters = (query: Omit<SaleQuery, "page">) => ({
+    pageSize: SALES_PAGE_SIZE,
+    search: query.search.trim(),
+    day: query.day === ALL_DAYS ? undefined : query.day,
+  });
+
+  return {
+    async listSales(query) {
+      const result = await api<Omit<SalePage, "items"> & { items: ApiSale[] }>("/api/sales", {
+        query: { page: query.page, ...filters(query) },
+      });
+      return { ...result, items: result.items.map(fromApi) };
+    },
+
+    listDays: () => api<string[]>("/api/sales/days"),
+
+    // The backend sends each sale with its products' names and units, so the list needs no
+    // separate product list.
+    listProducts: async () => [],
+
+    async findProducts(search) {
+      if (search.trim() === "") return [];
+      const { items } = await api<{ items: Product[] }>("/api/inventory", {
+        query: { search: search.trim(), pageSize: PRODUCT_MATCHES },
+      });
+      return items;
+    },
+
+    async recordSale(items, soldAt) {
+      const sale = await api<ApiSale>("/api/sales", {
+        method: "POST",
+        body: {
+          items: items.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitPrice })),
+          soldAt,
+        },
+      });
+      return fromApi(sale);
+    },
+
+    async cancelSale(id, reason) {
+      const sale = await api<ApiSale>(`/api/sales/${id}`, {
+        method: "DELETE",
+        body: reason.trim() ? { reason: reason.trim() } : {},
+      });
+      return fromApi(sale);
+    },
+
+    async pageOf(id, query) {
+      const { page } = await api<{ page: number | null }>(`/api/sales/${id}/page`, { query: filters(query) });
+      return page;
+    },
+  };
+}
+
+let backendApi: SalesApi | null = null;
+
+/**
+ * The sales API the screens use: the backend, or the in-memory sample shop in a sample build
+ * (lib/data-source.ts). `seed` and `lang` are only used by the sample shop.
+ */
+export function salesApiFor(seed: SampleSeed, lang: string): SalesApi {
+  if (USE_SAMPLE_DATA) return sampleSalesApi(seed, lang);
+  backendApi ??= createBackendSalesApi();
+  return backendApi;
+}
+
+/** A page with nothing on it yet: what the screen shows until the first answer arrives. */
+export const EMPTY_SALE_PAGE: SalePage = { items: [], total: 0, page: 1, pageCount: 1 };

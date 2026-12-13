@@ -3,12 +3,18 @@ import { z } from "zod";
 import { idParams, parse, uuidSchema } from "../lib/validate.js";
 import {
   adjustStock,
+  listStockChanges,
   archiveProduct,
+  countByCategory,
+  createCategory,
+  deleteCategories,
   getProduct,
   listCategories,
   listProducts,
   newBarcode,
+  NO_CATEGORY,
   pageOfProduct,
+  renameCategory,
   saveProduct,
   UNITS,
 } from "../services/inventory.services.js";
@@ -80,9 +86,9 @@ const productSchema = z
 
 const filterSchema = z.object({
   search: z.string().max(200).optional(),
-  // "all" (or nothing) for every category, like the frontend's filter.
+  // "all" (or nothing) for every category and "none" for products without one, like the frontend's filter.
   categoryId: z
-    .union([z.literal("all"), uuidSchema])
+    .union([z.literal("all"), z.literal(NO_CATEGORY), uuidSchema])
     .optional()
     .transform((id) => (id === "all" ? undefined : id)),
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
@@ -92,11 +98,24 @@ const listSchema = filterSchema.extend({
   page: z.coerce.number().int().min(1).default(1),
 });
 
+const STOCK_CHANGE_TYPES = ["initial", "restock", "adjustment", "waste"] as const;
+
+const stockHistorySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().max(200).optional(),
+  // "all" (or nothing) for every type, like the frontend's filter.
+  type: z
+    .union([z.literal("all"), z.enum(STOCK_CHANGE_TYPES)], { error: "Type must be all, initial, restock, adjustment or waste." })
+    .optional()
+    .transform((type) => (type === "all" ? undefined : type)),
+});
+
 const stockChangeSchema = z
   .object({
     productId: uuidSchema,
     locationId: uuidSchema.optional(),
-    type: z.enum(["initial", "restock", "adjustment", "waste"], {
+    type: z.enum(STOCK_CHANGE_TYPES, {
       error: "Type must be initial, restock, adjustment or waste.",
     }),
     quantityDelta: z
@@ -161,6 +180,13 @@ export async function deleteProduct(req: Request, res: Response) {
   res.status(204).end();
 }
 
+// GET /api/inventory/stock-adjustments?page=1&pageSize=10&search=&type=all|restock|...
+// The stock changes recorded by hand (not sales), newest first: { items, total, page, pageCount }.
+export async function getStockChanges(req: Request, res: Response) {
+  const { page, pageSize, ...filter } = parse(stockHistorySchema, req.query);
+  res.json(await listStockChanges(res.locals.db, filter, page, pageSize));
+}
+
 // POST /api/inventory/stock-adjustments  (stock.adjust)
 // { productId, type, quantityDelta, reason?, locationId? } -> the product with its new quantity.
 export async function createStockAdjustment(req: Request, res: Response) {
@@ -177,4 +203,45 @@ export async function createBarcode(_req: Request, res: Response) {
 // GET /api/categories
 export async function getCategories(_req: Request, res: Response) {
   res.json(await listCategories(res.locals.db));
+}
+
+const categoryNameSchema = z.object({
+  name: z
+    .string({ error: "Enter the category's name." })
+    .trim()
+    .min(1, { error: "Enter the category's name." })
+    .max(60, { error: "Use 60 characters or fewer." }),
+});
+
+const categoryParams = idParams("categoryId");
+
+const deleteCategoriesSchema = z.object({
+  ids: z.array(uuidSchema).min(1, { error: "Choose at least one category." }).max(500),
+});
+
+// GET /api/categories/counts
+// { [categoryId]: n } products in each category; "none" counts products without one.
+export async function getCategoryCounts(_req: Request, res: Response) {
+  res.json(await countByCategory(res.locals.db));
+}
+
+// POST /api/categories  (products.edit)  { name } -> 201 { id, name }
+// 409 category_taken, with details.existing, if another category has this name.
+export async function createCategoryHandler(req: Request, res: Response) {
+  const { name } = parse(categoryNameSchema, req.body);
+  res.status(201).json(await createCategory(res.locals.db, res.locals.context.organization.id, name));
+}
+
+// PUT /api/categories/:categoryId  (products.edit)  { name } -> { id, name }
+export async function renameCategoryHandler(req: Request, res: Response) {
+  const { categoryId } = parse(categoryParams, req.params);
+  const { name } = parse(categoryNameSchema, req.body);
+  res.json(await renameCategory(res.locals.db, categoryId, name));
+}
+
+// DELETE /api/categories  (products.edit)  { ids: [...] } -> { deleted: n }
+// Their products stay, without a category.
+export async function deleteCategoriesHandler(req: Request, res: Response) {
+  const { ids } = parse(deleteCategoriesSchema, req.body);
+  res.json({ deleted: await deleteCategories(res.locals.db, ids) });
 }

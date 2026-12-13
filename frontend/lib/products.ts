@@ -60,8 +60,8 @@ export type Product = {
   quantity: number;
   /** At or below this the product shows Low stock; null means the owner hasn't set one. */
   reorderLevel: number | null;
-  /** What one unit cost the shop, in dollars. */
-  unitCost: number;
+  /** What one unit cost the shop, in dollars. Only the owner sees it: null for everyone else. */
+  unitCost: number | null;
   /** What one unit sells for, in dollars. */
   unitPrice: number;
   /** The last day it can be sold, as "YYYY-MM-DD" (the database's date type), or null. */
@@ -293,10 +293,12 @@ function isIsoDate(text: string) {
  * - `otherNames`: names of the shop's other products the screen knows about. The products API
  *   checks against all of them too (the screen only holds one page).
  * - `categories`: the shop's categories. The picked one must still be one of them.
+ * - `withCost`: false when the form has no cost field (only the owner sees costs). The details
+ *   then carry a null cost, which the API leaves as it is.
  */
 export function validateProductForm(
   values: ProductFormValues,
-  { otherNames, categories }: { otherNames: string[]; categories: Category[] }
+  { otherNames, categories, withCost = true }: { otherNames: string[]; categories: Category[]; withCost?: boolean }
 ): { errors: ProductFormErrors } | { errors: null; product: ProductDetails } {
   const errors: ProductFormErrors = {};
 
@@ -341,7 +343,7 @@ export function validateProductForm(
     else if (price >= MAX_PRICE) errors[field] = "tooBig";
     return price;
   };
-  const unitCost = checkPrice("unitCost");
+  const unitCost = withCost ? checkPrice("unitCost") : null;
   const unitPrice = checkPrice("unitPrice");
 
   if (Object.keys(errors).length > 0) return { errors };
@@ -356,7 +358,7 @@ export function validateProductForm(
       quantity: quantity as number,
       reorderLevel,
       expiresOn: expiresOn || null,
-      unitCost: unitCost as number,
+      unitCost: unitCost as number | null,
       unitPrice: unitPrice as number,
     },
   };
@@ -386,7 +388,7 @@ export function formValuesFor(product: Product | undefined, categories: Category
     quantity: String(product.quantity),
     reorderLevel: product.reorderLevel === null ? "" : String(product.reorderLevel),
     expiresOn: product.expiresOn ?? "",
-    unitCost: String(product.unitCost),
+    unitCost: product.unitCost === null ? "" : String(product.unitCost),
     unitPrice: String(product.unitPrice),
   };
 }

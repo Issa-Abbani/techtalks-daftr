@@ -210,7 +210,9 @@
       "passwordTooShort": "Use at least 8 characters.",
       "businessNameRequired": "Enter your business name.",
       "codeIncomplete": "Enter all 6 digits.",
-      "requestFailed": "We couldn't complete your request. Please try again."
+      "requestFailed": "We couldn't complete your request. Please try again.",
+      "codeInvalid": "That code is wrong or has expired. Check the email, or send a new code.",
+      "tooSoon": "Wait a minute before asking for another code."
     },
     "login": {
       "metaTitle": "Log in | Daftr",
@@ -237,9 +239,14 @@
     "resetPassword": {
       "metaTitle": "Reset password | Daftr",
       "heading": "Reset your password",
-      "subheading": "Enter your email and we'll send you a link to set a new one.",
-      "submit": "Send reset link",
-      "backToLogin": "Back to log in"
+      "subheading": "Enter your email and we'll send you a code to set a new password.",
+      "submit": "Send code",
+      "backToLogin": "Back to log in",
+      "codeStep": "We sent a 6-digit code to {email}. Enter it and choose a new password.",
+      "newPasswordLabel": "New password",
+      "newPasswordPlaceholder": "At least 8 characters",
+      "submitNewPassword": "Set new password",
+      "done": "Your password is changed. Log in with your new password."
     },
     "verifyEmail": {
       "metaTitle": "Verify email | Daftr",
@@ -249,7 +256,8 @@
       "digitLabels": ["Digit 1 of 6", "Digit 2 of 6", "Digit 3 of 6", "Digit 4 of 6", "Digit 5 of 6", "Digit 6 of 6"],
       "submit": "Verify email",
       "resendPrompt": "No email? Check your spam folder.",
-      "resendButton": "Send a new code"
+      "resendButton": "Send a new code",
+      "resent": "We sent a new code. Check your email."
     }
   },
   "appNav": {
@@ -261,7 +269,14 @@
     "account": "Account",
     "sampleShopName": "Buzzy Beans"
   },
+  "dataStatus": {
+    "loading": "Loading…",
+    "loadFailed": "We couldn't load this. Check your connection and try again.",
+    "saveFailed": "That didn't save. Check your connection and try again.",
+    "retry": "Try again"
+  },
   "settings": {
+    "logout": "Log out",
     "invitations": {
       "title": "Invitations",
       "description": "Invite people and send them a link to join"
@@ -1000,6 +1015,7 @@
         },
         "roleRequired": "Choose a role.",
         "emailTaken": "This email already has a Daftr account.",
+        "planLimit": "Your plan doesn't allow more people. Upgrade your plan to invite someone.",
         "roleGone": "That role was deleted in the meantime. Choose another one.",
         "failed": "That didn't work. Check your connection and try again."
       }
