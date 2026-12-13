@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CircleCheck, Package, Plus, ScanBarcode, SearchX } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { CircleCheck, Package, PackagePlus, Plus, ScanBarcode, SearchX } from "lucide-react";
 
 import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { mainButtonClass } from "@/components/app/button-styles";
@@ -10,7 +11,7 @@ import { ConfirmDeleteDialog } from "@/components/app/confirm-delete-dialog";
 import { EmptyState } from "@/components/app/empty-state";
 import { Pagination } from "@/components/app/pagination";
 import { SampleTag } from "@/components/app/sample-tag";
-import { SelectField } from "@/components/app/select-field";
+import { ChoiceField } from "@/components/app/choice-field";
 import { SelectionBar } from "@/components/app/selection-bar";
 import { TextField } from "@/components/auth/text-field";
 import { LabelPrintDialog } from "@/components/products/label-print-dialog";
@@ -31,18 +32,21 @@ import {
   type Product,
   type ProductDetails,
 } from "@/lib/products";
-import { PAGE_SIZE, pageOfProducts, sampleProductsApi, type ProductPage } from "@/lib/products-api";
+import { PAGE_SIZE, pageOfProducts, sampleProductsApi, type ProductPage, type SampleShop } from "@/lib/products-api";
+import { stockPath } from "@/lib/routes";
 import { sampleAsOf } from "@/lib/sample-dashboard";
 
 type ProductsManagerProps = {
   lang: Locale;
   /** The shop's categories and products to start with (sample data until the backend sends real ones). */
-  seed: { categories: Category[]; products: Product[] };
+  seed: SampleShop;
   strings: Dictionary["products"];
   statusWords: Dictionary["stockStatus"];
   /** "{n} products" in every plural form. */
   countForms: PluralForms;
   sampleLabel: string;
+  /** "Stock changes": the link to the Stock changes page. */
+  stockLinkLabel: string;
 };
 
 /** How long typing has to pause before the search runs, so a real API isn't asked on every key. */
@@ -59,7 +63,7 @@ const noChanges = () => () => {};
  * that's an in-memory stand-in shared with the Categories page, so a reload goes back to the
  * sample products.
  */
-export function ProductsManager({ lang, seed, strings, statusWords, countForms, sampleLabel }: ProductsManagerProps) {
+export function ProductsManager({ lang, seed, strings, statusWords, countForms, sampleLabel, stockLinkLabel }: ProductsManagerProps) {
   const [api] = useState(() => sampleProductsApi(seed, lang));
   // Today's date on this device, for expiry. The server renders the sample data's date, and the
   // browser switches to its own right after loading.
@@ -102,7 +106,6 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   const [message, setMessage] = useState("");
   const messageRef = useRef<HTMLParagraphElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const categoryRef = useRef<HTMLSelectElement>(null);
   // After a save or delete, focus goes to the message instead of back to the button that opened
   // the modal: that button may be gone (a deleted product's Delete button) or on another page.
   const focusMessageNext = useRef(false);
@@ -148,40 +151,31 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     return () => clearTimeout(timer);
   }, [query, search]);
 
-  // On a slow phone, someone can type a search or pick a category while the page is still
-  // loading, before React handles their typing. The browser keeps what they did, but our state
-  // wouldn't know, and the list would say "Dairy" while still showing every product.
-  // So read the boxes once when the page is ready, and also listen to them directly, which
-  // catches changes React's own onChange can miss in the moments while it starts up.
-  useEffect(() => {
-    const searchBox = searchRef.current;
-    const categoryList = categoryRef.current;
-    if (!searchBox || !categoryList) return;
-
-    const syncSearch = () => setQuery(searchBox.value);
-    const syncCategory = () => {
-      setCategoryFilter(categoryList.value);
-      setPage(1);
-    };
-    syncSearch();
-    // A category in the address (?category=, from the Categories page's links) wins. It also
-    // covers coming back to this page: Next.js keeps the page as it was, so the list may still
-    // show the category from last time. Otherwise, a category picked while loading counts.
+  // A category in the address (?category=, from the Categories page's links) wins. It also covers
+  // coming back to this page: Next.js keeps the page as it was, so the list may still show the
+  // category from last time. (An effect event: it reads the filter as it is now.)
+  const followAddress = useEffectEvent(() => {
     const fromAddress = new URLSearchParams(window.location.search).get("category");
-    if (fromAddress) {
-      if (fromAddress !== categoryList.value) {
-        setCategoryFilter(fromAddress);
-        setPage(1);
-      }
-    } else if (categoryList.value !== ALL_CATEGORIES) {
-      syncCategory();
+    if (fromAddress && fromAddress !== categoryFilter) {
+      setCategoryFilter(fromAddress);
+      setPage(1);
     }
+  });
+
+  // On a slow phone, someone can type a search while the page is still loading, before React
+  // handles their typing. The browser keeps what they typed, but our state wouldn't know. So read
+  // the box once when the page is ready, and also listen to it directly, which catches typing
+  // React's own onChange can miss in the moments while it starts up.
+  useEffect(() => {
+    // The address and the search box are outside React: bring both into the list's state.
+    const syncAddress = () => followAddress();
+    syncAddress();
+    const searchBox = searchRef.current;
+    if (!searchBox) return;
+    const syncSearch = () => setQuery(searchBox.value);
+    syncSearch();
     searchBox.addEventListener("input", syncSearch);
-    categoryList.addEventListener("change", syncCategory);
-    return () => {
-      searchBox.removeEventListener("input", syncSearch);
-      categoryList.removeEventListener("change", syncCategory);
-    };
+    return () => searchBox.removeEventListener("input", syncSearch);
   }, []);
 
   // Keep the address in step with the filter, so a reload or a shared link shows the same category.
@@ -327,10 +321,19 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
           <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{strings.heading}</h1>
           <p className="text-base text-muted-foreground">{strings.subheading}</p>
         </div>
-        <Button type="button" onClick={openAdd} className={mainButtonClass}>
-          <Plus className="size-5" aria-hidden />
-          {strings.add}
-        </Button>
+        {/* Stock changes is a second, quieter way in; "Add product" stays the main button. */}
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
+          <Button type="button" onClick={openAdd} className={mainButtonClass}>
+            <Plus className="size-5" aria-hidden />
+            {strings.add}
+          </Button>
+          <Button asChild variant="outline" className={mainButtonClass}>
+            <Link href={stockPath(lang)}>
+              <PackagePlus className="size-5" aria-hidden />
+              {stockLinkLabel}
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <Card id="products" title={strings.listTitle} action={<SampleTag label={sampleLabel} />}>
@@ -358,12 +361,11 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
               ) : null
             }
           />
-          <SelectField
-            ref={categoryRef}
+          <ChoiceField
             label={strings.categoryFilterLabel}
             name="categoryFilter"
             value={categoryFilter}
-            onChange={(event) => changeCategory(event.target.value)}
+            onValueChange={changeCategory}
             options={[
               { value: ALL_CATEGORIES, label: strings.allCategories },
               ...categories.map((category) => ({ value: category.id, label: category.name })),

@@ -1,6 +1,8 @@
 import type { Dictionary } from "@/lib/i18n";
 import type { Category, Product, UnitId } from "@/lib/products";
+import type { SampleShop } from "@/lib/products-api";
 import { sampleProducts as dashboardProducts, type SampleProductId } from "@/lib/sample-dashboard";
+import { sampleStockChanges } from "@/lib/sample-stock";
 
 /*
  * The Products screen's starting data until the backend sends a shop's real products.
@@ -69,7 +71,7 @@ const extraProducts: Record<ExtraProductId, Row> = {
 };
 
 /** The sample shop's categories and products, named in the page's language. */
-export function sampleProductData(dict: Dictionary): { categories: Category[]; products: Product[] } {
+export function sampleProductData(dict: Dictionary): SampleShop {
   const names = dict.products.sampleCategories;
   const categories: Category[] = (Object.keys(names) as SampleCategoryId[]).map((id) => ({ id, name: names[id] }));
 
@@ -94,5 +96,5 @@ export function sampleProductData(dict: Dictionary): { categories: Category[]; p
     return { id, name: dict.products.sampleProducts[id], sku, categoryId, unit, quantity, reorderLevel, unitCost, unitPrice, expiresOn };
   });
 
-  return { categories, products: [...fromDashboard, ...extras] };
+  return { categories, products: [...fromDashboard, ...extras], stockChanges: sampleStockChanges(dict) };
 }

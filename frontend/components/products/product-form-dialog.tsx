@@ -8,7 +8,7 @@ import { TextField } from "@/components/auth/text-field";
 import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { mainButtonClass } from "@/components/app/button-styles";
 import { Modal } from "@/components/app/modal";
-import { SelectField } from "@/components/app/select-field";
+import { ChoiceField } from "@/components/app/choice-field";
 import { Button } from "@/components/ui/button";
 import { fill } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
@@ -121,7 +121,10 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
       setCheckedName(name);
     });
     const firstWrong = FORM_FIELD_ORDER.find((field) => found[field]);
-    formElement.querySelector<HTMLElement>(`[name="${firstWrong}"]`)?.focus();
+    // Dropdowns (ChoiceField) are found by data-field-name: their [name] is a hidden copy for the form.
+    formElement
+      .querySelector<HTMLElement>(`[data-field-name="${firstWrong}"], [name="${firstWrong}"]:not([aria-hidden="true"])`)
+      ?.focus();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -222,7 +225,7 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
         }
       />
       {/* Only the shop's own categories: they're added, renamed and deleted on the Categories page. */}
-      <SelectField
+      <ChoiceField
         label={form.categoryLabel}
         name="category"
         defaultValue={start.category}
@@ -231,7 +234,7 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
         hint={form.categoryHint}
         className={fieldHeight}
         error={message("category")}
-        onChange={() => clearError("category")}
+        onValueChange={() => clearError("category")}
       />
 
       {/* Side by side even on phones, to keep the form short: "In stock: 12" next to "Counted in: Pieces". */}
@@ -244,14 +247,14 @@ function ProductForm({ product, categories, strings, onSave, onNewBarcode, onCan
           error={message("quantity")}
           onChange={() => clearError("quantity")}
         />
-        <SelectField
+        <ChoiceField
           label={form.unitLabel}
           name="unit"
           defaultValue={start.unit}
           options={UNIT_IDS.map((id) => ({ value: id, label: strings.units[id].label }))}
           className={fieldHeight}
           // A new unit can make a typed amount valid or not (2.5 kg is fine, 2.5 boxes isn't).
-          onChange={() => setErrors((current) => ({ ...current, quantity: undefined, reorderLevel: undefined }))}
+          onValueChange={() => setErrors((current) => ({ ...current, quantity: undefined, reorderLevel: undefined }))}
         />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-4">

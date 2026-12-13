@@ -262,9 +262,17 @@
     "sampleShopName": "Buzzy Beans"
   },
   "settings": {
+    "invitations": {
+      "title": "Invitations",
+      "description": "Invite people and send them a link to join"
+    },
     "metaTitle": "Settings | Daftr",
     "heading": "Settings",
     "back": "Back to settings",
+    "team": {
+      "title": "Team",
+      "description": "People, invitations and roles"
+    },
     "profile": {
       "title": "Your profile",
       "description": "Your name and email",
@@ -829,6 +837,324 @@
       "title": "Daftr couldn't load",
       "line": "Something went wrong while opening the app. Reload the page to try again.",
       "retry": "Reload the page"
+    }
+  },
+  "stock": {
+    "metaTitle": "Stock changes | Daftr",
+    "heading": "Stock changes",
+    "subheading": "Deliveries, waste and shelf counts. Each one changes the product's stock.",
+    "back": "Back to products",
+    "record": "Record a change",
+    "historyTitle": "History",
+    "searchLabel": "Search by product",
+    "searchPlaceholder": "Product name or barcode",
+    "typeFilterLabel": "Type",
+    "allTypes": "All changes",
+    "types": {
+      "restock": "Delivery",
+      "waste": "Waste",
+      "adjustment": "Correction",
+      "initial": "First count"
+    },
+    "added": "+{quantity}",
+    "removed": "−{quantity}",
+    "range": "{from}–{to} of {changes}",
+    "count": {
+      "zero": "{n} changes",
+      "one": "{n} change",
+      "two": "{n} changes",
+      "few": "{n} changes",
+      "many": "{n} changes",
+      "other": "{n} changes"
+    },
+    "saved": "{product}: stock is now {quantity}.",
+    "empty": {
+      "title": "No stock changes yet",
+      "line": "Record a delivery, waste or a shelf count, and it shows here."
+    },
+    "noMatch": {
+      "title": "No stock changes match",
+      "line": "Try another product or type.",
+      "button": "Show all changes"
+    },
+    "form": {
+      "title": "Record a stock change",
+      "line": "A delivery adds stock, waste takes it away, and a correction sets it to what's on the shelf.",
+      "productLabel": "Product",
+      "productPlaceholder": "Choose a product",
+      "kindLabel": "What happened",
+      "kinds": {
+        "restock": "Delivery: stock came in",
+        "waste": "Waste: damaged, expired or lost",
+        "adjustment": "Correction: I counted the shelf"
+      },
+      "quantityLabels": {
+        "restock": "How many came in",
+        "waste": "How many to take away",
+        "adjustment": "How many are on the shelf now"
+      },
+      "inStock": "In stock now: {quantity}",
+      "after": "Stock goes from {from} to {to}.",
+      "reasonLabel": "Reason",
+      "optional": "(optional)",
+      "reasonPlaceholder": "Weekly delivery from the supplier",
+      "save": "Save change",
+      "cancel": "Cancel",
+      "errors": {
+        "productRequired": "Choose a product.",
+        "quantityRequired": "Enter a quantity.",
+        "quantityInvalid": "Enter a number, like 12 or 2.5.",
+        "quantityZero": "Enter a quantity more than 0.",
+        "quantityWhole": "This product is counted in whole units. Enter a whole number.",
+        "quantityDecimals": "Use at most 3 decimal places.",
+        "quantityTooBig": "That quantity is too big.",
+        "countUnchanged": "That's already the stock, so there's nothing to correct.",
+        "productGone": "That product was deleted in the meantime. Choose another one.",
+        "failed": "That didn't work. Check your connection and try again."
+      }
+    },
+    "sampleReasons": {
+      "weeklyDelivery": "Weekly delivery",
+      "expired": "Past its expiry date",
+      "damaged": "Damaged",
+      "shelfCount": "Shelf count"
+    },
+    "link": "Stock changes"
+  },
+  "team": {
+    "metaTitle": "Team | Daftr",
+    "subheading": "The people who use Daftr in your shop, and what each of them can do.",
+    "invite": "Invite someone",
+    "people": {
+      "title": "People",
+      "owner": "Owner",
+      "ownerLine": "Can do everything",
+      "you": "(you)",
+      "noRole": "No role: can't do anything yet",
+      "joined": "Joined {date}",
+      "changeRole": "Change role for {person}",
+      "remove": "Remove {person}"
+    },
+    "memberRole": {
+      "title": "Change role for {person}",
+      "line": "What they can do changes right away.",
+      "label": "Role",
+      "noRole": "No role (can't do anything)",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "removeMember": {
+      "title": "Remove {person}?",
+      "line": "They lose access to your shop right away and their login is deleted. You can invite them again later.",
+      "confirm": "Remove",
+      "cancel": "Cancel"
+    },
+    "invitations": {
+      "metaTitle": "Invitations | Daftr",
+      "subheading": "Invite people to your team. Each one gets a link to join that works for 7 days.",
+      "openCount": {
+        "zero": "{n} open invitations",
+        "one": "{n} open invitation",
+        "two": "{n} open invitations",
+        "few": "{n} open invitations",
+        "many": "{n} open invitations",
+        "other": "{n} open invitations"
+      },
+      "manage": "Manage invitations",
+      "newLink": "Make a new link for {person}",
+      "title": "Invitations",
+      "expires": "Link works until {date}",
+      "expired": "Expired",
+      "cancel": "Cancel invitation for {person}",
+      "empty": {
+        "title": "No open invitations",
+        "line": "Invite someone to get a link to send them."
+      }
+    },
+    "inviteForm": {
+      "whatsApp": "Send by WhatsApp",
+      "email": "Send by email",
+      "shareText": "Join {business} on Daftr: {link}",
+      "emailSubject": "Join {business} on Daftr",
+      "title": "Invite someone",
+      "line": "You get a link to send them by WhatsApp, text or email.",
+      "emailLabel": "Their email",
+      "emailPlaceholder": "name@example.com",
+      "roleLabel": "Role",
+      "rolePlaceholder": "Choose a role",
+      "noRoles": "Add a role first: everyone in the team needs one.",
+      "create": "Create link",
+      "cancel": "Cancel",
+      "linkTitle": "Send this link to {person}",
+      "linkLine": "It works for 7 days. Copy it now: for safety it's shown only this once.",
+      "linkLabel": "Invitation link",
+      "copy": "Copy link",
+      "copied": "Link copied.",
+      "copyFailed": "Couldn't copy. Select the link and copy it yourself.",
+      "done": "Done",
+      "errors": {
+        "email": {
+          "required": "Enter their email.",
+          "invalid": "Check the email. It should look like name@example.com.",
+          "member": "This person is already in your team."
+        },
+        "roleRequired": "Choose a role.",
+        "emailTaken": "This email already has a Daftr account.",
+        "roleGone": "That role was deleted in the meantime. Choose another one.",
+        "failed": "That didn't work. Check your connection and try again."
+      }
+    },
+    "cancelInvitation": {
+      "title": "Cancel the invitation for {person}?",
+      "line": "The link stops working. You can invite them again later.",
+      "confirm": "Cancel invitation",
+      "cancel": "Keep it"
+    },
+    "roles": {
+      "title": "Roles",
+      "add": "Add role",
+      "permissionCount": {
+        "zero": "{n} permissions",
+        "one": "{n} permission",
+        "two": "{n} permissions",
+        "few": "{n} permissions",
+        "many": "{n} permissions",
+        "other": "{n} permissions"
+      },
+      "peopleCount": {
+        "zero": "{n} people",
+        "one": "{n} person",
+        "two": "{n} people",
+        "few": "{n} people",
+        "many": "{n} people",
+        "other": "{n} people"
+      },
+      "summary": "{permissions} · {people}",
+      "edit": "Edit {role}",
+      "delete": "Delete {role}",
+      "inUse": "{role} still has {people}. Give them another role first.",
+      "empty": {
+        "title": "No roles yet",
+        "line": "Add a role, like Cashier, before inviting someone."
+      }
+    },
+    "roleForm": {
+      "addTitle": "Add a role",
+      "editTitle": "Edit {role}",
+      "line": "Choose what people with this role can do.",
+      "nameLabel": "Role name",
+      "namePlaceholder": "Cashier",
+      "descriptionLabel": "Description",
+      "optional": "(optional)",
+      "descriptionPlaceholder": "Rings up sales at the counter.",
+      "permissionsLabel": "What they can do",
+      "save": "Save role",
+      "cancel": "Cancel",
+      "errors": {
+        "required": "Enter a role name.",
+        "tooLong": "Use 60 characters or fewer.",
+        "taken": "A role with this name already exists: {role}.",
+        "permissionsRequired": "Choose at least one thing this role can do.",
+        "roleGone": "That role was deleted in the meantime.",
+        "failed": "That didn't work. Check your connection and try again."
+      }
+    },
+    "deleteRole": {
+      "title": "Delete {role}?",
+      "line": "No one has this role now. Open invitations for it are cancelled too.",
+      "confirm": "Delete role",
+      "cancel": "Cancel"
+    },
+    "permissions": {
+      "products.view": {
+        "label": "See products",
+        "description": "Products, prices and stock levels"
+      },
+      "products.edit": {
+        "label": "Add and edit products",
+        "description": "Also categories and barcodes"
+      },
+      "products.delete": {
+        "label": "Delete products",
+        "description": "Remove products for good"
+      },
+      "stock.adjust": {
+        "label": "Record stock changes",
+        "description": "Deliveries, waste and shelf counts"
+      },
+      "sales.create": {
+        "label": "Record sales",
+        "description": "Ring up sales at the counter"
+      },
+      "sales.void": {
+        "label": "Cancel sales",
+        "description": "Undo a sale and put its items back in stock"
+      },
+      "reports.view": {
+        "label": "See reports",
+        "description": "The dashboard, stock value and sales totals"
+      },
+      "members.manage": {
+        "label": "Manage the team",
+        "description": "Invite and remove people, and change roles"
+      },
+      "settings.manage": {
+        "label": "Change settings",
+        "description": "Business details and brand colour"
+      }
+    },
+    "messages": {
+      "newLink": "New link for {person} created. The old one no longer works.",
+      "invited": "Invitation for {person} created.",
+      "roleChanged": "{person} is now {role}.",
+      "roleRemoved": "{person} has no role now.",
+      "removed": "{person} removed from your team.",
+      "invitationCancelled": "Invitation for {person} cancelled.",
+      "roleAdded": "{role} added.",
+      "roleSaved": "Changes to {role} saved.",
+      "roleDeleted": "{role} deleted.",
+      "memberGone": "That person was removed in the meantime. The list is up to date now.",
+      "roleGone": "That role was deleted in the meantime. The list is up to date now.",
+      "failed": "That didn't work. Check your connection and try again."
+    },
+    "sampleRoles": {
+      "cashier": {
+        "name": "Cashier",
+        "description": "Rings up sales at the counter."
+      },
+      "stockKeeper": {
+        "name": "Stock keeper",
+        "description": "Adds products and records deliveries and waste."
+      },
+      "manager": {
+        "name": "Manager",
+        "description": "Runs the shop day to day, but can't change the team or settings."
+      }
+    }
+  },
+  "join": {
+    "metaTitle": "Join your team | Daftr",
+    "checking": "Checking your invitation…",
+    "heading": "Join {business}",
+    "line": "You're invited as {role}. Choose a password to finish.",
+    "lineNoRole": "Choose a password to finish.",
+    "emailHint": "The invitation was sent to this email.",
+    "expires": "This invitation works until {date}.",
+    "submit": "Join {business}",
+    "ownBusinessPrompt": "Setting up your own shop instead?",
+    "ownBusinessLink": "Create a business account",
+    "invalid": {
+      "title": "This invitation can't be used",
+      "line": "It may have expired, been cancelled or already used. Ask the person who invited you for a new link."
+    },
+    "missing": {
+      "title": "This invitation link is incomplete",
+      "line": "Open the whole link from your message, or ask for a new one."
+    },
+    "failed": {
+      "title": "We couldn't check your invitation",
+      "line": "Check your connection and try again.",
+      "retry": "Try again"
     }
   }
 }

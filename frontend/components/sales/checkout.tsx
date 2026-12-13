@@ -333,7 +333,8 @@ export function Checkout({ lang, seed, strings, scanner, units, sampleLabel }: C
             </p>
             <Button
               type="submit"
-              className="h-13 flex-1 rounded-[8px] px-6 text-base font-semibold focus-visible:outline-solid focus-visible:ring-0 lg:flex-none"
+              // Narrower side padding on phones, so a longer label (French) still fits beside the total.
+              className="h-13 flex-1 rounded-[8px] px-3 text-base font-semibold focus-visible:outline-solid focus-visible:ring-0 sm:px-6 lg:flex-none"
             >
               {t.submit}
             </Button>

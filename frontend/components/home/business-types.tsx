@@ -35,8 +35,9 @@ export function BusinessTypes({ dict }: { dict: Dictionary }) {
                 style={revealDelay(index * 70)}
                 className="flex items-center justify-center gap-2 text-base font-medium text-ink"
               >
-                <Icon className="size-[18px] text-primary" />
-                {business}
+                <Icon className="size-[18px] shrink-0 text-primary" />
+                {/* Long words (French "Boulangeries" with large text) break with a hyphen instead of spilling out. */}
+                <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{business}</span>
               </li>
             );
           })}

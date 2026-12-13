@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Scrolls through the whole page so every fade-in animation (`data-reveal`) fires,
@@ -149,4 +149,24 @@ export async function columnsOf(page: Page, selector: string) {
     const tops = els.map((e) => (e as HTMLElement).offsetTop);
     return tops.filter((t) => t === tops[0]).length;
   });
+}
+
+/**
+ * Changes the page's language with the language menu (the visible one: phones and wide screens
+ * each have their own), and waits for the new language's page.
+ */
+export async function switchLanguage(page: Page, to: "en" | "ar" | "fr") {
+  await page.getByTestId("language-switcher").locator("visible=true").first().click();
+  await page.getByTestId(`language-option-${to}`).click();
+  await page.locator(`html[lang="${to}"]`).waitFor({ state: "attached" });
+}
+
+/**
+ * Picks `option` in one of the app's dropdowns (components/app/choice-field.tsx): opens the
+ * list from `field` (found by its label), clicks the option by its words, waits for the list to close.
+ */
+export async function choose(page: Page, field: Locator, option: string) {
+  await field.click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("listbox")).toBeHidden();
 }

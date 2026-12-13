@@ -38,6 +38,11 @@ export function productsInCategoryPath(lang: Locale, categoryId: string) {
   return `/${lang}/products?category=${encodeURIComponent(categoryId)}`;
 }
 
+/** Stock changes (deliveries, waste, shelf counts), inside Products: "/en/products/stock". */
+export function stockPath(lang: Locale) {
+  return `/${lang}/products/stock`;
+}
+
 /** Sales, e.g. "/en/sales". */
 export function salesPath(lang: Locale) {
   return `/${lang}/sales`;
@@ -61,4 +66,14 @@ export function profileSettingsPath(lang: Locale) {
 /** Settings > Your business, e.g. "/en/settings/business". */
 export function businessSettingsPath(lang: Locale) {
   return `/${lang}/settings/business`;
+}
+
+/** Settings > Team (people, invitations and roles), e.g. "/en/settings/team". */
+export function teamSettingsPath(lang: Locale) {
+  return `/${lang}/settings/team`;
+}
+
+/** Settings > Invitations (invite people, send their links, cancel), e.g. "/en/settings/invitations". */
+export function invitationsSettingsPath(lang: Locale) {
+  return `/${lang}/settings/invitations`;
 }

@@ -384,14 +384,16 @@
   }
 }
 
-/* ---------- 7. The 404 page in two languages ---------- */
+/* ---------- 7. The 404 page in every language ---------- */
 
 /*
- * app/global-not-found.tsx holds the page in English and Arabic, and its script sets
- * <html lang> from the address before anything is drawn. Show only the matching one.
+ * app/global-not-found.tsx holds the page in English, Arabic and French, and its script sets
+ * <html lang> from the address before anything is drawn. Show only the matching one
+ * (English when the script didn't run).
  */
-html[lang="ar"] [data-page-lang="en"],
-html:not([lang="ar"]) [data-page-lang="ar"] {
+html[lang="ar"] [data-page-lang]:not([data-page-lang="ar"]),
+html[lang="fr"] [data-page-lang]:not([data-page-lang="fr"]),
+html:not([lang="ar"]):not([lang="fr"]) [data-page-lang]:not([data-page-lang="en"]) {
   display: none;
 }
 

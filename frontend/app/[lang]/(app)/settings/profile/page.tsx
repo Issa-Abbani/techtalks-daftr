@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { settingsPath } from "@/lib/routes";
 
 export async function generateMetadata({
@@ -15,7 +15,7 @@ export async function generateMetadata({
   return {
     title: getDictionary(lang).settings.profile.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/settings/profile", ar: "/ar/settings/profile" } },
+    alternates: { languages: alternateLanguages("/settings/profile") },
   };
 }
 

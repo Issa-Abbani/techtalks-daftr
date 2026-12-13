@@ -15,10 +15,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
-import { auditLayout } from "./helpers";
+import fr from "../../locales/fr.json" with { type: "json" };
+import { auditLayout, switchLanguage } from "./helpers";
 
-const dictionaries = { en, ar } as const;
-const languages = ["en", "ar"] as const;
+const dictionaries = { en, ar, fr } as const;
+const languages = ["en", "ar", "fr"] as const;
 
 const viewports = [
   { name: "fold", width: 280, height: 653 },
@@ -40,8 +41,20 @@ const viewports = [
 const LG = 1024; // from here the app shows the side rail instead of the top bar and tabs
 const TOP_BAR_HEIGHT = 56;
 
-const appPages = ["dashboard", "products", "categories", "sales", "sales/new", "settings", "settings/profile", "settings/business"];
-const authPages = ["login", "signup", "forgot-password", "verify-email"];
+const appPages = [
+  "dashboard",
+  "products",
+  "products/stock",
+  "categories",
+  "sales",
+  "sales/new",
+  "settings",
+  "settings/profile",
+  "settings/business",
+  "settings/team",
+  "settings/invitations",
+];
+const authPages = ["login", "signup", "forgot-password", "verify-email", "join"];
 
 /** Every responsiveness problem on the current page, as readable lines ("" when all is well). */
 async function problemsOnPage(page: Page, where: string, width: number) {
@@ -105,7 +118,7 @@ for (const lang of languages) {
       const other = lang === "en" ? "ar" : "en";
       for (const path of appPages) {
         await page.goto(`/${lang}/${path}`);
-        await page.getByTestId("language-switcher").locator("visible=true").click();
+        await switchLanguage(page, other);
         await expect(page).toHaveURL(new RegExp(`/${other}/${path}$`));
         await expect(page.locator("html")).toHaveAttribute("lang", other);
         await expect(page.locator("html")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");

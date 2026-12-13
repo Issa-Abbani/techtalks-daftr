@@ -18,14 +18,14 @@ import { fill, plural, type PluralForms } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import { NO_CATEGORY, sortByName, type Category, type Product } from "@/lib/products";
-import { PAGE_SIZE, sampleProductsApi, type CategoryResult } from "@/lib/products-api";
+import { PAGE_SIZE, sampleProductsApi, type CategoryResult, type SampleShop } from "@/lib/products-api";
 import { productsInCategoryPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 type CategoriesOverviewProps = {
   lang: Locale;
   /** The shop's categories and products to start with (sample data until the backend sends real ones). */
-  seed: { categories: Category[]; products: Product[] };
+  seed: SampleShop;
   strings: Dictionary["products"];
   /** "{n} products" in every plural form. */
   countForms: PluralForms;

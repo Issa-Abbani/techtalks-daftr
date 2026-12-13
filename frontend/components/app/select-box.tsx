@@ -26,7 +26,8 @@ export function SelectBox({ checked, indeterminate = false, onChange, label, chi
     <label
       className={cn(
         "relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[8px] hover:bg-primary-soft",
-        children ? "px-3 text-sm font-medium text-ink" : null,
+        // With words beside it, it may shrink so long words wrap (French "Tout sélectionner sur cette page").
+        children ? "min-w-0 shrink px-3 text-sm font-medium text-ink" : null,
         className
       )}
     >

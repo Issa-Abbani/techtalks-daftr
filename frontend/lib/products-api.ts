@@ -10,6 +10,7 @@ import {
   type Product,
   type ProductDetails,
 } from "@/lib/products";
+import { filterStockChanges, roundQuantity, type NewStockChange, type StockChange, type StockTypeFilter } from "@/lib/stock";
 
 /*
  * How the Products screen gets and changes its data, written the way a real API works:
@@ -17,8 +18,8 @@ import {
  * goes through here too.
  *
  * The backend has no products API yet, so createSampleProductsApi() keeps the shop's products
- * in memory (they reset when the page reloads). The Products and Categories pages share one
- * through sampleProductsApi(), so a category added on one shows on the other. When the API
+ * in memory (they reset when the page reloads). The Products, Categories and Stock pages share
+ * one through sampleProductsApi(), so a change on one shows on the others. When the API
  * exists, write a version of ProductsApi that calls it; the screens won't need to change.
  * How each call maps to the database (supabase/migrations):
  *   listProducts   select from product (archived_at is null), joined to product_stock for the
@@ -37,6 +38,13 @@ import {
  *                  on product_org_name_active_key is "nameTaken", on product_org_sku_active_key
  *                  is "skuTaken", and a category deleted meanwhile (foreign key) "categoryGone".
  *   deleteProducts delete from product where id in (...) (needs products.delete)
+ *   adjustStock    POST /api/inventory/stock-adjustments, the database's adjust_stock(): a
+ *                  stock_movement row and the new quantity in product_stock (needs stock.adjust).
+ *                  Stock may go below 0, like in the database. A product deleted meanwhile is
+ *                  "productGone" (404 product_not_found).
+ *   listStockChanges select from stock_movement where type in ('initial', 'restock',
+ *                  'adjustment', 'waste'), newest first, .range() for the page. The backend has
+ *                  no endpoint for this yet: it needs a GET /api/inventory/stock-adjustments.
  *   newBarcode     the next number from a per-shop counter (a new sequence or table: the schema
  *                  has none yet), turned into a barcode with inStoreBarcode(). A counter, rather
  *                  than "the highest code + 1", so two phones adding products at once can't get
@@ -72,6 +80,27 @@ export type SaveResult =
    */
   | { ok: false; error: "nameTaken" | "skuTaken" | "categoryGone" };
 
+export type StockQuery = {
+  /** 1 for the first page. Pages past the end come back as the last page. */
+  page: number;
+  /** Matches product names and barcodes. */
+  search: string;
+  type: StockTypeFilter;
+};
+
+export type StockPage = {
+  /** The changes on this page: at most PAGE_SIZE, newest first. */
+  items: StockChange[];
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+export type StockResult =
+  | { ok: true; change: StockChange; product: Product }
+  /** The product was deleted meanwhile. */
+  | { ok: false; error: "productGone" };
+
 export type CategoryResult =
   | { ok: true; category: Category }
   /** Another category already has this name (`existing`), or the category was deleted meanwhile. */
@@ -98,7 +127,21 @@ export type ProductsApi = {
   pageOf(id: string, query: Omit<ProductQuery, "page">): Promise<number | null>;
   /** A barcode for a product that has none: one of the shop's own (lib/barcode.ts), never handed out before. */
   newBarcode(): Promise<string>;
+  /** Every product, by name, with what's in stock now: the Stock page's product list. */
+  listAllProducts(): Promise<Product[]>;
+  /** Records a delivery, waste or correction, and changes the product's stock by it. */
+  adjustStock(change: NewStockChange): Promise<StockResult>;
+  /** One page of the stock history, newest first. */
+  listStockChanges(query: StockQuery): Promise<StockPage>;
 };
+
+/** One page of the stock history, worked out from the full list (also used for the first render). */
+export function pageOfStockChanges(changes: StockChange[], products: Product[], query: StockQuery): StockPage {
+  const matching = filterStockChanges(changes, products, query.search, query.type);
+  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const page = Math.min(Math.max(1, Math.floor(query.page) || 1), pageCount);
+  return { items: matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: matching.length, page, pageCount };
+}
 
 /**
  * One page of products, worked out from a full list. Used by the in-memory API below,
@@ -116,10 +159,14 @@ export function pageOfProducts(products: Product[], query: ProductQuery, lang: s
   };
 }
 
+/** What the in-memory API starts from: the sample shop. */
+export type SampleShop = { products: Product[]; categories: Category[]; stockChanges?: StockChange[] };
+
 /** The in-memory stand-in for the products API, starting from `seed`. */
-export function createSampleProductsApi(seed: { products: Product[]; categories: Category[] }, lang: string): ProductsApi {
+export function createSampleProductsApi(seed: SampleShop, lang: string): ProductsApi {
   let products = seed.products.map((product) => ({ ...product }));
   let categories = seed.categories.map((category) => ({ ...category }));
+  let stockChanges = (seed.stockChanges ?? []).map((change) => ({ ...change }));
   let nextId = 1;
   // The shop's own barcodes carry on from the highest one already used.
   let lastBarcode = Math.max(0, ...products.map((product) => (product.sku ? (inStoreNumber(product.sku) ?? 0) : 0)));
@@ -177,6 +224,8 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
     async deleteProducts(ids) {
       const gone = new Set(ids);
       products = products.filter((product) => !gone.has(product.id));
+      // Their history goes with them (stock_movement's foreign key: on delete cascade).
+      stockChanges = stockChanges.filter((change) => !gone.has(change.productId));
     },
 
     async saveCategory(name, id) {
@@ -212,6 +261,25 @@ export function createSampleProductsApi(seed: { products: Product[]; categories:
       lastBarcode += 1;
       return inStoreBarcode(lastBarcode);
     },
+
+    async listAllProducts() {
+      return sortByName(products, lang).map((product) => ({ ...product }));
+    },
+
+    async adjustStock(change) {
+      const product = products.find((candidate) => candidate.id === change.productId);
+      if (!product) return { ok: false, error: "productGone" };
+      const updated = { ...product, quantity: roundQuantity(product.quantity + change.quantityDelta) };
+      products = products.map((candidate) => (candidate.id === product.id ? updated : candidate));
+      const recorded: StockChange = { ...change, id: `stock-new-${nextId++}`, at: new Date().toISOString() };
+      stockChanges = [...stockChanges, recorded];
+      return { ok: true, change: { ...recorded }, product: { ...updated } };
+    },
+
+    async listStockChanges(query) {
+      const result = pageOfStockChanges(stockChanges, products, query);
+      return { ...result, items: result.items.map((change) => ({ ...change })) };
+    },
   };
 }
 
@@ -222,7 +290,7 @@ const sharedApis = new Map<string, ProductsApi>();
  * The in-memory products API the screens share: the Products and Categories pages see the same
  * products and categories, so a change on one shows on the other. Starts from `seed` the first time.
  */
-export function sampleProductsApi(seed: { products: Product[]; categories: Category[] }, lang: string): ProductsApi {
+export function sampleProductsApi(seed: SampleShop, lang: string): ProductsApi {
   let api = sharedApis.get(lang);
   if (!api) {
     api = createSampleProductsApi(seed, lang);

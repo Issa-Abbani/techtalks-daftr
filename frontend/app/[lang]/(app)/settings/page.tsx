@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 
 import { SettingsList } from "@/components/settings/settings-list";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
-import { businessSettingsPath, profileSettingsPath } from "@/lib/routes";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
+import { businessSettingsPath, invitationsSettingsPath, profileSettingsPath, teamSettingsPath } from "@/lib/routes";
 
 export async function generateMetadata({
   params,
@@ -15,7 +15,7 @@ export async function generateMetadata({
   return {
     title: dict.settings.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/settings", ar: "/ar/settings" } },
+    alternates: { languages: alternateLanguages("/settings") },
   };
 }
 
@@ -32,6 +32,8 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/settin
         links={[
           { href: profileSettingsPath(lang), ...settings.profile },
           { href: businessSettingsPath(lang), ...settings.business },
+          { href: teamSettingsPath(lang), ...settings.team },
+          { href: invitationsSettingsPath(lang), ...settings.invitations },
         ]}
       />
     </div>

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { CircleAlert, RotateCw } from "lucide-react";
 
 import type { Dictionary } from "@/lib/i18n";
+import { getDirection, hasLocale, type Locale } from "@/lib/i18n-config";
 import "./globals.css";
 
 /*
@@ -14,10 +15,17 @@ import "./globals.css";
  * Errors in ordinary pages never reach this; they go to the error.tsx files instead.
  *
  * Its words are loaded only when it's shown: importing the locale files directly would add
- * both whole dictionaries to every page's JavaScript, for a page that almost never appears.
+ * every whole dictionary to every page's JavaScript, for a page that almost never appears.
  */
 
 type Words = Dictionary["errorPages"]["global"];
+
+// Each language's words, fetched only when this page is shown.
+const loaders: Record<Locale, () => Promise<{ default: Dictionary }>> = {
+  en: () => import("@/locales/en.json"),
+  ar: () => import("@/locales/ar.json"),
+  fr: () => import("@/locales/fr.json"),
+};
 
 const noChanges = () => () => {};
 
@@ -32,8 +40,9 @@ function prefersDark() {
 }
 
 export default function GlobalError({ error }: { error: unknown; retry: () => void }) {
-  // The language is the first part of the address: /ar/... is Arabic, anything else English.
-  const lang = usePathname()?.split("/")[1] === "ar" ? "ar" : "en";
+  // The language is the first part of the address (/ar/..., /fr/...); anything else is English.
+  const first = usePathname()?.split("/")[1] ?? "";
+  const lang: Locale = hasLocale(first) ? first : "en";
   const [words, setWords] = useState<Words>();
   const dark = useSyncExternalStore(noChanges, prefersDark, () => false);
 
@@ -42,12 +51,12 @@ export default function GlobalError({ error }: { error: unknown; retry: () => vo
   }, [error]);
 
   useEffect(() => {
-    const load = lang === "ar" ? import("@/locales/ar.json") : import("@/locales/en.json");
+    const load = loaders[lang]();
     load.then((dictionary) => setWords(dictionary.default.errorPages.global)).catch(() => {});
   }, [lang]);
 
   return (
-    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={dark ? "dark" : undefined}>
+    <html lang={lang} dir={getDirection(lang)} className={dark ? "dark" : undefined}>
       <body className="grid min-h-dvh place-items-center bg-canvas px-4 py-8 text-ink">
         {words ? <title>{words.title}</title> : null}
         <main className="flex w-full max-w-md flex-col items-start gap-6">

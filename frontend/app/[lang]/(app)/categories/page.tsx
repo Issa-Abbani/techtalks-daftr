@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { CategoriesOverview } from "@/components/products/categories-overview";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { sampleProductData } from "@/lib/sample-products";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/categories">): Promise<Metadata> {
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/categories
   return {
     title: getDictionary(lang).products.categories.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/categories", ar: "/ar/categories" } },
+    alternates: { languages: alternateLanguages("/categories") },
   };
 }
 

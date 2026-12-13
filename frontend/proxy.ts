@@ -4,20 +4,30 @@ import { defaultLocale, hasLocale, locales, type Locale } from "@/lib/i18n-confi
 
 /*
  * Runs before every page request (Next.js calls this file "proxy"; older
- * versions called it "middleware").
+ * versions called it "middleware"). Two jobs:
  *
- * Its only job: if someone visits a URL without a language, like "/", send them
- * to the same URL with their language added, like "/en" or "/ar".
+ * 1. If someone visits a URL without a language, like "/", send them to the same
+ *    URL with their language added, like "/en", "/ar" or "/fr".
+ * 2. Invitation links: the backend sends people to /signup?invite=<token>. Joining a
+ *    team is its own page, so those go to /<language>/join?invite=<token> instead.
  */
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
 
   const alreadyHasLanguage = locales.some(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`)
   );
+  const language = alreadyHasLanguage
+    ? (pathname.split("/")[1] as Locale)
+    : pickLanguage(request.headers.get("accept-language"));
+  const rest = alreadyHasLanguage ? pathname.slice(language.length + 1) : pathname;
+
+  if (rest === "/signup" && searchParams.has("invite")) {
+    request.nextUrl.pathname = `/${language}/join`;
+    return NextResponse.redirect(request.nextUrl);
+  }
   if (alreadyHasLanguage) return;
 
-  const language = pickLanguage(request.headers.get("accept-language"));
   request.nextUrl.pathname = `/${language}${pathname}`;
   return NextResponse.redirect(request.nextUrl);
 }

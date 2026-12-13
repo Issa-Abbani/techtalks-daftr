@@ -5,8 +5,8 @@ import type { Locale } from "@/lib/i18n-config";
  * Arabic pages use Western digits (1, 2, 3), like the rest of the site.
  */
 
-// Lebanese style: day before month in English, Levantine month names in Arabic.
-const formatLocales: Record<Locale, string> = { en: "en-GB", ar: "ar-LB-u-nu-latn" };
+// Lebanese style: day before month in English, Levantine month names in Arabic, and French as in France.
+const formatLocales: Record<Locale, string> = { en: "en-GB", ar: "ar-LB-u-nu-latn", fr: "fr-FR" };
 
 /**
  * Puts values into a phrase from the locale files, so sentences are never glued together:

@@ -1,7 +1,8 @@
 /*
  * Translation checks that run without a browser (`npm test`):
- * - en.json and ar.json have exactly the same keys, and nothing is empty
- * - Arabic values are really Arabic, English values contain no Arabic
+ * - en.json, ar.json and fr.json have exactly the same keys, and nothing is empty
+ * - Arabic values are really Arabic, English and French values contain no Arabic, French keeps
+ *   every {placeholder} the English has
  * - no component has text typed directly into it instead of coming from the locale files
  */
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ import ts from "typescript";
 
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
+import fr from "../../locales/fr.json" with { type: "json" };
 
 type Leaf = { path: string; value: unknown };
 
@@ -27,8 +29,10 @@ function flattenStrings(node: unknown, path = ""): Leaf[] {
 
 const enLeaves = flattenStrings(en);
 const arLeaves = flattenStrings(ar);
+const frLeaves = flattenStrings(fr);
 const enMap = new Map(enLeaves.map((l) => [l.path, l.value]));
 const arMap = new Map(arLeaves.map((l) => [l.path, l.value]));
+const frMap = new Map(frLeaves.map((l) => [l.path, l.value]));
 
 const ARABIC = /[؀-ۿ]/;
 const LATIN = /[A-Za-z]/;
@@ -42,7 +46,11 @@ const LANGUAGE_NEUTRAL = new Set([
   "contact.form.emailPlaceholder",
   "auth.fields.emailPlaceholder",
   "settings.profile.sampleEmail",
+  "team.inviteForm.emailPlaceholder",
   "sales.item", // "{product} ({quantity})": only placeholders and brackets
+  "stock.added", // "+{quantity}" and "−{quantity}": a sign and a placeholder
+  "stock.removed",
+  "team.roles.summary", // "{permissions} · {people}"
   "pricing.plans[0].price",
   "pricing.plans[1].price",
   "pricing.plans[2].price",
@@ -56,8 +64,24 @@ describe("locale files", () => {
     assert.deepEqual(extraInAr, [], "keys in ar.json that are not in en.json");
   });
 
+  it("English and French have exactly the same keys and array lengths", () => {
+    assert.deepEqual(enLeaves.filter((l) => !frMap.has(l.path)).map((l) => l.path), [], "keys missing from fr.json");
+    assert.deepEqual(frLeaves.filter((l) => !enMap.has(l.path)).map((l) => l.path), [], "keys in fr.json that are not in en.json");
+  });
+
+  it("French keeps every placeholder and has no Arabic", () => {
+    const placeholders = (value: unknown) => [...String(value).matchAll(/\{\w+\}/g)].map((m) => m[0]).sort().join(" ");
+    const changed = frLeaves.filter((l) => placeholders(l.value) !== placeholders(enMap.get(l.path))).map((l) => l.path);
+    assert.deepEqual(changed, [], "French values whose {placeholders} differ from English");
+    assert.deepEqual(frLeaves.filter((l) => ARABIC.test(String(l.value))).map((l) => l.path), [], "French values containing Arabic");
+  });
+
   it("every value is a non-empty string", () => {
-    const bad = [...enLeaves.map((l) => ({ ...l, file: "en" })), ...arLeaves.map((l) => ({ ...l, file: "ar" }))]
+    const bad = [
+      ...enLeaves.map((l) => ({ ...l, file: "en" })),
+      ...arLeaves.map((l) => ({ ...l, file: "ar" })),
+      ...frLeaves.map((l) => ({ ...l, file: "fr" })),
+    ]
       .filter((l) => typeof l.value !== "string" || l.value.trim() === "")
       .map((l) => `${l.file}:${l.path}`);
     assert.deepEqual(bad, [], "empty or non-string values");
@@ -80,16 +104,29 @@ describe("locale files", () => {
     assert.deepEqual(mixed, [], "English values containing Arabic");
   });
 
-  it("language-neutral values are identical in both files", () => {
+  it("language-neutral values are identical in every file", () => {
     for (const path of LANGUAGE_NEUTRAL) {
       assert.equal(arMap.get(path), enMap.get(path), path);
+      assert.equal(frMap.get(path), enMap.get(path), path);
     }
   });
 });
 
 // Source scan: any user-visible text written directly in JSX bypasses the locale files.
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const SCANNED_DIRS = ["app", "components/home", "components/auth", "components/app", "components/settings", "components/dashboard", "components/products", "components/sales"];
+const SCANNED_DIRS = [
+  "app",
+  "components/home",
+  "components/auth",
+  "components/app",
+  "components/settings",
+  "components/dashboard",
+  "components/products",
+  "components/sales",
+  "components/stock",
+  "components/team",
+  "components/flags",
+];
 const TRANSLATABLE_ATTRS = new Set(["aria-label", "placeholder", "title", "alt"]);
 
 function tsxFiles(dir: string): string[] {

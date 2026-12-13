@@ -38,7 +38,7 @@ import {
 } from "../../lib/products";
 import { PAGE_SIZE, createSampleProductsApi, pageOfProducts } from "../../lib/products-api";
 import { sampleProductData } from "../../lib/sample-products";
-import { auditLayout } from "./helpers";
+import { auditLayout, choose } from "./helpers";
 
 const dictionaries = { en, ar } as const;
 /** A valid EAN-13 barcode that no sample product has. */
@@ -329,9 +329,25 @@ for (const lang of languages) {
   const pageOf = (n: number) => t.pagination.pageOf.replace("{page}", String(n)).replace("{pages}", String(pageCount));
   const pager = (page: Page) => page.getByRole("navigation", { name: t.pagination.label });
 
+  /** The choices a dropdown offers: opens its list, reads the options, closes it again. */
+  async function optionsOf(page: Page, dropdown: Locator) {
+    await dropdown.click();
+    const texts = await page.getByRole("option").allInnerTexts();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    return texts.map((text) => text.trim());
+  }
+
+  /** Picks a category in the product form's dropdown. */
+  async function chooseCategory(page: Page, name: string) {
+    await field(page, t.form.categoryLabel).click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(page.getByRole("listbox")).toBeHidden();
+  }
+
   async function fillProduct(page: Page, values: { name: string; category: string; quantity: string; reorder: string; cost: string; price: string }) {
     await field(page, t.form.nameLabel).fill(values.name);
-    await field(page, t.form.categoryLabel).selectOption({ label: values.category });
+    await chooseCategory(page, values.category);
     await field(page, t.form.quantityLabel).fill(values.quantity);
     await field(page, t.form.reorderLabel).fill(values.reorder);
     await field(page, t.form.costLabel).fill(values.cost);
@@ -407,11 +423,11 @@ for (const lang of languages) {
     test("the category filter lists the shop's categories and works with search", async ({ page }) => {
       await page.goto(`/${lang}/products`);
       const category = page.getByLabel(t.categoryFilterLabel, { exact: true });
-      const options = await category.locator("option").allInnerTexts();
+      const options = await optionsOf(page, category);
       expect(options[0]).toBe(t.allCategories);
       expect(options.slice(1).sort()).toEqual(seed.categories.map((c) => c.name).sort());
 
-      await category.selectOption("dairy");
+      await choose(page, category, categoryName("dairy"));
       await expect.poll(() => rowNames(page)).toEqual(expectedNames(lang, 1, "", "dairy"));
       const word = byId("milk").name.split(" ")[0];
       await page.getByLabel(t.searchLabel, { exact: true }).fill(word);
@@ -458,17 +474,31 @@ for (const lang of languages) {
       await expect(row).toContainText(categoryName("drinks"));
       await expect(row).toContainText(dict.stockStatus.out);
       // The filter still lists the same categories.
-      await expect(page.getByLabel(t.categoryFilterLabel, { exact: true }).locator("option")).toHaveCount(seed.categories.length + 1);
+      expect(await optionsOf(page, page.getByLabel(t.categoryFilterLabel, { exact: true }))).toHaveLength(seed.categories.length + 1);
     });
 
     test("the category is picked from a list of the shop's categories, and must be picked", async ({ page }) => {
       await page.goto(`/${lang}/products`);
       await page.getByRole("button", { name: t.add }).first().click();
       const select = field(page, t.form.categoryLabel);
-      await expect(select).toHaveJSProperty("tagName", "SELECT"); // a list, not a box to type in
-      await expect(select).toHaveValue(""); // nothing picked yet: "Choose a category"
-      const options = await select.locator("option:not([disabled])").allTextContents();
-      expect(options).toEqual(sortByName(seed.categories, lang).map((c) => c.name));
+      await expect(select).toHaveRole("combobox"); // a list, not a box to type in
+      await expect(select).toHaveText(t.form.categoryPlaceholder); // nothing picked yet
+      // It opens a list of the shop's categories, inside the screen and as wide as the field.
+      await select.click();
+      const list = page.getByRole("listbox");
+      await expect(list.getByRole("option")).toHaveText(sortByName(seed.categories, lang).map((c) => c.name));
+      // Measure both once everything has settled. (While the list is open the rest of the page is
+      // hidden from screen readers, so the field is found by its data-field-name here.)
+      await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+      const fieldBox = (await page.locator('button[data-field-name="category"]').boundingBox())!;
+      const listBox = (await list.boundingBox())!;
+      expect(Math.round(listBox.width)).toBe(Math.round(fieldBox.width));
+      expect(listBox.x).toBeGreaterThanOrEqual(fieldBox.x - 1);
+      // Escape closes it without choosing, back on the field.
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
+      await expect(select).toBeFocused();
+      await expect(select).toHaveText(t.form.categoryPlaceholder);
       // The hint says where new categories are made.
       await expect(page.getByRole("dialog").getByText(t.form.categoryHint, { exact: true })).toBeVisible();
 
@@ -482,7 +512,8 @@ for (const lang of languages) {
       await expect(select).toBeFocused();
 
       // Picking one clears the error, and the product saves in it.
-      await select.selectOption({ label: categoryName("bakery") });
+      await chooseCategory(page, categoryName("bakery"));
+      await expect(select).toHaveText(categoryName("bakery"));
       await expect(page.getByRole("dialog").getByText(t.form.errors.categoryRequired)).toBeHidden();
       await page.getByRole("dialog").getByRole("button", { name: t.form.submitAdd }).click();
       await expect(page.getByRole("dialog")).toBeHidden();
@@ -498,7 +529,7 @@ for (const lang of languages) {
       await page.getByRole("button", { name: t.editLabel.replace("{product}", first.name) }).click();
       await expect(page.getByRole("dialog", { name: t.form.editTitle })).toBeVisible();
       await expect(field(page, t.form.nameLabel)).toHaveValue(first.name);
-      await expect(field(page, t.form.categoryLabel)).toHaveValue(first.categoryId!);
+      await expect(field(page, t.form.categoryLabel)).toHaveText(categoryName(first.categoryId));
       await expect(field(page, t.form.quantityLabel)).toHaveValue(String(first.quantity));
 
       // Its own name isn't "taken"; dropping to 0 makes it Out of stock.
@@ -661,7 +692,7 @@ for (const lang of languages) {
       expect(await printed()).toBe(0);
 
       await dialog.getByLabel(t.labels.copiesLabel, { exact: true }).fill(lang === "ar" ? "٣" : "3");
-      await dialog.getByLabel(t.labels.sizeLabel, { exact: true }).selectOption("sheet");
+      await choose(page, dialog.getByLabel(t.labels.sizeLabel, { exact: true }), t.labels.sizes.sheet);
       await dialog.getByRole("button", { name: t.labels.print }).click();
       expect(await printed()).toBe(1);
 
@@ -753,18 +784,18 @@ for (const lang of languages) {
       // A category opens the Products page showing just its products, and the address keeps it.
       await categoryLink(page, categoryName("dairy")).click();
       await expect(page).toHaveURL(`/${lang}/products?category=dairy`);
-      await expect(filterSelect(page)).toHaveValue("dairy");
+      await expect(filterSelect(page)).toHaveText(categoryName("dairy"));
       await expect.poll(() => rowNames(page)).toEqual(expectedNames(lang, 1, "", "dairy"));
       await page.reload();
-      await expect(filterSelect(page)).toHaveValue("dairy");
+      await expect(filterSelect(page)).toHaveText(categoryName("dairy"));
       await expect.poll(() => rowNames(page)).toEqual(expectedNames(lang, 1, "", "dairy"));
       // Choosing all categories takes the category out of the address.
-      await filterSelect(page).selectOption(ALL_CATEGORIES);
+      await choose(page, filterSelect(page), t.allCategories);
       await expect(page).toHaveURL(`/${lang}/products`);
 
       // An address with a category that doesn't exist shows every product.
       await page.goto(`/${lang}/products?category=no-such-category`);
-      await expect(filterSelect(page)).toHaveValue(ALL_CATEGORIES);
+      await expect(filterSelect(page)).toHaveText(t.allCategories);
       await expect(page.getByTestId("product-count")).toContainText(count(products.length));
     });
 
@@ -813,7 +844,7 @@ for (const lang of languages) {
       await fillProduct(page, { name: product, category: name, quantity: "4", reorder: "2", cost: "1", price: "2" });
       await page.getByRole("dialog").getByRole("button", { name: t.form.submitAdd }).click();
       await expect(page.getByRole("status")).toContainText(t.messages.added.replace("{product}", product));
-      await expect(filterSelect(page).locator("option", { hasText: name })).toHaveCount(1);
+      expect(await optionsOf(page, filterSelect(page))).toContain(name);
       await goToCategories(page);
       await expect(categoryLink(page, name)).toContainText(count(1));
     });
@@ -857,7 +888,7 @@ for (const lang of languages) {
 
     test("the bin deletes one: asks first, says how many products it has, and keeps them under No category", async ({ page }) => {
       await page.goto(`/${lang}/products?category=dairy`);
-      await expect(filterSelect(page)).toHaveValue("dairy");
+      await expect(filterSelect(page)).toHaveText(categoryName("dairy"));
       await goToCategories(page);
       const dairy = categoryName("dairy");
       const dairyProducts = products.filter((p) => p.categoryId === "dairy");
@@ -895,7 +926,7 @@ for (const lang of languages) {
       await expect(page.locator("#categories").getByRole("checkbox")).toHaveCount(seed.categories.length);
       await expect(categoryLink(page, t.noCategory)).toContainText(count(dairyProducts.length));
       await categoryLink(page, t.noCategory).click();
-      await expect(filterSelect(page)).toHaveValue(NO_CATEGORY);
+      await expect(filterSelect(page)).toHaveText(t.noCategory);
       await expect(productRows(page)).toHaveCount(dairyProducts.length);
       for (const row of await productRows(page).all()) await expect(row).toContainText(t.noCategory);
 
@@ -903,8 +934,8 @@ for (const lang of languages) {
       await page.goBack();
       await page.goBack();
       await expect(page).toHaveURL(/category=dairy|\/products$/);
-      await expect(filterSelect(page)).toHaveValue(ALL_CATEGORIES);
-      await expect(filterSelect(page).locator("option", { hasText: dairy })).toHaveCount(0);
+      await expect(filterSelect(page)).toHaveText(t.allCategories);
+      expect(await optionsOf(page, filterSelect(page))).not.toContain(dairy);
     });
 
     test("10 categories to a page: an 11th opens page 2, ticks stay on their page, and emptying the last page goes back", async ({ page }) => {
@@ -1005,8 +1036,9 @@ for (const lang of languages) {
 
       // The Products filter no longer lists them.
       await goToProducts(page);
-      await expect(filterSelect(page).locator("option", { hasText: dairy })).toHaveCount(0);
-      await expect(filterSelect(page).locator("option", { hasText: bakery })).toHaveCount(0);
+      const left = await optionsOf(page, filterSelect(page));
+      expect(left).not.toContain(dairy);
+      expect(left).not.toContain(bakery);
     });
   });
 
@@ -1232,7 +1264,7 @@ test.describe("scanning with the camera", () => {
   });
 });
 
-test("a search or category chosen before the page finishes loading still filters the list", async ({ page }) => {
+test("a search typed before the page finishes loading, and a category in the address, still filter the list", async ({ page }) => {
   // Hold the page's JavaScript back, like a slow phone connection, so we act on the plain HTML first.
   let release: () => void = () => {};
   const scriptsHeld = new Promise<void>((resolve) => (release = resolve));
@@ -1241,13 +1273,12 @@ test("a search or category chosen before the page finishes loading still filters
     await route.continue();
   });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/en/products", { waitUntil: "commit" });
-  await page.locator("select[name=categoryFilter]").selectOption("dairy");
+  await page.goto("/en/products?category=dairy", { waitUntil: "commit" });
   await page.locator("input[name=search]").fill("milk");
 
   release(); // now let the page load and take over
   await expect.poll(() => rowNames(page), { timeout: 20_000 }).toEqual(expectedNames("en", 1, "milk", "dairy"));
-  await expect(page.locator("select[name=categoryFilter]")).toHaveValue("dairy");
+  await expect(page.getByLabel(en.products.categoryFilterLabel, { exact: true })).toHaveText(en.products.sampleCategories.dairy);
 });
 
 test("the Arabic products page, its modals and messages have no English left", async ({ page }) => {

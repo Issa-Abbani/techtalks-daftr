@@ -5,7 +5,7 @@ import { BusinessDetails } from "@/components/settings/business-details";
 import { BusinessForm } from "@/components/settings/business-form";
 import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { settingsPath } from "@/lib/routes";
 
 // Whether the person looking can change the business details. Roles come from the backend
@@ -21,7 +21,7 @@ export async function generateMetadata({
   return {
     title: getDictionary(lang).settings.business.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/settings/business", ar: "/ar/settings/business" } },
+    alternates: { languages: alternateLanguages("/settings/business") },
   };
 }
 

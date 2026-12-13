@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { SalesManager } from "@/components/sales/sales-manager";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { sampleProductData } from "@/lib/sample-products";
 import { sampleSales } from "@/lib/sample-sales";
 
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/sales">): 
   return {
     title: getDictionary(lang).sales.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/sales", ar: "/ar/sales" } },
+    alternates: { languages: alternateLanguages("/sales") },
   };
 }
 

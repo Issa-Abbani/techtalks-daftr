@@ -17,7 +17,7 @@ import { auditLayout } from "./helpers";
 
 const dictionaries = { en, ar } as const;
 const languages = ["en", "ar"] as const;
-const settingsPages = ["settings", "settings/profile", "settings/business"];
+const settingsPages = ["settings", "settings/profile", "settings/business", "settings/team", "settings/invitations"];
 
 for (const lang of languages) {
   const t = dictionaries[lang];
@@ -128,8 +128,8 @@ test.describe("ar: settings pages are fully translated", () => {
         const labels = [...copy.querySelectorAll("[aria-label]")].map((element) => element.getAttribute("aria-label"));
         return [copy.textContent ?? "", ...labels, document.title].join("\n");
       });
-      // The sample email is the same in both languages.
-      const latin = text.replaceAll(ar.settings.profile.sampleEmail, "").match(/[A-Za-z]+/g) ?? [];
+      // Email addresses (the sample profile's, and the people on the Team page) are the same in both languages.
+      const latin = text.replace(/\S+@\S+\.\w+/g, "").match(/[A-Za-z]+/g) ?? [];
       expect(latin).toEqual([]);
     });
   }

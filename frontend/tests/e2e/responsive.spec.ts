@@ -1,6 +1,11 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 
+import en from "../../locales/en.json" with { type: "json" };
+import ar from "../../locales/ar.json" with { type: "json" };
+import fr from "../../locales/fr.json" with { type: "json" };
 import { auditLayout, columnsOf, scrollThroughPage, waitForScrollEnd } from "./helpers";
+
+const dictionaries = { en, ar, fr } as const;
 
 /**
  * Full responsiveness suite. Every viewport runs in English (LTR) and Arabic (RTL).
@@ -48,7 +53,7 @@ async function open(page: Page, lang: string) {
   await scrollThroughPage(page); // reveal every scroll-animated element before measuring
 }
 
-for (const lang of ["en", "ar"] as const) {
+for (const lang of ["en", "ar", "fr"] as const) {
   for (const vp of viewports) {
     test.describe(`${lang} @ ${vp.name} ${vp.width}x${vp.height}`, () => {
       test.use({ viewport: { width: vp.width, height: vp.height } });
@@ -84,13 +89,13 @@ for (const lang of ["en", "ar"] as const) {
         await expect(page.getByTestId("desktop-links")).toBeVisible({ visible: desktop });
         await expect(page.getByTestId("mobile-menu-button")).toBeVisible({ visible: !desktop });
         await expect(page.getByTestId("theme-toggle")).toBeVisible();
-        const signIn = header.getByRole("link", { name: lang === "en" ? "Sign in" : "تسجيل الدخول" });
+        const signIn = header.getByRole("link", { name: dictionaries[lang].nav.signIn });
         await expect(signIn).toBeVisible({ visible: vp.width >= MD });
 
-        // Logo sits at the start edge: left in English, right in Arabic.
+        // Logo sits at the start edge: left in English and French, right in Arabic.
         const logo = await header.getByRole("link").first().boundingBox();
-        if (lang === "en") expect(logo!.x).toBeLessThan(vp.width / 2);
-        else expect(logo!.x).toBeGreaterThan(vp.width / 2);
+        if (lang === "ar") expect(logo!.x).toBeGreaterThan(vp.width / 2);
+        else expect(logo!.x).toBeLessThan(vp.width / 2);
       });
 
       test("every section fits and grids use the right number of columns", async ({ page }) => {
@@ -141,7 +146,7 @@ for (const lang of ["en", "ar"] as const) {
           await page.getByTestId("mobile-menu-button").click();
           const menu = page.getByTestId("mobile-menu");
           await expect(menu).toBeVisible();
-          await expect(page.getByRole("dialog")).toHaveAccessibleName(lang === "en" ? "Navigation" : "التنقل");
+          await expect(page.getByRole("dialog")).toHaveAccessibleName(dictionaries[lang].nav.menuTitle);
 
           const box = await menu.boundingBox();
           if (lang === "ar") expect(box!.x).toBeLessThanOrEqual(1);
@@ -178,7 +183,7 @@ for (const name of deviceProfiles) {
   test.describe(`device: ${name}`, () => {
     test.use(profile);
 
-    for (const lang of ["en", "ar"] as const) {
+    for (const lang of ["en", "ar", "fr"] as const) {
       test(`${lang}: fits the screen, menu works by touch, survives rotation`, async ({ page }) => {
         await open(page, lang);
         let audit = await auditLayout(page, { minTarget: 44 });
@@ -205,7 +210,7 @@ for (const name of deviceProfiles) {
 }
 
 test.describe("text resized to 200% (WCAG 1.4.4)", () => {
-  for (const lang of ["en", "ar"] as const) {
+  for (const lang of ["en", "ar", "fr"] as const) {
     test(`${lang} @ 1280px keeps all content on screen`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page, lang);
@@ -236,7 +241,7 @@ test.describe("dark mode does not change the layout", () => {
 });
 
 test.describe("screenshots for visual review", () => {
-  for (const lang of ["en", "ar"] as const) {
+  for (const lang of ["en", "ar", "fr"] as const) {
     for (const theme of ["light", "dark"] as const) {
       for (const width of [375, 768, 1440]) {
         test(`${lang} ${theme} ${width}px`, async ({ page }, info) => {

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ProductsManager } from "@/components/products/products-manager";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { sampleProductData } from "@/lib/sample-products";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/products">): Promise<Metadata> {
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/products">
   return {
     title: getDictionary(lang).products.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/products", ar: "/ar/products" } },
+    alternates: { languages: alternateLanguages("/products") },
   };
 }
 
@@ -37,6 +37,7 @@ export default async function ProductsPage({ params }: PageProps<"/[lang]/produc
         statusWords={dict.stockStatus}
         countForms={dict.dashboard.products}
         sampleLabel={dict.dashboard.sampleData}
+        stockLinkLabel={dict.stock.link}
       />
     </div>
   );

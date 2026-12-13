@@ -40,9 +40,10 @@ export function Navbar({ dict, lang }: NavbarProps) {
         <ul className="hidden items-center gap-1 lg:flex" data-testid="desktop-links">
           {sectionLinks.map((link) => (
             <li key={link.href}>
+              {/* A little tighter from 1024px to 1279px, so longer words (French) keep the bar on one row. */}
               <Link
                 href={link.href}
-                className="rounded-md px-3 py-2 text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="rounded-md px-2 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground xl:px-3 xl:text-[15px]"
               >
                 {link.label}
               </Link>
@@ -51,7 +52,7 @@ export function Navbar({ dict, lang }: NavbarProps) {
         </ul>
 
         <div className="flex items-center gap-1">
-          <LanguageSwitcher lang={lang} label={text.switchLanguage} className="hidden md:inline-flex" />
+          <LanguageSwitcher lang={lang} label={text.switchLanguage} flagOnly className="hidden md:inline-flex" />
           <ThemeToggle label={text.toggleTheme} />
 
           <div className="ms-2 hidden items-center gap-2 md:flex">

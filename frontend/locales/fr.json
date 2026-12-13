@@ -1,0 +1,1177 @@
+{
+  "meta": {
+    "title": "Daftr | Gestion de stock simple pour les petits commerces",
+    "description": "Daftr remplace les cahiers et les tableurs par une application de stock simple et abordable pour les cafés, les supérettes et les snacks."
+  },
+  "brand": "Daftr",
+  "nav": {
+    "features": "Fonctionnalités",
+    "howItWorks": "Fonctionnement",
+    "pricing": "Tarifs",
+    "about": "À propos",
+    "contact": "Contact",
+    "signIn": "Connexion",
+    "signUp": "Commencer",
+    "openMenu": "Ouvrir le menu",
+    "menuTitle": "Navigation",
+    "toggleTheme": "Passer du mode clair au mode sombre",
+    "switchLanguage": "Changer de langue",
+    "primaryNav": "Principale"
+  },
+  "hero": {
+    "badge": "Gestion de stock pour les petits commerces",
+    "titleLead": "Gérez votre stock avec clarté,",
+    "titleAccent": "pas avec un cahier.",
+    "subtitle": "Daftr offre aux cafés, aux supérettes et aux snacks un moyen simple et abordable de suivre leur stock. Pas de logiciel compliqué, pas de licence chère, pas de formation.",
+    "primaryCta": "Créer un compte gratuit",
+    "secondaryCta": "Voir les tarifs",
+    "highlights": ["Offre gratuite disponible", "Fonctionne sur tout téléphone", "Prêt en quelques minutes"],
+    "preview": {
+      "url": "app.daftr.com/dashboard",
+      "shopName": "Café du Coin",
+      "search": "Rechercher des produits",
+      "menu": ["Tableau de bord", "Produits", "Importer", "Réglages"],
+      "stockValue": "Valeur du stock",
+      "products": "Produits",
+      "lowStock": "Stock bas",
+      "stockValueAmount": "$12,480",
+      "stockValueChange": "+4,2 % ce mois-ci",
+      "productsChange": "12 ajoutés cette semaine",
+      "lowStockChange": "À recommander",
+      "salesTitle": "Unités vendues, 7 derniers jours",
+      "days": ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
+      "topProductsTitle": "Meilleures ventes",
+      "sold": "vendus",
+      "items": ["Café en grains 1 kg", "Lait entier 1 L", "Croissant au beurre", "Eau en bouteille"],
+      "lowStockTitle": "Bientôt épuisés",
+      "lowStockItems": ["Gobelets en carton", "Lait d'avoine 1 L", "Sachets de sucre"],
+      "left": "restants"
+    }
+  },
+  "trust": {
+    "title": "Conçu pour les commerces qui font vivre les quartiers",
+    "businesses": ["Cafés", "Supérettes", "Snacks", "Boulangeries", "Kiosques", "Épiceries de quartier"]
+  },
+  "features": {
+    "eyebrow": "Fonctionnalités",
+    "title": "Tout ce dont un petit commerce a besoin. Rien de plus.",
+    "description": "Quatre outils ciblés qui remplacent le cahier derrière le comptoir, pensés pour être compris en quelques minutes.",
+    "items": [
+      {
+        "title": "Un compte privé pour votre commerce",
+        "description": "Inscrivez-vous en une minute et obtenez un espace sécurisé. Seuls vous et les personnes que vous invitez voient votre stock."
+      },
+      {
+        "title": "Importer depuis un cahier ou Excel",
+        "description": "Reprenez votre stock existant depuis un cahier ou une feuille Excel, sans repartir de zéro."
+      },
+      {
+        "title": "Gérer chaque produit",
+        "description": "Ajoutez, modifiez, supprimez et recherchez des produits en quelques secondes, depuis un téléphone au comptoir ou un vieil ordinateur au bureau."
+      },
+      {
+        "title": "Un tableau de bord qui a du sens",
+        "description": "Voyez d'un coup d'œil la valeur du stock, les produits presque épuisés et les meilleures ventes, pour toujours savoir quoi recommander."
+      }
+    ]
+  },
+  "howItWorks": {
+    "eyebrow": "Comment ça marche",
+    "title": "Du cahier au tableau de bord en trois étapes.",
+    "description": "Pas de consultant ni d'installation. Daftr fonctionne dans votre navigateur.",
+    "stepLabel": "Étape",
+    "steps": [
+      {
+        "title": "Créez votre compte",
+        "description": "Inscrivez-vous avec votre e-mail et donnez un nom à votre commerce. Cela prend moins d'une minute."
+      },
+      {
+        "title": "Ajoutez votre stock",
+        "description": "Importez votre feuille Excel ou saisissez les produits de votre cahier. Nous vous guidons."
+      },
+      {
+        "title": "Suivez et développez",
+        "description": "Mettez à jour le stock au fil des ventes et utilisez votre tableau de bord pour mieux acheter."
+      }
+    ]
+  },
+  "pricing": {
+    "eyebrow": "Tarifs",
+    "title": "Des tarifs simples pour les petits budgets.",
+    "description": "Commencez gratuitement et passez à une offre supérieure seulement quand votre commerce en a besoin. Pas de frais d'installation ni de long contrat.",
+    "popular": "Le plus choisi",
+    "plans": [
+      {
+        "name": "Starter",
+        "price": "$0",
+        "period": "pour toujours",
+        "description": "Pour une boutique qui abandonne le papier.",
+        "cta": "Commencer gratuitement",
+        "features": ["Jusqu'à 100 produits", "1 utilisateur", "Import depuis Excel", "Tableau de bord de base"]
+      },
+      {
+        "name": "Business",
+        "price": "$9",
+        "period": "par mois",
+        "description": "Pour les commerces en croissance qui veulent une vue complète.",
+        "cta": "Essai gratuit de 14 jours",
+        "features": ["Produits illimités", "Jusqu'à 3 utilisateurs", "Import depuis Excel ou papier", "Tableau de bord complet et valeur du stock", "Alertes de stock bas"]
+      },
+      {
+        "name": "Plus",
+        "price": "$19",
+        "period": "par mois",
+        "description": "Pour les propriétaires de plusieurs points de vente.",
+        "cta": "Choisir Plus",
+        "features": ["Tout le contenu de Business", "Jusqu'à 3 points de vente", "Utilisateurs illimités", "Assistance prioritaire"]
+      }
+    ]
+  },
+  "about": {
+    "eyebrow": "À propos de nous",
+    "title": "Fait pour la boutique du coin.",
+    "paragraphs": ["Beaucoup de petits commerces suivent encore leur stock dans un cahier ou un tableur. Les logiciels pour grandes entreprises existent, mais ils sont trop chers et trop compliqués pour un café ou une supérette.", "Nous avons créé Daftr pour combler ce manque : les avantages de la gestion de stock numérique, sans le coût, l'installation ni l'apprentissage."],
+    "values": [
+      {
+        "title": "Facile à utiliser",
+        "description": "Si vous savez utiliser un téléphone, vous savez utiliser Daftr."
+      },
+      {
+        "title": "Abordable",
+        "description": "Des prix pensés pour les petites boutiques, pas pour les grandes entreprises."
+      },
+      {
+        "title": "Adapté au mobile",
+        "description": "Consultez le stock depuis le comptoir ou en déplacement."
+      },
+      {
+        "title": "Léger",
+        "description": "Rapide sur les vieux ordinateurs et les connexions lentes."
+      }
+    ],
+    "comparison": {
+      "title": "Daftr face aux autres solutions",
+      "feature": "Fonction",
+      "columns": ["Cahier", "Excel", "Logiciel d'entreprise", "Daftr"],
+      "rows": ["Abordable", "Facile à apprendre", "Fonctionne sur téléphone", "Totaux de stock automatiques", "Alertes de stock bas"],
+      "yes": "Oui",
+      "no": "Non"
+    }
+  },
+  "contact": {
+    "eyebrow": "Contactez-nous",
+    "title": "Des questions ? Nous sommes là pour vous aider.",
+    "description": "Vous ne savez pas si Daftr convient à votre commerce, ou vous avez besoin d'aide pour transférer votre stock ? Envoyez-nous un message et une vraie personne vous répondra.",
+    "details": {
+      "email": {
+        "label": "E-mail",
+        "value": "hello@daftr.app"
+      },
+      "phone": {
+        "label": "Téléphone",
+        "value": "+961 00 000 000"
+      },
+      "location": {
+        "label": "Adresse",
+        "value": "Beyrouth, Liban"
+      },
+      "hours": {
+        "label": "Délai de réponse",
+        "value": "En général sous un jour ouvré"
+      }
+    },
+    "form": {
+      "title": "Envoyez-nous un message",
+      "name": "Nom complet",
+      "namePlaceholder": "Votre nom",
+      "email": "E-mail",
+      "emailPlaceholder": "you@example.com",
+      "business": "Type de commerce",
+      "businessPlaceholder": "Café, supérette, snack",
+      "message": "Message",
+      "messagePlaceholder": "Parlez-nous de votre commerce et de la façon dont vous suivez votre stock aujourd'hui.",
+      "submit": "Envoyer le message"
+    }
+  },
+  "footer": {
+    "ctaTitle": "Fermez le cahier. Ouvrez Daftr.",
+    "ctaDescription": "Créez votre compte gratuit dès aujourd'hui et voyez tout votre stock au même endroit.",
+    "ctaPrimary": "Essai gratuit",
+    "ctaSecondary": "Nous contacter",
+    "tagline": "Une gestion de stock simple et abordable pour les cafés, les supérettes et les snacks.",
+    "columns": {
+      "product": "Produit",
+      "company": "Entreprise",
+      "account": "Compte"
+    },
+    "links": {
+      "dashboard": "Tableau de bord",
+      "privacy": "Politique de confidentialité",
+      "terms": "Conditions d'utilisation"
+    },
+    "copyright": "© 2026 Daftr. Tous droits réservés.",
+    "madeFor": "Conçu pour les petits commerces"
+  },
+  "auth": {
+    "fields": {
+      "emailLabel": "E-mail",
+      "emailPlaceholder": "you@yourshop.com",
+      "passwordLabel": "Mot de passe",
+      "showPassword": "Afficher",
+      "hidePassword": "Masquer"
+    },
+    "errors": {
+      "emailRequired": "Saisissez votre e-mail.",
+      "emailInvalid": "Vérifiez votre e-mail. Il doit ressembler à name@example.com.",
+      "passwordRequired": "Saisissez votre mot de passe.",
+      "passwordTooShort": "Utilisez au moins 8 caractères.",
+      "businessNameRequired": "Saisissez le nom de votre commerce.",
+      "codeIncomplete": "Saisissez les 6 chiffres.",
+      "requestFailed": "Nous n'avons pas pu traiter votre demande. Veuillez réessayer."
+    },
+    "login": {
+      "metaTitle": "Connexion | Daftr",
+      "heading": "Bon retour",
+      "subheading": "Connectez-vous pour voir ce qui est en stock.",
+      "passwordPlaceholder": "Votre mot de passe",
+      "submit": "Se connecter",
+      "forgotPassword": "Mot de passe oublié ?",
+      "signupPrompt": "Nouveau sur Daftr ?",
+      "signupLink": "Créer le compte de votre commerce"
+    },
+    "signup": {
+      "metaTitle": "Créer un compte | Daftr",
+      "heading": "Créez votre boutique",
+      "subheading": "Cela prend environ une minute.",
+      "businessNameLabel": "Nom du commerce",
+      "businessNameHint": "Le nom que vos clients connaissent.",
+      "businessNamePlaceholder": "Buzzy Beans",
+      "passwordHint": "Au moins 8 caractères.",
+      "submit": "Créer le compte",
+      "loginPrompt": "Vous avez déjà un compte ?",
+      "loginLink": "Se connecter"
+    },
+    "resetPassword": {
+      "metaTitle": "Réinitialiser le mot de passe | Daftr",
+      "heading": "Réinitialisez votre mot de passe",
+      "subheading": "Saisissez votre e-mail et nous vous enverrons un lien pour en choisir un nouveau.",
+      "submit": "Envoyer le lien",
+      "backToLogin": "Retour à la connexion"
+    },
+    "verifyEmail": {
+      "metaTitle": "Vérifier l'e-mail | Daftr",
+      "heading": "Consultez vos e-mails",
+      "subheading": "Saisissez le code à 6 chiffres envoyé à votre adresse e-mail.",
+      "codeLabel": "Code de vérification",
+      "digitLabels": ["Chiffre 1 sur 6", "Chiffre 2 sur 6", "Chiffre 3 sur 6", "Chiffre 4 sur 6", "Chiffre 5 sur 6", "Chiffre 6 sur 6"],
+      "submit": "Vérifier l'e-mail",
+      "resendPrompt": "Pas d'e-mail ? Regardez dans vos spams.",
+      "resendButton": "Envoyer un nouveau code"
+    }
+  },
+  "appNav": {
+    "label": "Principale",
+    "home": "Accueil",
+    "categories": "Catégories",
+    "products": "Produits",
+    "sales": "Ventes",
+    "account": "Compte",
+    "sampleShopName": "Buzzy Beans"
+  },
+  "settings": {
+    "invitations": {
+      "title": "Invitations",
+      "description": "Invitez des personnes et envoyez-leur un lien pour rejoindre"
+    },
+    "metaTitle": "Réglages | Daftr",
+    "heading": "Réglages",
+    "back": "Retour aux réglages",
+    "team": {
+      "title": "Équipe",
+      "description": "Personnes, invitations et rôles"
+    },
+    "profile": {
+      "title": "Votre profil",
+      "description": "Votre nom et votre e-mail",
+      "metaTitle": "Votre profil | Daftr",
+      "nameLabel": "Votre nom",
+      "nameHint": "Les personnes avec qui vous travaillez voient ce nom.",
+      "nameRequired": "Saisissez votre nom.",
+      "emailLabel": "E-mail",
+      "emailHint": "Vous vous connectez avec cet e-mail.",
+      "save": "Enregistrer",
+      "sampleName": "Rana Haddad",
+      "sampleEmail": "rana@buzzybeans.com"
+    },
+    "business": {
+      "title": "Votre commerce",
+      "description": "Nom, description et couleur de marque",
+      "metaTitle": "Votre commerce | Daftr",
+      "nameLabel": "Nom du commerce",
+      "nameHint": "Le nom que vos clients connaissent.",
+      "nameRequired": "Saisissez le nom de votre commerce.",
+      "descriptionLabel": "Description",
+      "optional": "(facultatif)",
+      "descriptionHint": "Ce que vous vendez, en une ou deux phrases.",
+      "colourLabel": "Couleur de marque",
+      "colourHint": "Colore vos boutons principaux et vos liens. Chacune reste lisible en mode clair et sombre.",
+      "colours": {
+        "teal": "Sarcelle",
+        "blue": "Bleu",
+        "purple": "Violet"
+      },
+      "readOnlyTitle": "Vous ne pouvez pas modifier ces informations",
+      "readOnlyLine": "Demandez au propriétaire du commerce si quelque chose doit être mis à jour.",
+      "save": "Enregistrer",
+      "sampleDescription": "Café, jus frais et viennoiseries."
+    }
+  },
+  "stockStatus": {
+    "healthy": "En stock",
+    "low": "Stock bas",
+    "out": "Rupture",
+    "expired": "Périmé"
+  },
+  "dashboard": {
+    "metaTitle": "Accueil | Daftr",
+    "heading": "Votre boutique aujourd'hui",
+    "sampleData": "Données d'exemple",
+    "products": {
+      "zero": "{n} produit",
+      "one": "{n} produit",
+      "two": "{n} produits",
+      "few": "{n} produits",
+      "many": "{n} produits",
+      "other": "{n} produits"
+    },
+    "days": {
+      "zero": "{n} jour",
+      "one": "{n} jour",
+      "two": "{n} jours",
+      "few": "{n} jours",
+      "many": "{n} jours",
+      "other": "{n} jours"
+    },
+    "stockValue": {
+      "label": "Valeur totale du stock",
+      "note": "Sur {products}, au {time}",
+      "link": "Voir les produits"
+    },
+    "sold": {
+      "label": "Vendu cette semaine",
+      "note": "7 derniers jours, au {time}",
+      "link": "Voir les ventes"
+    },
+    "lowCount": {
+      "label": "Produits presque épuisés",
+      "note": "À recommander, au {time}",
+      "link": "Voir lesquels"
+    },
+    "runningLow": {
+      "title": "Bientôt épuisés",
+      "left": "Reste {qty}, recommander à {level}",
+      "emptyTitle": "Rien n'est bientôt épuisé",
+      "emptyLine": "Chaque produit est au-dessus de son seuil de réapprovisionnement."
+    },
+    "daysLeft": {
+      "title": "Quand chaque produit sera-t-il épuisé ?",
+      "summary": "D'après les ventes des 7 derniers jours, au {time}. {product} sera épuisé en premier ({days}).",
+      "axis": "Jours",
+      "valueHeader": "Jours restants",
+      "emptyTitle": "Pas encore de ventes",
+      "emptyLine": "Ce graphique se remplit après une semaine de ventes."
+    },
+    "topSellers": {
+      "title": "Qu'est-ce qui s'est le mieux vendu cette semaine ?",
+      "summary": "Ventes des 7 derniers jours, au {time}. {product} s'est le plus vendu ({amount}).",
+      "axis": "Ventes",
+      "valueHeader": "Ventes",
+      "emptyTitle": "Pas encore de ventes",
+      "emptyLine": "Vos meilleures ventes apparaissent ici après vos premières ventes."
+    },
+    "profit": {
+      "label": "Bénéfice cette semaine",
+      "note": "Ventes moins le coût des produits, 7 derniers jours, au {time}",
+      "link": "Voir les ventes"
+    },
+    "daily": {
+      "title": "Combien avez-vous vendu chaque jour ?",
+      "summary": "7 derniers jours, au {time}. Votre meilleur jour était {day} ({amount}).",
+      "axis": "Ventes",
+      "emptyTitle": "Pas encore de ventes",
+      "emptyLine": "Les ventes de chaque jour apparaissent ici après vos premières ventes."
+    },
+    "categories": {
+      "title": "Quelles catégories rapportent le plus ?",
+      "summary": "Ventes des 7 derniers jours, au {time}. {category} a rapporté le plus ({amount}).",
+      "axis": "Ventes",
+      "emptyTitle": "Pas encore de ventes",
+      "emptyLine": "Vos catégories apparaissent ici après vos premières ventes."
+    },
+    "recent": {
+      "title": "Ventes récentes",
+      "link": "Voir toutes les ventes",
+      "emptyTitle": "Pas encore de ventes",
+      "emptyLine": "Les ventes que vous enregistrez apparaissent ici."
+    },
+    "dayHeader": "Jour",
+    "categoryHeader": "Catégorie",
+    "productHeader": "Produit",
+    "showTable": "Afficher sous forme de tableau",
+    "sampleProducts": {
+      "espresso": "Café en grains 1 kg",
+      "croissant": "Croissant au beurre",
+      "milk": "Lait entier 1 L",
+      "water": "Eau en bouteille",
+      "oatMilk": "Lait d'avoine 1 L",
+      "chocolate": "Barre de chocolat",
+      "juice": "Jus d'orange 1 L",
+      "syrup": "Sirop de vanille"
+    }
+  },
+  "products": {
+    "metaTitle": "Produits | Daftr",
+    "heading": "Produits",
+    "subheading": "Tout ce qui est sur vos étagères, et ce qu'il en reste.",
+    "add": "Ajouter un produit",
+    "listTitle": "Vos produits",
+    "searchLabel": "Rechercher des produits",
+    "searchPlaceholder": "Nom du produit ou code-barres",
+    "scanner": {
+      "button": "Scanner le code-barres",
+      "searchButton": "Scanner un code-barres pour rechercher",
+      "title": "Scanner un code-barres",
+      "line": "Pointez la caméra vers le code-barres et tenez-la immobile.",
+      "starting": "Démarrage de la caméra…",
+      "denied": "Daftr ne peut pas utiliser la caméra. Autorisez l'accès à la caméra dans les réglages de votre navigateur, ou saisissez le code.",
+      "noCamera": "Aucune caméra trouvée. Saisissez le code.",
+      "failed": "La caméra n'a pas pu démarrer. Fermez les autres applications qui l'utilisent, ou saisissez le code.",
+      "cancel": "Annuler",
+      "generate": "Créer un code-barres pour ce produit"
+    },
+    "labels": {
+      "buttonLabel": "Imprimer des étiquettes code-barres pour {product}",
+      "title": "Imprimer des étiquettes code-barres",
+      "line": "Collez-les sur le produit ou son étagère, puis scannez-les comme n'importe quel code-barres.",
+      "preview": "Aperçu de l'étiquette",
+      "copiesLabel": "Nombre d'étiquettes",
+      "sizeLabel": "Taille des étiquettes",
+      "sizes": {
+        "label": "Étiquettes de 40 × 30 mm",
+        "sheet": "Feuille A4, 24 étiquettes"
+      },
+      "print": "Imprimer",
+      "cancel": "Annuler",
+      "copiesInvalid": "Utilisez un nombre entier de 1 à 100."
+    },
+    "categoryFilterLabel": "Catégorie",
+    "allCategories": "Toutes les catégories",
+    "noCategory": "Sans catégorie",
+    "categories": {
+      "metaTitle": "Catégories | Daftr",
+      "heading": "Catégories",
+      "subheading": "Vos groupes de produits, et le nombre de produits dans chacun.",
+      "listTitle": "Vos catégories",
+      "add": "Ajouter une catégorie",
+      "addLine": "Nommez un groupe pour vos produits, comme Boissons.",
+      "renameTitle": "Renommer {category}",
+      "renameLine": "Ses produits suivent.",
+      "nameLabel": "Nom de la catégorie",
+      "namePlaceholder": "Surgelés",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "renameLabel": "Renommer {category}",
+      "deleteLabel": "Supprimer {category}",
+      "viewProducts": "Voir les produits",
+      "selectLabel": "Sélectionner {category}",
+      "selectAll": "Tout sélectionner sur cette page",
+      "selected": "{n} sélectionné(s)",
+      "clearSelection": "Effacer",
+      "deleteSelected": "Supprimer la sélection",
+      "deleteTitle": "Supprimer {category} ?",
+      "deleteTitleMany": "Supprimer {categories} ?",
+      "unused": "Aucun produit ne l'utilise.",
+      "unusedMany": "Aucun produit ne les utilise.",
+      "used": "Ses produits restent, sans catégorie : {products}.",
+      "usedMany": "Leurs produits restent, sans catégorie : {products}.",
+      "confirmDelete": "Supprimer la catégorie",
+      "confirmDeleteMany": "Supprimer les catégories",
+      "added": "{category} ajoutée.",
+      "renamed": "{old} s'appelle maintenant {category}.",
+      "deleted": "{category} supprimée.",
+      "deletedMany": "{categories} supprimées.",
+      "count": {
+        "zero": "{n} catégorie",
+        "one": "{n} catégorie",
+        "two": "{n} catégories",
+        "few": "{n} catégories",
+        "many": "{n} catégories",
+        "other": "{n} catégories"
+      },
+      "empty": {
+        "title": "Pas encore de catégorie",
+        "line": "Ajoutez votre première catégorie pour regrouper vos produits."
+      },
+      "errors": {
+        "required": "Saisissez un nom de catégorie.",
+        "tooLong": "Utilisez 60 caractères au maximum.",
+        "taken": "Cette catégorie existe déjà : {category}. Choisissez un autre nom.",
+        "notFound": "Cette catégorie a été supprimée entre-temps. La liste est maintenant à jour.",
+        "failed": "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez."
+      }
+    },
+    "columns": {
+      "product": "Produit",
+      "inStock": "En stock",
+      "reorderAt": "Seuil",
+      "price": "Prix",
+      "status": "État",
+      "actions": "Actions"
+    },
+    "editButton": "Modifier",
+    "deleteButton": "Supprimer",
+    "editLabel": "Modifier {product}",
+    "deleteLabel": "Supprimer {product}",
+    "selectLabel": "Sélectionner {product}",
+    "selectAll": "Tout sélectionner sur cette page",
+    "selected": "{n} sélectionné(s)",
+    "clearSelection": "Effacer",
+    "deleteSelected": "Supprimer la sélection",
+    "expires": "Expire le {date}",
+    "expired": "Expiré le {date}",
+    "units": {
+      "pcs": {
+        "label": "Pièces (pcs)",
+        "amount": {
+          "zero": "{n} pc",
+          "one": "{n} pc",
+          "two": "{n} pcs",
+          "few": "{n} pcs",
+          "many": "{n} pcs",
+          "other": "{n} pcs"
+        }
+      },
+      "packs": {
+        "label": "Paquets",
+        "amount": {
+          "zero": "{n} paquet",
+          "one": "{n} paquet",
+          "two": "{n} paquets",
+          "few": "{n} paquets",
+          "many": "{n} paquets",
+          "other": "{n} paquets"
+        }
+      },
+      "boxes": {
+        "label": "Boîtes",
+        "amount": {
+          "zero": "{n} boîte",
+          "one": "{n} boîte",
+          "two": "{n} boîtes",
+          "few": "{n} boîtes",
+          "many": "{n} boîtes",
+          "other": "{n} boîtes"
+        }
+      },
+      "kg": {
+        "label": "Kilogrammes (kg)",
+        "amount": {
+          "zero": "{n} kg",
+          "one": "{n} kg",
+          "two": "{n} kg",
+          "few": "{n} kg",
+          "many": "{n} kg",
+          "other": "{n} kg"
+        }
+      },
+      "litres": {
+        "label": "Litres (L)",
+        "amount": {
+          "zero": "{n} L",
+          "one": "{n} L",
+          "two": "{n} L",
+          "few": "{n} L",
+          "many": "{n} L",
+          "other": "{n} L"
+        }
+      }
+    },
+    "empty": {
+      "title": "Pas encore de produit",
+      "line": "Ajoutez votre premier produit pour commencer à suivre vos étagères."
+    },
+    "noMatch": {
+      "title": "Aucun produit ne correspond à « {query} »",
+      "line": "Vérifiez l'orthographe ou essayez un mot plus court.",
+      "button": "Effacer la recherche"
+    },
+    "noneInCategory": {
+      "title": "Aucun produit dans {category}",
+      "line": "Choisissez une autre catégorie, ou ajoutez un produit à celle-ci.",
+      "button": "Afficher toutes les catégories"
+    },
+    "form": {
+      "addTitle": "Ajouter un produit",
+      "editTitle": "Modifier le produit",
+      "addLine": "Indiquez ce que vous avez en rayon maintenant.",
+      "editLine": "Modifiez les détails, puis enregistrez.",
+      "nameLabel": "Nom du produit",
+      "namePlaceholder": "Lait d'avoine 1 L",
+      "skuLabel": "Code-barres ou référence (facultatif)",
+      "skuPlaceholder": "Scannez ou saisissez le code",
+      "skuHint": "Pas de code-barres ? Créez-en un avec la baguette.",
+      "categoryLabel": "Catégorie",
+      "categoryPlaceholder": "Choisissez une catégorie",
+      "quantityLabel": "En stock",
+      "unitLabel": "Compté en",
+      "reorderLabel": "Seuil d'alerte (facultatif)",
+      "reorderHint": "Affiche Stock bas à ce niveau ou en dessous.",
+      "expiryLabel": "Date de péremption (facultative)",
+      "costLabel": "Coût unitaire ($)",
+      "priceLabel": "Prix unitaire ($)",
+      "submitAdd": "Ajouter",
+      "submitEdit": "Enregistrer",
+      "cancel": "Annuler",
+      "errors": {
+        "nameRequired": "Saisissez le nom du produit.",
+        "nameTaken": "Vous avez déjà un produit appelé {product}.",
+        "skuTooLong": "Utilisez 64 caractères au maximum.",
+        "skuTaken": "Un autre produit utilise déjà ce code-barres ou cette référence.",
+        "categoryRequired": "Choisissez une catégorie.",
+        "quantityRequired": "Indiquez la quantité que vous avez.",
+        "amountInvalid": "Utilisez un nombre supérieur ou égal à 0, comme 12 ou 2.5.",
+        "wholeNumber": "Utilisez un nombre entier, comme 12.",
+        "tooManyDecimals": "Utilisez au maximum 3 décimales, comme 2.125.",
+        "dateInvalid": "Saisissez une date valide, ou laissez vide.",
+        "priceRequired": "Saisissez un prix.",
+        "priceInvalid": "Utilisez un prix supérieur ou égal à 0, comme 2.50.",
+        "tooBig": "Ce nombre est trop grand. Vérifiez-le et réessayez.",
+        "nameTooLong": "Utilisez 200 caractères au maximum.",
+        "categoryGone": "Cette catégorie a été supprimée. Choisissez-en une autre."
+      },
+      "categoryHint": "Il en manque une ? Ajoutez-la sur la page Catégories."
+    },
+    "deleteDialog": {
+      "title": "Supprimer {product} ?",
+      "line": "Le produit et son stock seront retirés de Daftr. Cette action est définitive.",
+      "confirm": "Supprimer le produit",
+      "cancel": "Annuler",
+      "titleMany": "Supprimer {products} ?",
+      "lineMany": "Ces produits et leur stock seront retirés de Daftr. Cette action est définitive.",
+      "confirmMany": "Supprimer les produits"
+    },
+    "close": "Fermer",
+    "messages": {
+      "added": "{product} ajouté.",
+      "saved": "Modifications de {product} enregistrées.",
+      "deleted": "{product} supprimé.",
+      "deletedMany": "{products} supprimés."
+    },
+    "sampleCategories": {
+      "coffee": "Café et thé",
+      "dairy": "Produits laitiers",
+      "bakery": "Boulangerie",
+      "drinks": "Boissons",
+      "snacks": "En-cas",
+      "other": "Autres"
+    },
+    "sampleProducts": {
+      "greenTea": "Thé vert en sachets (25)",
+      "blackTea": "Thé noir 500 g",
+      "groundCoffee": "Café moulu 250 g",
+      "sugar": "Sucre blanc 1 kg",
+      "cups": "Gobelets en carton (50)",
+      "napkins": "Serviettes (100)",
+      "muffin": "Muffin aux myrtilles",
+      "bagel": "Bagel au sésame",
+      "bread": "Pain de mie",
+      "halloumi": "Fromage halloumi 250 g",
+      "yogurt": "Yaourt nature 500 g",
+      "labneh": "Labneh 400 g",
+      "butter": "Beurre 200 g",
+      "cola": "Cola en canette 33 cl",
+      "lemonade": "Limonade 1 L",
+      "sparkling": "Eau gazeuse 50 cl",
+      "icedTea": "Thé glacé 50 cl",
+      "energy": "Boisson énergisante 25 cl",
+      "chips": "Chips salées 45 g",
+      "cookies": "Cookies aux pépites de chocolat",
+      "nuts": "Fruits secs mélangés 200 g",
+      "crackers": "Crackers au fromage",
+      "gum": "Chewing-gum à la menthe",
+      "honey": "Pot de miel 350 g",
+      "lids": "Couvercles de gobelet (50)",
+      "flour": "Farine",
+      "olives": "Olives vertes"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "pageOf": "Page {page} sur {pages}",
+      "range": "{from}–{to} sur {products}"
+    }
+  },
+  "sales": {
+    "metaTitle": "Ventes | Daftr",
+    "heading": "Ventes",
+    "subheading": "Tout ce que vous avez vendu, du plus récent au plus ancien.",
+    "record": "Enregistrer une vente",
+    "listTitle": "Vos ventes",
+    "searchLabel": "Rechercher des ventes",
+    "searchPlaceholder": "Nom du produit",
+    "dayFilterLabel": "Jour",
+    "allDays": "Tous les jours",
+    "count": {
+      "zero": "{n} vente",
+      "one": "{n} vente",
+      "two": "{n} ventes",
+      "few": "{n} ventes",
+      "many": "{n} ventes",
+      "other": "{n} ventes"
+    },
+    "columns": {
+      "time": "Heure",
+      "products": "Produits",
+      "total": "Total",
+      "status": "État",
+      "actions": "Actions"
+    },
+    "item": "{product} ({quantity})",
+    "completed": "Terminée",
+    "cancelled": "Annulée",
+    "reason": "Motif : {reason}",
+    "cancelButton": "Annuler la vente",
+    "cancelLabel": "Annuler la vente de {time}",
+    "unknownProduct": "Produit supprimé",
+    "empty": {
+      "title": "Pas encore de vente",
+      "line": "Enregistrez votre première vente pour la voir ici."
+    },
+    "noMatch": {
+      "title": "Aucune vente ne contient « {query} »",
+      "line": "Vérifiez l'orthographe ou essayez un mot plus court.",
+      "button": "Effacer la recherche"
+    },
+    "checkout": {
+      "metaTitle": "Nouvelle vente | Daftr",
+      "back": "Retour aux ventes",
+      "heading": "Nouvelle vente",
+      "subheading": "Scannez chaque produit ou recherchez-le par son nom. Les prix viennent de vos produits.",
+      "finderLabel": "Scanner ou rechercher un produit",
+      "finderPlaceholder": "Code-barres ou nom du produit",
+      "finderHint": "Les lecteurs de code-barres écrivent directement dans ce champ.",
+      "matchesLabel": "Produits correspondants",
+      "noMatches": "Aucun produit ne correspond à « {query} ».",
+      "inStock": "En stock : {quantity}",
+      "added": "{product} ajouté. Quantité : {quantity}.",
+      "listTitle": "Cette vente",
+      "columns": {
+        "product": "Produit",
+        "quantity": "Quantité",
+        "price": "Prix unitaire ($)",
+        "amount": "Montant"
+      },
+      "quantityLabel": "Quantité de {product}",
+      "priceLabel": "Prix unitaire de {product} ($)",
+      "decrease": "Diminuer la quantité de {product}",
+      "increase": "Augmenter la quantité de {product}",
+      "remove": "Retirer {product} de la vente",
+      "empty": {
+        "title": "Pas encore de produit",
+        "line": "Scannez un code-barres ou recherchez ci-dessus pour ajouter le premier produit."
+      },
+      "timeNow": "Heure de la vente : maintenant",
+      "changeTime": "Changer l'heure",
+      "timeLabel": "Heure de la vente",
+      "timeHint": "Pour une vente que vous notez après coup.",
+      "useNow": "Utiliser l'heure actuelle",
+      "totalLabel": "Total",
+      "productCount": {
+        "zero": "{n} produit",
+        "one": "{n} produit",
+        "two": "{n} produits",
+        "few": "{n} produits",
+        "many": "{n} produits",
+        "other": "{n} produits"
+      },
+      "submit": "Enregistrer la vente",
+      "errors": {
+        "saleEmpty": "Ajoutez au moins un produit : scannez son code-barres ou recherchez-le.",
+        "noProduct": "Aucun produit ne correspond à « {query} ». Vérifiez, ou ajoutez d'abord le produit sur la page Produits.",
+        "pickOne": "Plusieurs produits correspondent. Choisissez-en un dans la liste.",
+        "timeRequired": "Saisissez la date et l'heure de la vente.",
+        "timeFuture": "Une vente ne peut pas être dans le futur. Vérifiez la date et l'heure.",
+        "productRequired": "Choisissez un produit.",
+        "quantityRequired": "Indiquez combien ont été vendus.",
+        "quantityInvalid": "Utilisez un nombre supérieur à 0, comme 2 ou 1.5.",
+        "wholeNumber": "Utilisez un nombre entier, comme 2.",
+        "priceRequired": "Saisissez un prix.",
+        "priceInvalid": "Utilisez un prix supérieur ou égal à 0, comme 2.50.",
+        "tooBig": "Ce nombre est trop grand. Vérifiez-le et réessayez."
+      }
+    },
+    "cancelDialog": {
+      "title": "Annuler la vente de {time} ?",
+      "line": "Elle s'élevait à {total}. Ses produits retournent en stock, et la vente reste dans votre liste, marquée Annulée.",
+      "reasonLabel": "Motif (facultatif)",
+      "reasonPlaceholder": "Encaissée par erreur",
+      "keep": "Garder la vente",
+      "confirm": "Annuler la vente"
+    },
+    "close": "Fermer",
+    "messages": {
+      "recorded": "Vente enregistrée : {total}.",
+      "cancelled": "Vente de {time} annulée. Ses produits sont de retour en stock."
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "pageOf": "Page {page} sur {pages}",
+      "range": "{from}–{to} sur {sales}"
+    }
+  },
+  "errorPages": {
+    "notFound": {
+      "metaTitle": "Page introuvable | Daftr",
+      "code": "Erreur 404",
+      "title": "Nous ne trouvons pas cette page",
+      "line": "L'adresse est peut-être mal saisie, ou la page a été déplacée. Vérifiez-la, ou repartez de l'une de ces pages.",
+      "home": "Aller à l'accueil",
+      "dashboard": "Ouvrir votre tableau de bord"
+    },
+    "error": {
+      "metaTitle": "Un problème est survenu | Daftr",
+      "title": "Un problème est survenu",
+      "line": "Cette page a rencontré un problème et n'a pas pu se charger. Réessayez, ou revenez dans quelques minutes.",
+      "retry": "Réessayer",
+      "home": "Aller à l'accueil",
+      "dashboard": "Ouvrir votre tableau de bord",
+      "codeLabel": "Code d'erreur :"
+    },
+    "global": {
+      "title": "Daftr n'a pas pu se charger",
+      "line": "Un problème est survenu à l'ouverture de l'application. Rechargez la page pour réessayer.",
+      "retry": "Recharger la page"
+    }
+  },
+  "stock": {
+    "metaTitle": "Mouvements de stock | Daftr",
+    "heading": "Mouvements de stock",
+    "subheading": "Livraisons, pertes et inventaires. Chacun modifie le stock du produit.",
+    "back": "Retour aux produits",
+    "record": "Enregistrer un mouvement",
+    "historyTitle": "Historique",
+    "searchLabel": "Rechercher par produit",
+    "searchPlaceholder": "Nom du produit ou code-barres",
+    "typeFilterLabel": "Type",
+    "allTypes": "Tous les mouvements",
+    "types": {
+      "restock": "Livraison",
+      "waste": "Perte",
+      "adjustment": "Correction",
+      "initial": "Premier comptage"
+    },
+    "added": "+{quantity}",
+    "removed": "−{quantity}",
+    "range": "{from}–{to} sur {changes}",
+    "count": {
+      "zero": "{n} mouvement",
+      "one": "{n} mouvement",
+      "two": "{n} mouvements",
+      "few": "{n} mouvements",
+      "many": "{n} mouvements",
+      "other": "{n} mouvements"
+    },
+    "saved": "{product} : le stock est maintenant de {quantity}.",
+    "empty": {
+      "title": "Pas encore de mouvement de stock",
+      "line": "Enregistrez une livraison, une perte ou un inventaire, et il apparaîtra ici."
+    },
+    "noMatch": {
+      "title": "Aucun mouvement ne correspond",
+      "line": "Essayez un autre produit ou un autre type.",
+      "button": "Afficher tous les mouvements"
+    },
+    "form": {
+      "title": "Enregistrer un mouvement de stock",
+      "line": "Une livraison ajoute du stock, une perte en retire, et une correction l'aligne sur ce qui est en rayon.",
+      "productLabel": "Produit",
+      "productPlaceholder": "Choisissez un produit",
+      "kindLabel": "Que s'est-il passé ?",
+      "kinds": {
+        "restock": "Livraison : du stock est arrivé",
+        "waste": "Perte : abîmé, périmé ou perdu",
+        "adjustment": "Correction : j'ai compté le rayon"
+      },
+      "quantityLabels": {
+        "restock": "Quantité reçue",
+        "waste": "Quantité à retirer",
+        "adjustment": "Quantité en rayon maintenant"
+      },
+      "inStock": "En stock maintenant : {quantity}",
+      "after": "Le stock passe de {from} à {to}.",
+      "reasonLabel": "Motif",
+      "optional": "(facultatif)",
+      "reasonPlaceholder": "Livraison hebdomadaire du fournisseur",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "errors": {
+        "productRequired": "Choisissez un produit.",
+        "quantityRequired": "Saisissez une quantité.",
+        "quantityInvalid": "Saisissez un nombre, comme 12 ou 2.5.",
+        "quantityZero": "Saisissez une quantité supérieure à 0.",
+        "quantityWhole": "Ce produit se compte à l'unité. Saisissez un nombre entier.",
+        "quantityDecimals": "Utilisez au maximum 3 décimales.",
+        "quantityTooBig": "Cette quantité est trop grande.",
+        "countUnchanged": "C'est déjà le stock actuel : il n'y a rien à corriger.",
+        "productGone": "Ce produit a été supprimé entre-temps. Choisissez-en un autre.",
+        "failed": "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez."
+      }
+    },
+    "sampleReasons": {
+      "weeklyDelivery": "Livraison hebdomadaire",
+      "expired": "Date de péremption dépassée",
+      "damaged": "Abîmé",
+      "shelfCount": "Inventaire du rayon"
+    },
+    "link": "Mouvements de stock"
+  },
+  "team": {
+    "metaTitle": "Équipe | Daftr",
+    "subheading": "Les personnes qui utilisent Daftr dans votre boutique, et ce que chacune peut faire.",
+    "invite": "Inviter quelqu'un",
+    "people": {
+      "title": "Personnes",
+      "owner": "Propriétaire",
+      "ownerLine": "Peut tout faire",
+      "you": "(vous)",
+      "noRole": "Sans rôle : ne peut encore rien faire",
+      "joined": "Arrivé(e) le {date}",
+      "changeRole": "Changer le rôle de {person}",
+      "remove": "Retirer {person}"
+    },
+    "memberRole": {
+      "title": "Changer le rôle de {person}",
+      "line": "Ce que cette personne peut faire change immédiatement.",
+      "label": "Rôle",
+      "noRole": "Sans rôle (ne peut rien faire)",
+      "save": "Enregistrer",
+      "cancel": "Annuler"
+    },
+    "removeMember": {
+      "title": "Retirer {person} ?",
+      "line": "Cette personne perd immédiatement l'accès à votre boutique et son compte est supprimé. Vous pourrez l'inviter à nouveau plus tard.",
+      "confirm": "Retirer",
+      "cancel": "Annuler"
+    },
+    "invitations": {
+      "metaTitle": "Invitations | Daftr",
+      "subheading": "Invitez des personnes dans votre équipe. Chacune reçoit un lien pour rejoindre, valable 7 jours.",
+      "openCount": {
+        "zero": "{n} invitation en attente",
+        "one": "{n} invitation en attente",
+        "two": "{n} invitations en attente",
+        "few": "{n} invitations en attente",
+        "many": "{n} invitations en attente",
+        "other": "{n} invitations en attente"
+      },
+      "manage": "Gérer les invitations",
+      "newLink": "Créer un nouveau lien pour {person}",
+      "title": "Invitations",
+      "expires": "Lien valable jusqu'au {date}",
+      "expired": "Expirée",
+      "cancel": "Annuler l'invitation de {person}",
+      "empty": {
+        "title": "Aucune invitation en attente",
+        "line": "Invitez quelqu'un pour obtenir un lien à lui envoyer."
+      }
+    },
+    "inviteForm": {
+      "whatsApp": "Envoyer par WhatsApp",
+      "email": "Envoyer par e-mail",
+      "shareText": "Rejoignez {business} sur Daftr : {link}",
+      "emailSubject": "Rejoignez {business} sur Daftr",
+      "title": "Inviter quelqu'un",
+      "line": "Vous obtenez un lien à envoyer par WhatsApp, SMS ou e-mail.",
+      "emailLabel": "Son e-mail",
+      "emailPlaceholder": "name@example.com",
+      "roleLabel": "Rôle",
+      "rolePlaceholder": "Choisissez un rôle",
+      "noRoles": "Ajoutez d'abord un rôle : chaque membre de l'équipe en a besoin d'un.",
+      "create": "Créer le lien",
+      "cancel": "Annuler",
+      "linkTitle": "Envoyez ce lien à {person}",
+      "linkLine": "Il est valable 7 jours. Copiez-le maintenant : pour votre sécurité, il n'est affiché qu'une seule fois.",
+      "linkLabel": "Lien d'invitation",
+      "copy": "Copier le lien",
+      "copied": "Lien copié.",
+      "copyFailed": "Impossible de copier. Sélectionnez le lien et copiez-le vous-même.",
+      "done": "Terminé",
+      "errors": {
+        "email": {
+          "required": "Saisissez son e-mail.",
+          "invalid": "Vérifiez l'e-mail. Il doit ressembler à name@example.com.",
+          "member": "Cette personne fait déjà partie de votre équipe."
+        },
+        "roleRequired": "Choisissez un rôle.",
+        "emailTaken": "Cet e-mail a déjà un compte Daftr.",
+        "roleGone": "Ce rôle a été supprimé entre-temps. Choisissez-en un autre.",
+        "failed": "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez."
+      }
+    },
+    "cancelInvitation": {
+      "title": "Annuler l'invitation de {person} ?",
+      "line": "Le lien cesse de fonctionner. Vous pourrez l'inviter à nouveau plus tard.",
+      "confirm": "Annuler l'invitation",
+      "cancel": "La garder"
+    },
+    "roles": {
+      "title": "Rôles",
+      "add": "Ajouter un rôle",
+      "permissionCount": {
+        "zero": "{n} permission",
+        "one": "{n} permission",
+        "two": "{n} permissions",
+        "few": "{n} permissions",
+        "many": "{n} permissions",
+        "other": "{n} permissions"
+      },
+      "peopleCount": {
+        "zero": "{n} personne",
+        "one": "{n} personne",
+        "two": "{n} personnes",
+        "few": "{n} personnes",
+        "many": "{n} personnes",
+        "other": "{n} personnes"
+      },
+      "summary": "{permissions} · {people}",
+      "edit": "Modifier {role}",
+      "delete": "Supprimer {role}",
+      "inUse": "{role} a encore {people}. Donnez-leur d'abord un autre rôle.",
+      "empty": {
+        "title": "Pas encore de rôle",
+        "line": "Ajoutez un rôle, comme Caissier, avant d'inviter quelqu'un."
+      }
+    },
+    "roleForm": {
+      "addTitle": "Ajouter un rôle",
+      "editTitle": "Modifier {role}",
+      "line": "Choisissez ce que les personnes ayant ce rôle peuvent faire.",
+      "nameLabel": "Nom du rôle",
+      "namePlaceholder": "Caissier",
+      "descriptionLabel": "Description",
+      "optional": "(facultatif)",
+      "descriptionPlaceholder": "Encaisse les ventes au comptoir.",
+      "permissionsLabel": "Ce qu'ils peuvent faire",
+      "save": "Enregistrer le rôle",
+      "cancel": "Annuler",
+      "errors": {
+        "required": "Saisissez un nom de rôle.",
+        "tooLong": "Utilisez 60 caractères au maximum.",
+        "taken": "Un rôle porte déjà ce nom : {role}.",
+        "permissionsRequired": "Choisissez au moins une chose que ce rôle peut faire.",
+        "roleGone": "Ce rôle a été supprimé entre-temps.",
+        "failed": "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez."
+      }
+    },
+    "deleteRole": {
+      "title": "Supprimer {role} ?",
+      "line": "Personne n'a ce rôle actuellement. Les invitations en attente pour ce rôle sont aussi annulées.",
+      "confirm": "Supprimer le rôle",
+      "cancel": "Annuler"
+    },
+    "permissions": {
+      "products.view": {
+        "label": "Voir les produits",
+        "description": "Produits, prix et niveaux de stock"
+      },
+      "products.edit": {
+        "label": "Ajouter et modifier des produits",
+        "description": "Ainsi que les catégories et les codes-barres"
+      },
+      "products.delete": {
+        "label": "Supprimer des produits",
+        "description": "Retirer des produits définitivement"
+      },
+      "stock.adjust": {
+        "label": "Enregistrer des mouvements de stock",
+        "description": "Livraisons, pertes et inventaires"
+      },
+      "sales.create": {
+        "label": "Enregistrer des ventes",
+        "description": "Encaisser les ventes au comptoir"
+      },
+      "sales.void": {
+        "label": "Annuler des ventes",
+        "description": "Annuler une vente et remettre ses articles en stock"
+      },
+      "reports.view": {
+        "label": "Voir les rapports",
+        "description": "Le tableau de bord, la valeur du stock et les totaux des ventes"
+      },
+      "members.manage": {
+        "label": "Gérer l'équipe",
+        "description": "Inviter et retirer des personnes, et changer leurs rôles"
+      },
+      "settings.manage": {
+        "label": "Modifier les réglages",
+        "description": "Informations du commerce et couleur de marque"
+      }
+    },
+    "messages": {
+      "newLink": "Nouveau lien créé pour {person}. L'ancien ne fonctionne plus.",
+      "invited": "Invitation créée pour {person}.",
+      "roleChanged": "{person} est maintenant {role}.",
+      "roleRemoved": "{person} n'a plus de rôle.",
+      "removed": "{person} a été retiré(e) de votre équipe.",
+      "invitationCancelled": "Invitation de {person} annulée.",
+      "roleAdded": "{role} ajouté.",
+      "roleSaved": "Modifications de {role} enregistrées.",
+      "roleDeleted": "{role} supprimé.",
+      "memberGone": "Cette personne a été retirée entre-temps. La liste est maintenant à jour.",
+      "roleGone": "Ce rôle a été supprimé entre-temps. La liste est maintenant à jour.",
+      "failed": "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez."
+    },
+    "sampleRoles": {
+      "cashier": {
+        "name": "Caissier",
+        "description": "Encaisse les ventes au comptoir."
+      },
+      "stockKeeper": {
+        "name": "Magasinier",
+        "description": "Ajoute des produits et enregistre les livraisons et les pertes."
+      },
+      "manager": {
+        "name": "Gérant",
+        "description": "Gère la boutique au quotidien, mais ne peut pas modifier l'équipe ni les réglages."
+      }
+    }
+  },
+  "join": {
+    "metaTitle": "Rejoindre votre équipe | Daftr",
+    "checking": "Vérification de votre invitation…",
+    "heading": "Rejoindre {business}",
+    "line": "Vous êtes invité(e) en tant que {role}. Choisissez un mot de passe pour terminer.",
+    "lineNoRole": "Choisissez un mot de passe pour terminer.",
+    "emailHint": "L'invitation a été envoyée à cet e-mail.",
+    "expires": "Cette invitation est valable jusqu'au {date}.",
+    "submit": "Rejoindre {business}",
+    "ownBusinessPrompt": "Vous voulez plutôt créer votre propre boutique ?",
+    "ownBusinessLink": "Créer un compte commerce",
+    "invalid": {
+      "title": "Cette invitation ne peut pas être utilisée",
+      "line": "Elle a peut-être expiré, été annulée ou déjà utilisée. Demandez un nouveau lien à la personne qui vous a invité(e)."
+    },
+    "missing": {
+      "title": "Ce lien d'invitation est incomplet",
+      "line": "Ouvrez le lien complet depuis votre message, ou demandez-en un nouveau."
+    },
+    "failed": {
+      "title": "Nous n'avons pas pu vérifier votre invitation",
+      "line": "Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer"
+    }
+  }
+}

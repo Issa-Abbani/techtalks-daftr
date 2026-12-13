@@ -1,6 +1,6 @@
 # Daftr frontend
 
-The Daftr homepage, in English and Arabic, with light and dark themes.
+The Daftr homepage, in English, Arabic and French, with light and dark themes.
 
 Built with Next.js (App Router), Tailwind CSS v4 and shadcn/ui. Icons come from lucide-react.
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). You're sent to `/en` or `/ar` depending on your browser's language.
+Open [http://localhost:3000](http://localhost:3000). You're sent to `/en`, `/ar` or `/fr` depending on your browser's language.
 
 Set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` to the Express API base URL, for example:
 
@@ -26,26 +26,33 @@ app/
   [lang]/layout.tsx    <html> and <body>: fonts, language, text direction
   [lang]/page.tsx      the homepage: lists the sections from top to bottom
   [lang]/error.tsx     "Something went wrong" when a page crashes ([lang]/(app)/error.tsx inside the app)
-  global-not-found.tsx the 404 page for any address with no page, in both languages
+  global-not-found.tsx the 404 page for any address with no page, in every language
   global-error.tsx     last resort if the root layout itself fails
   globals.css          colours, fonts and animations (read the comments at the top)
-proxy.ts               sends "/" to "/en" or "/ar"
+proxy.ts               sends "/" to "/en", "/ar" or "/fr", and invite links (/signup?invite=) to the Join page
 locales/
-  en.json, ar.json     every word on the site
+  en.json, ar.json, fr.json   every word on the site
 lib/
   i18n-config.ts       supported languages, right-to-left helper
   i18n.ts              loads the words for a language ("the dictionary")
   motion.ts            helpers for the fade-in animations
   routes.ts            page addresses (log in, sign up), always with the language
   products.ts          products: fields and limits matching the database, status, search, reading typed numbers, form checks
-  products-api.ts      how the Products screen gets and saves data, 10 products per page
+  products-api.ts      how the Products, Categories and Stock pages get and save data, 10 per page
+  stock.ts             stock changes (deliveries, waste, corrections): form checks matching adjust_stock()
+  team.ts, team-api.ts the Team page: permissions, role and invite checks, and how it maps to /api/members, /api/invitations, /api/roles
   barcode.ts           EAN-13 barcodes: check digits, the shop's own codes, the stripes to print
   sample-products.ts   the Products screen's sample shop (the dashboard's, plus more products)
+  sample-stock.ts, sample-team.ts   sample stock history and a sample team
 components/
   home/                one file per part of the homepage (navbar.tsx, hero.tsx, ...)
   app/                 shared parts of the signed-in app: card, status badge, modal, pagination, barcode scanner, select field, ...
   products/            the Products screen (paged list, search, category filter, add/edit/delete modals, barcode labels)
                        and the Categories page (counts per category, 10 to a page, add/rename modal, delete one or several)
+  stock/               the Stock changes page (history, and the "Record a change" form)
+  team/                Settings > Team (people, roles and their permissions) and Settings > Invitations
+                       (invite people, send their link by WhatsApp, email or copy, new links, cancel)
+  flags/               the flags in the language menu (the US for English, Lebanon for Arabic, France for French)
   ui/                  shadcn/ui building blocks (Button, Input, Sheet, ...)
   boot-script.tsx      sets the theme before the page is drawn
 ledger/                the Ledger Clean design system the colours come from
@@ -56,7 +63,7 @@ tests/                 unit tests and browser tests (see "Tests" below)
 
 ### Languages
 
-The language is the first part of the URL (`/en`, `/ar`), which is why the app lives in a folder called `[lang]`. Arabic is written right to left: the layout sets `dir="rtl"` on `<html>`, and the page mirrors automatically as long as components use **start/end** classes instead of left/right:
+The language is the first part of the URL (`/en`, `/ar`, `/fr`), which is why the app lives in a folder called `[lang]`. The language menu (`components/home/language-switcher.tsx`) lists every language with its flag; choosing one opens the same page in that language with a short fade (a View Transition), or instantly for people who asked their device for reduced motion. Arabic is written right to left: the layout sets `dir="rtl"` on `<html>`, and the page mirrors automatically as long as components use **start/end** classes instead of left/right:
 
 | Use | Not |
 | --- | --- |
@@ -89,9 +96,9 @@ People who turned on "reduce motion" on their device, or who have JavaScript off
 
 ## How to...
 
-**Change some text.** Edit it in `locales/en.json` and `locales/ar.json`.
+**Change some text.** Edit it in `locales/en.json`, `locales/ar.json` and `locales/fr.json`.
 
-**Add new text.** Add the same key to both locale files, then read it in the component, e.g. `dict.hero.badge`. If the Arabic file is missing the key, the build fails and tells you.
+**Add new text.** Add the same key to every locale file, then read it in the component, e.g. `dict.hero.badge`. If the Arabic or French file is missing the key, the build fails and tells you.
 
 **Add a section.**
 1. Create `components/home/my-section.tsx` that takes `{ dict }`. Copy `features.tsx` as a starting point.
@@ -120,17 +127,20 @@ npm run test:e2e     # browser tests (uses your installed Google Chrome)
 
 | Test file | What it checks |
 | --- | --- |
-| `tests/unit/translations.test.mts` | Both locale files have the same keys; Arabic is really Arabic; no text typed into components |
+| `tests/unit/translations.test.mts` | Every locale file has the same keys; Arabic is really Arabic; French keeps every placeholder; no text typed into components |
 | `tests/unit/ledger-colors.test.mts` | No raw colours in components; `globals.css` matches `ledger/tokens.css` |
-| `tests/e2e/i18n.spec.ts` | Every string shows up on its page; no mixed languages; redirects and the language switcher |
+| `tests/e2e/i18n.spec.ts` | Every string shows up on its page; no mixed languages; redirects (French browsers get /fr); the language menu with its flags; the fade between languages (and none with reduced motion); dark mode kept when changing language |
 | `tests/e2e/arabic.spec.ts` | Arabic looks like English, mirrored: same colours and type, right fonts, readable contrast, correct sides |
 | `tests/e2e/auth-links.spec.ts` | Sign in and sign up buttons go to the right page in the same language; auth pages are fully translated |
 | `tests/e2e/errors.spec.ts` | The 404 page: real 404 status, right language and theme from the server, works without JavaScript, links and language switcher; a crashing page shows the error page (inside the app, with the navbar) and Try again recovers |
 | `tests/e2e/products.spec.ts` | Products: number reading (Arabic digits too), form checks matching the database's limits, expiry status, the API (10 per page, duplicate names and barcodes, categories and their counts), barcodes typed by a USB scanner or read by a simulated camera, generated barcodes and printed labels (which scan back to their product), pagination, search and category filter, the category list in the form, the Categories page (the navbar tab above Products, counts, pages, opening a category's products, adding with a duplicate-name warning, renaming, deleting one or several into No category), add/edit/delete modals with validation and focus, deleting several products at once, the compact phone form, no English on the Arabic page |
-| `tests/e2e/app-responsive.spec.ts` | Every app and auth page at 14 screen sizes in both languages (and dark mode): nothing overflows, text fits, 44px tap targets; the language switcher keeps the page; the light/dark button; product modals on small and landscape phones |
+| `tests/e2e/stock.spec.ts` | Stock changes: form checks (whole units, decimals, a correction that changes nothing), the API (stock moves, history newest first, filters, deleted products), the page from Products, search, type filter and pages, recording a delivery and a correction with the preview, Products showing the new stock, phones, no English on the Arabic page |
+| `tests/e2e/team.spec.ts` | Team: role and invite checks, the API (role counts, roles in use, the owner protected), the page from Settings, changing roles and removing people, the open-invitations count, adding, editing and deleting roles, phones, no English on the Arabic page |
+| `tests/e2e/invitations.spec.ts` | Invitations: the list and expiry, inviting with the link shown once (Copy, WhatsApp, email), new links, cancelling; joining from an invite link (lookup, the business, role and email, the password, unknown, missing and failed links); phones; in every language |
+| `tests/e2e/app-responsive.spec.ts` | Every app and auth page at 14 screen sizes in every language (and dark mode): nothing overflows, text fits, 44px tap targets; the language switcher keeps the page; the light/dark button; product modals on small and landscape phones |
 | `tests/e2e/theme.spec.ts` | Light and dark mode, and the theme toggle |
 | `tests/e2e/motion.spec.ts` | Fade-in animations, reduced motion, no JavaScript |
-| `tests/e2e/responsive.spec.ts` | 14 screen sizes in both languages, 6 devices, rotation and 200% text: nothing overflows, text fits, tap targets are big enough |
+| `tests/e2e/responsive.spec.ts` | 14 screen sizes in every language, 6 devices, rotation and 200% text: nothing overflows, text fits, tap targets are big enough |
 
 Failures name the element and what's wrong with it. Screenshots for checking by eye are saved to `test-results/`.
 
@@ -141,6 +151,9 @@ Failures name the element and what's wrong with it. Screenshots for checking by 
 - Prices, contact details and the dashboard numbers are placeholders.
 - The Products screen gets its data through `lib/products-api.ts`, one page of 10 at a time. Until the backend has a products API it uses an in-memory stand-in with sample products, so adding, editing and deleting work but a reload goes back to the sample list. To connect the real API, write a version of `ProductsApi` that calls it; the screen doesn't need to change.
 - Categories belong to each shop, as in the database: there's no fixed list. They're added, renamed and deleted on the Categories page (`/[lang]/categories`, the navbar tab above Products), which shows how many products each has, 10 to a page; a category opens the Products page filtered to it (`?category=<id>`). The product form picks from them. A name another category already has (ignoring case, accents and spaces) is refused with a warning. Deleting a category keeps its products, under "No category".
+- Stock changes (Products > Stock changes, `/[lang]/products/stock`) records deliveries, waste and shelf-count corrections, each changing the product's stock, and lists them newest first. It goes through the same products API, as `adjustStock` (the backend's `POST /api/inventory/stock-adjustments`) and `listStockChanges`. The backend has no endpoint to list stock changes yet: it needs a `GET /api/inventory/stock-adjustments`.
+- Team (Settings > Team, `/[lang]/settings/team`) lists the people in the business and the roles, with how many invitations are open. Invitations (Settings > Invitations, `/[lang]/settings/invitations`) is where people are invited with a role: the owner gets a link to send them by WhatsApp, email or copy, shown once (the database keeps only a hash of it), and can make a new link or cancel an invitation. Roles are named sets of the database's 9 permissions.
+- Invite links (`/signup?invite=<token>`, made by the backend) open the Join page (`/[lang]/join`, via `proxy.ts`). It checks the link with `POST /api/invitations/lookup`, shows the business, role and email, and joins with `POST /api/auth/signup { email, password, inviteToken }` (`lib/invitations-api.ts`). Without `NEXT_PUBLIC_API_URL` these calls go to this site's own `/api`. It uses sample data through `lib/team-api.ts`, whose comments map each call to the backend's endpoints. It doesn't hide anything by permission yet: every signed-in person sees every button.
 - Products and categories can be ticked and deleted several at once, after one question. On Products the ticks cover the page on screen and clear when the page, search or filter changes.
 - The product form has the database's fields and limits (`supabase/migrations`): name (unique per shop, ignoring case and spaces), barcode or SKU (optional, unique per shop), category, stock and reorder level (up to 3 decimals; the reorder level is optional), expiry date (optional), and cost and price (cents). `lib/products-api.ts` says which table, column or function each call maps to.
 - Barcodes can be typed, entered with a USB or Bluetooth scanner (it types the code; its Enter doesn't submit the form), or scanned with the camera, in the form and in search. The camera scanner uses the browser's built-in BarcodeDetector where there is one (Chrome on Android) and otherwise loads ZXing (`@zxing/browser`) the first time it's opened. Browsers only allow the camera on https pages and localhost, so the Scan button is hidden elsewhere.

@@ -5,17 +5,17 @@ import { ErrorTextProvider } from "@/components/app/error-text";
 import { BootScript } from "@/components/boot-script";
 import { fontVariables } from "@/lib/fonts";
 import { getDictionary } from "@/lib/i18n";
-import { getDirection, hasLocale, locales } from "@/lib/i18n-config";
+import { alternateLanguages, getDirection, hasLocale, locales } from "@/lib/i18n-config";
 import "../globals.css";
 
 /*
  * The root layout: the <html> and <body> around every page.
  *
  * It lives inside the [lang] folder, so the language is part of the URL
- * (/en or /ar) and this layout knows which language to set up.
+ * (/en, /ar or /fr) and this layout knows which language to set up.
  */
 
-/** Build a page for each language ahead of time: /en and /ar. */
+/** Build a page for each language ahead of time: /en, /ar and /fr. */
 export function generateStaticParams() {
   return locales.map((lang) => ({ lang }));
 }
@@ -29,15 +29,15 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   return {
     title: dict.meta.title,
     description: dict.meta.description,
-    // Tells search engines the same page exists in the other language.
-    alternates: { languages: { en: "/en", ar: "/ar" } },
+    // Tells search engines the same page exists in the other languages.
+    alternates: { languages: alternateLanguages() },
   };
 }
 
 export default async function RootLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
 
-  // Any language we don't support (like /fr) shows the 404 page.
+  // Any language we don't support (like /de) shows the 404 page.
   if (!hasLocale(lang)) notFound();
 
   const dict = getDictionary(lang);

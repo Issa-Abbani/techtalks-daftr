@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { textLinkClassName } from "@/components/auth/text-link";
 import { VerifyEmailForm } from "@/components/auth/verify-email-form";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 
 export async function generateMetadata({
   params,
@@ -15,7 +15,7 @@ export async function generateMetadata({
   return {
     title: dict.auth.verifyEmail.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/verify-email", ar: "/ar/verify-email" } },
+    alternates: { languages: alternateLanguages("/verify-email") },
   };
 }
 

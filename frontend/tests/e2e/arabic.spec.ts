@@ -27,7 +27,8 @@ async function openPage(browser: Browser, lang: "en" | "ar", theme: Theme, width
 async function collectStyles(page: Page) {
   return page.evaluate(() =>
     // Skip non-visual tags: Next.js puts the page data in <script> tags, and Arabic needs more of them.
-    [...document.body.querySelectorAll("*:not(script, style, template, link, noscript)")].map((element) => {
+    // Skip the drawing inside flags too: each page shows its own language's flag (the US or Lebanon).
+    [...document.body.querySelectorAll("*:not(script, style, template, link, noscript, [data-flag] *)")].map((element) => {
       const style = getComputedStyle(element);
       return {
         name: `<${element.tagName.toLowerCase()}> "${(element.textContent ?? "").trim().slice(0, 30)}"`,
@@ -133,8 +134,10 @@ test.describe("fonts", () => {
   test("the Arabic language label on the English page uses the Arabic font", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/en");
+    // "العربية" in the language menu.
+    await page.getByTestId("language-switcher").locator("visible=true").first().click();
     await page.evaluate(() => document.fonts.ready);
-    const fonts = await fontsUsedFor(page, '[data-testid="language-switcher"] [data-i18n-ignore]');
+    const fonts = await fontsUsedFor(page, '[data-testid="language-option-ar"] [data-i18n-ignore]');
     expect(fonts.every((font) => font.startsWith("IBM Plex Sans Arabic")), fonts.join(", ")).toBe(true);
   });
 });

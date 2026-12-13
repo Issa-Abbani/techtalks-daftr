@@ -11,7 +11,7 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { summarizeShop } from "@/lib/dashboard";
 import { fill, formatAsOf, formatDay, formatList, formatMoney, formatPrice, formatQuantity, plural } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
-import { hasLocale } from "@/lib/i18n-config";
+import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { productsPath, salesPath } from "@/lib/routes";
 import { newestFirst, summarizeWeek } from "@/lib/sales";
 import { sampleAsOf, sampleProducts, type SampleProductId } from "@/lib/sample-dashboard";
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/dashboard"
   return {
     title: getDictionary(lang).dashboard.metaTitle,
     // Replaces the root layout's links, which point at the home pages.
-    alternates: { languages: { en: "/en/dashboard", ar: "/ar/dashboard" } },
+    alternates: { languages: alternateLanguages("/dashboard") },
   };
 }
 

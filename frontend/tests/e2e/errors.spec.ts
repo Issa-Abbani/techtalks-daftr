@@ -14,6 +14,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
+import fr from "../../locales/fr.json" with { type: "json" };
 
 const dictionaries = { en, ar } as const;
 
@@ -80,11 +81,28 @@ test("the 404 page works without JavaScript, in English", async ({ browser }) =>
   await context.close();
 });
 
-test("the language switcher on the 404 page keeps the address", async ({ page }) => {
-  await page.goto("/en/no-such-page");
-  await page.getByRole("link", { name: en.nav.switchLanguage }).click();
-  await expect(page).toHaveURL("/ar/no-such-page");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(ar.errorPages.notFound.title);
+test("the language menu on the 404 page keeps the address, and opens without JavaScript", async ({ browser }) => {
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({ javaScriptEnabled });
+    const page = await context.newPage();
+    await page.goto("/en/no-such-page");
+    const menu = page.locator('[data-page-lang="en"] details');
+    await menu.locator("summary").click();
+    await expect(menu.getByRole("link")).toHaveText(["English", "العربية", "Français"]);
+    await menu.getByRole("link", { name: "العربية" }).click();
+    // Without JavaScript the links can't know the address, so they lead to the language's home page.
+    await expect(page).toHaveURL(javaScriptEnabled ? "/ar/no-such-page" : "/ar");
+    if (javaScriptEnabled) await expect(page.getByRole("heading", { level: 1 })).toHaveText(ar.errorPages.notFound.title);
+    await context.close();
+  }
+});
+
+test("the 404 page speaks French at a French address", async ({ page }) => {
+  const response = await page.goto("/fr/no-such-page");
+  expect(response?.status()).toBe(404);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(fr.errorPages.notFound.title);
+  await expect(page).toHaveTitle(fr.errorPages.notFound.metaTitle);
 });
 
 /** Makes Intl.Collator throw until window.fixCollator() is called. */

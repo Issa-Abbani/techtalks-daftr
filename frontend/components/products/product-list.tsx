@@ -135,14 +135,15 @@ export function ProductList({
             </dl>
 
             {/* Edit and Delete share the row; a printer button for labels sits at the end when the
-                product has a printable barcode. On the narrowest phones it wraps below. */}
+                product has a printable barcode. Each button is at least as wide as its words, so on
+                the narrowest phones (or with longer words, like French) the printer wraps below. */}
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => onEdit(row)}
                 aria-label={editLabel(row)}
-                className="h-11 min-w-25 flex-1 rounded-[8px] text-base font-semibold focus-visible:outline-solid focus-visible:ring-0"
+                className="h-11 min-w-fit flex-1 rounded-[8px] text-base font-semibold focus-visible:outline-solid focus-visible:ring-0"
               >
                 <Pencil className="size-5" aria-hidden />
                 {strings.editButton}
@@ -152,7 +153,7 @@ export function ProductList({
                 variant="outline"
                 onClick={() => onDelete(row)}
                 aria-label={deleteLabel(row)}
-                className="h-11 min-w-25 flex-1 rounded-[8px] text-base font-semibold text-danger-solid hover:text-danger-solid focus-visible:outline-solid focus-visible:ring-0"
+                className="h-11 min-w-fit flex-1 rounded-[8px] text-base font-semibold text-danger-solid hover:text-danger-solid focus-visible:outline-solid focus-visible:ring-0"
               >
                 <Trash2 className="size-5" aria-hidden />
                 {strings.deleteButton}

@@ -20,7 +20,7 @@ import { expect, test } from "@playwright/test";
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
 import { summarizeShop } from "../../lib/dashboard";
-import { fill, formatAsOf, formatPrice, formatQuantity, plural } from "../../lib/format";
+import { fill, formatAsOf, formatDay, formatPrice, formatQuantity, plural } from "../../lib/format";
 import { sortByName } from "../../lib/products";
 import {
   ALL_DAYS,
@@ -42,7 +42,7 @@ import { PRODUCT_MATCHES, SALES_PAGE_SIZE, createSampleSalesApi } from "../../li
 import { sampleAsOf, sampleProducts } from "../../lib/sample-dashboard";
 import { sampleProductData } from "../../lib/sample-products";
 import { sampleSales } from "../../lib/sample-sales";
-import { auditLayout } from "./helpers";
+import { auditLayout, choose } from "./helpers";
 
 const dictionaries = { en, ar } as const;
 const languages = ["en", "ar"] as const;
@@ -217,7 +217,7 @@ for (const lang of languages) {
       await expect(search).toBeFocused();
 
       const day = daysWithSales(sampleSales)[1];
-      await page.getByLabel(t.dayFilterLabel, { exact: true }).selectOption(day);
+      await choose(page, page.getByLabel(t.dayFilterLabel, { exact: true }), formatDay(lang, day));
       const onDay = filterSales(sampleSales, "", day, names).length;
       await expect(page.getByTestId("sale-count")).toContainText(plural(lang, onDay, t.count));
     });

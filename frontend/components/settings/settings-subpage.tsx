@@ -10,7 +10,7 @@ type SettingsSubpageProps = {
   backLabel: string;
   /** The page's one heading, the same words as its row in the settings list. */
   heading: string;
-  /** The page's one form. */
+  /** The page's content: one form, or for Team its lists. */
   children: ReactNode;
 };
 

@@ -9,7 +9,7 @@ import { Card } from "@/components/app/card";
 import { EmptyState } from "@/components/app/empty-state";
 import { Pagination } from "@/components/app/pagination";
 import { SampleTag } from "@/components/app/sample-tag";
-import { SelectField } from "@/components/app/select-field";
+import { ChoiceField } from "@/components/app/choice-field";
 import { TextField } from "@/components/auth/text-field";
 import { CancelSaleDialog } from "@/components/sales/cancel-sale-dialog";
 import { SaleList } from "@/components/sales/sale-list";
@@ -72,7 +72,6 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
   const [message, setMessage] = useState("");
   const messageRef = useRef<HTMLParagraphElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const dayRef = useRef<HTMLSelectElement>(null);
   // After a sale is cancelled, focus goes to the message instead of back to the button that
   // opened the modal: that button is gone (a cancelled sale has no Cancel button).
   const focusMessageNext = useRef(false);
@@ -112,26 +111,15 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
     return () => clearTimeout(timer);
   }, [query, search]);
 
-  // As on the Products screen: on a slow phone someone can type or pick a day before React starts
-  // listening, so read the boxes once when the page is ready and listen to them directly too.
+  // As on the Products screen: on a slow phone someone can type before React starts listening,
+  // so read the search box once when the page is ready and listen to it directly too.
   useEffect(() => {
     const searchBox = searchRef.current;
-    const dayList = dayRef.current;
-    if (!searchBox || !dayList) return;
-
+    if (!searchBox) return;
     const syncSearch = () => setQuery(searchBox.value);
-    const syncDay = () => {
-      setDayFilter(dayList.value);
-      setPage(1);
-    };
     syncSearch();
-    if (dayList.value !== ALL_DAYS) syncDay();
     searchBox.addEventListener("input", syncSearch);
-    dayList.addEventListener("change", syncDay);
-    return () => {
-      searchBox.removeEventListener("input", syncSearch);
-      dayList.removeEventListener("change", syncDay);
-    };
+    return () => searchBox.removeEventListener("input", syncSearch);
   }, []);
 
   const productInfo = Object.fromEntries(products.map((product) => [product.id, product]));
@@ -216,12 +204,11 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
             autoComplete="off"
             enterKeyHint="search"
           />
-          <SelectField
-            ref={dayRef}
+          <ChoiceField
             label={strings.dayFilterLabel}
             name="dayFilter"
             value={dayFilter}
-            onChange={(event) => changeDay(event.target.value)}
+            onValueChange={changeDay}
             options={[
               { value: ALL_DAYS, label: strings.allDays },
               ...days.map((day) => ({ value: day, label: formatDay(lang, day) })),

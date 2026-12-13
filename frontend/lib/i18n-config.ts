@@ -5,10 +5,10 @@
  * on every request, so it should stay small.
  */
 
-/** Every supported language. The first part of each URL is one of these (/en, /ar). */
-export const locales = ["en", "ar"] as const;
+/** Every supported language. The first part of each URL is one of these (/en, /ar, /fr). */
+export const locales = ["en", "ar", "fr"] as const;
 
-/** A supported language code: "en" or "ar". */
+/** A supported language code: "en", "ar" or "fr". */
 export type Locale = (typeof locales)[number];
 
 /** Used when we can't tell which language a visitor prefers. */
@@ -18,10 +18,19 @@ export const defaultLocale: Locale = "en";
 export const localeNames: Record<Locale, string> = {
   en: "English",
   ar: "العربية",
+  fr: "Français",
 };
 
 /** Languages written right to left. */
 const rightToLeftLocales: Locale[] = ["ar"];
+
+/**
+ * The same page in every language, for search engines (`alternates` in a page's metadata):
+ * alternateLanguages("/products") -> { en: "/en/products", ar: "/ar/products", fr: "/fr/products" }.
+ */
+export function alternateLanguages(path = ""): Record<Locale, string> {
+  return Object.fromEntries(locales.map((locale) => [locale, `/${locale}${path}`])) as Record<Locale, string>;
+}
 
 /**
  * Checks whether a string from the URL is a language we support.

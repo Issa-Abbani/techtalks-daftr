@@ -11,6 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
+import { switchLanguage } from "./helpers";
 
 const dictionaries = { en, ar } as const;
 const languages = ["en", "ar"] as const;
@@ -55,12 +56,12 @@ for (const lang of languages) {
       // Nothing points at the other language's auth pages.
       await expect(page.locator(`a[href^="/${otherLang}/login"], a[href^="/${otherLang}/signup"]`)).toHaveCount(0);
 
-      // The only <button>s left are the ones that aren't links on purpose:
-      // theme toggle, mobile menu button, and the contact form's send button.
+      // The only <button>s left are the ones that aren't links on purpose: the language menus
+      // (header and footer), theme toggle, mobile menu button, and the contact form's send button.
       const buttons = await page.locator("button").evaluateAll((elements) =>
         elements.map((element) => element.getAttribute("data-testid") ?? element.getAttribute("type") ?? "")
       );
-      expect(buttons.sort()).toEqual(["button", "mobile-menu-button", "theme-toggle"].sort());
+      expect(buttons.sort()).toEqual(["button", "language-switcher", "language-switcher", "mobile-menu-button", "theme-toggle"].sort());
     });
 
     test("header Sign in opens the log in page in the same language", async ({ page }) => {
@@ -115,7 +116,7 @@ for (const lang of languages) {
 
   test(`${lang}: the language switcher on an auth page keeps you on that page`, async ({ page }) => {
     await page.goto(`/${lang}/login`);
-    await page.getByTestId("language-switcher").click();
+    await switchLanguage(page, otherLang);
     await expect(page).toHaveURL(new RegExp(`/${otherLang}/login$`));
     await expect(page.locator("html")).toHaveAttribute("lang", otherLang);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(dictionaries[otherLang].auth.login.heading);

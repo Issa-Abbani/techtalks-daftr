@@ -15,7 +15,7 @@ type PaginationProps = {
 
 // Ledger tap-min height, and a quieter look when there's no page that way.
 const buttonStyles =
-  "h-11 gap-1.5 rounded-[8px] px-3 text-base font-semibold focus-visible:outline-solid focus-visible:ring-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-surface";
+  "h-11 gap-1.5 rounded-[8px] px-3 text-base font-semibold max-[319px]:gap-1 max-[319px]:px-2 focus-visible:outline-solid focus-visible:ring-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-surface";
 
 /**
  * Previous / "Page 2 of 4" / Next, under a list that comes in pages. Hidden when there's one page.

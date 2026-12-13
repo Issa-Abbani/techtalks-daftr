@@ -6,8 +6,8 @@ import type { Locale } from "@/lib/i18n-config";
 import { cn } from "@/lib/utils";
 
 // Lebanese style: day before month in English ("Tuesday 24 November"), and in Arabic the
-// Levantine month names with Western digits ("الثلاثاء، 24 تشرين الثاني").
-const dateLocales: Record<Locale, string> = { en: "en-GB", ar: "ar-LB-u-nu-latn" };
+// Levantine month names with Western digits ("الثلاثاء، 24 تشرين الثاني"), and French as in France.
+const dateLocales: Record<Locale, string> = { en: "en-GB", ar: "ar-LB-u-nu-latn", fr: "fr-FR" };
 
 // Today's date never changes while the page is open, so there is nothing to subscribe to.
 const subscribe = () => () => {};

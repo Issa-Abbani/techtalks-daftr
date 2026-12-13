@@ -7,7 +7,7 @@ import { Printer } from "lucide-react";
 import { TextField } from "@/components/auth/text-field";
 import { mainButtonClass } from "@/components/app/button-styles";
 import { Modal } from "@/components/app/modal";
-import { SelectField } from "@/components/app/select-field";
+import { ChoiceField } from "@/components/app/choice-field";
 import { BarcodeLabel, type LabelSize } from "@/components/products/barcode-label";
 import { Button } from "@/components/ui/button";
 import type { Dictionary } from "@/lib/i18n";
@@ -93,11 +93,11 @@ function LabelForm({
           className="h-11 tabular-nums rtl:text-end sm:h-13"
           error={showError ? text.copiesInvalid : undefined}
         />
-        <SelectField
+        <ChoiceField
           label={text.sizeLabel}
           name="size"
           value={size}
-          onChange={(event) => setSize(event.target.value as LabelSize)}
+          onValueChange={(next) => setSize(next as LabelSize)}
           options={(["label", "sheet"] as const).map((value) => ({ value, label: text.sizes[value] }))}
           className="h-11 sm:h-13"
         />
