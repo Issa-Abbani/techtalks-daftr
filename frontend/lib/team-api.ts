@@ -1,3 +1,5 @@
+import { ApiError, api } from "@/lib/api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { sortByName } from "@/lib/products";
 import { findRole, type Invitation, type Member, type Role, type RoleInput, type RoleRef } from "@/lib/team";
 
@@ -18,9 +20,9 @@ import { findRole, type Invitation, type Member, type Role, type RoleInput, type
  *                     A name another role has (unique, ignoring case) is "roleTaken".
  *   deleteRole        DELETE /api/roles/:id. A role people still have is "roleInUse" (409).
  *
- * The page isn't connected to the backend yet, so createSampleTeamApi() keeps the team in memory
- * (it resets when the page reloads). To connect it, write a version of TeamApi that calls the
- * endpoints above; the page won't need to change.
+ * createBackendTeamApi() calls those endpoints as the signed-in user. createSampleTeamApi() keeps a
+ * sample team in memory instead (it resets when the page reloads), for sample builds and the
+ * browser tests. teamApiFor() picks between them (lib/data-source.ts).
  */
 
 export type TeamResult<T, E extends string> = ({ ok: true } & T) | { ok: false; error: E };
@@ -31,7 +33,7 @@ export type TeamApi = {
   setMemberRole(memberId: string, roleId: string | null): Promise<TeamResult<{ member: Member }, "memberGone" | "roleGone">>;
   removeMember(memberId: string): Promise<TeamResult<object, "memberGone">>;
   listInvitations(): Promise<Invitation[]>;
-  invite(email: string, roleId: string): Promise<TeamResult<{ invitation: Invitation; inviteUrl: string }, "emailTaken" | "roleGone">>;
+  invite(email: string, roleId: string): Promise<TeamResult<{ invitation: Invitation; inviteUrl: string }, "emailTaken" | "roleGone" | "planLimit">>;
   cancelInvitation(invitationId: string): Promise<void>;
   listRoles(): Promise<Role[]>;
   /** Adds a role, or changes the one with `id`. `input` is already checked (validateRole). */
@@ -167,3 +169,116 @@ export function sampleTeamApi(seed: SampleTeam, lang: string): TeamApi {
   }
   return api;
 }
+
+/* ---------- The real API: the backend's /api/members, /api/invitations and /api/roles ---------- */
+
+/** The error code of a failed request, or undefined when it wasn't the backend saying no. */
+const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
+
+/** The team endpoints on the backend, as the signed-in user. */
+export function createBackendTeamApi(): TeamApi {
+  return {
+    listMembers: () => api<Member[]>("/api/members"),
+
+    async setMemberRole(memberId, roleId) {
+      try {
+        const member = await api<Member>(`/api/members/${memberId}`, { method: "PATCH", body: { roleId } });
+        return { ok: true, member };
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "member_not_found" || code === "member_is_owner") return { ok: false, error: "memberGone" };
+        // A deleted role fails the database's foreign key: 409 in_use.
+        if (code === "in_use" || code === "role_not_found") return { ok: false, error: "roleGone" };
+        throw error;
+      }
+    },
+
+    async removeMember(memberId) {
+      try {
+        await api(`/api/members/${memberId}`, { method: "DELETE" });
+        return { ok: true };
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "member_not_found" || code === "member_is_owner") return { ok: false, error: "memberGone" };
+        throw error;
+      }
+    },
+
+    async listInvitations() {
+      try {
+        return await api<Invitation[]>("/api/invitations");
+      } catch (error) {
+        // Only people who manage the team see invitations; for anyone else there are none to show.
+        if (error instanceof ApiError && error.status === 403) return [];
+        throw error;
+      }
+    },
+
+    async invite(email, roleId) {
+      try {
+        const result = await api<{ invitation: Invitation; inviteUrl: string }>("/api/invitations", {
+          method: "POST",
+          body: { email, roleId },
+        });
+        return { ok: true, ...result };
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "email_taken") return { ok: false, error: "emailTaken" };
+        if (code === "group_not_found" || code === "role_not_found") return { ok: false, error: "roleGone" };
+        // The business's plan has no room for another person (402 plan_limit:members).
+        if (code?.startsWith("plan_limit")) return { ok: false, error: "planLimit" };
+        throw error;
+      }
+    },
+
+    async cancelInvitation(invitationId) {
+      try {
+        await api(`/api/invitations/${invitationId}`, { method: "DELETE" });
+      } catch (error) {
+        // Already cancelled or accepted: that's what was wanted.
+        if (codeOf(error) !== "invitation_not_found") throw error;
+      }
+    },
+
+    listRoles: () => api<Role[]>("/api/roles"),
+
+    async saveRole(input, id) {
+      try {
+        const role = await api<Role>(id ? `/api/roles/${id}` : "/api/roles", { method: id ? "PUT" : "POST", body: input });
+        return { ok: true, role };
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "already_exists") return { ok: false, error: "roleTaken" };
+        if (code === "role_not_found") return { ok: false, error: "roleGone" };
+        throw error;
+      }
+    },
+
+    async deleteRole(roleId) {
+      try {
+        await api(`/api/roles/${roleId}`, { method: "DELETE" });
+        return { ok: true };
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "in_use") return { ok: false, error: "roleInUse" };
+        if (code === "role_not_found") return { ok: false, error: "roleGone" };
+        throw error;
+      }
+    },
+  };
+}
+
+let backendApi: TeamApi | null = null;
+
+/**
+ * The team API the screens use: the backend, or the in-memory sample team in a sample build
+ * (lib/data-source.ts). `seed` and `lang` are only used by the sample team.
+ */
+export function teamApiFor(seed: SampleTeam, lang: string): TeamApi {
+  if (USE_SAMPLE_DATA) return sampleTeamApi(seed, lang);
+  backendApi ??= createBackendTeamApi();
+  return backendApi;
+}
+
+/** No team yet: what real builds start from, until the backend answers. */
+export const EMPTY_TEAM: SampleTeam = { members: [], invitations: [], roles: [] };

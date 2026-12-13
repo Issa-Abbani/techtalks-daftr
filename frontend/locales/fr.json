@@ -227,7 +227,9 @@
       "passwordTooShort": "Utilisez au moins 8 caractères.",
       "businessNameRequired": "Saisissez le nom de votre commerce.",
       "codeIncomplete": "Saisissez les 6 chiffres.",
-      "requestFailed": "Nous n'avons pas pu traiter votre demande. Veuillez réessayer."
+      "requestFailed": "Nous n'avons pas pu traiter votre demande. Veuillez réessayer.",
+      "codeInvalid": "Ce code est incorrect ou a expiré. Vérifiez l'e-mail ou demandez un nouveau code.",
+      "tooSoon": "Patientez une minute avant de demander un autre code."
     },
     "login": {
       "metaTitle": "Connexion | Daftr",
@@ -254,9 +256,14 @@
     "resetPassword": {
       "metaTitle": "Réinitialiser le mot de passe | Daftr",
       "heading": "Réinitialisez votre mot de passe",
-      "subheading": "Saisissez votre e-mail et nous vous enverrons un lien pour en choisir un nouveau.",
-      "submit": "Envoyer le lien",
-      "backToLogin": "Retour à la connexion"
+      "subheading": "Saisissez votre e-mail et nous vous enverrons un code pour choisir un nouveau mot de passe.",
+      "submit": "Envoyer le code",
+      "backToLogin": "Retour à la connexion",
+      "codeStep": "Nous avons envoyé un code à 6 chiffres à {email}. Saisissez-le et choisissez un nouveau mot de passe.",
+      "newPasswordLabel": "Nouveau mot de passe",
+      "newPasswordPlaceholder": "Au moins 8 caractères",
+      "submitNewPassword": "Enregistrer le mot de passe",
+      "done": "Votre mot de passe a été changé. Connectez-vous avec le nouveau."
     },
     "verifyEmail": {
       "metaTitle": "Vérifier l'e-mail | Daftr",
@@ -266,7 +273,8 @@
       "digitLabels": ["Chiffre 1 sur 6", "Chiffre 2 sur 6", "Chiffre 3 sur 6", "Chiffre 4 sur 6", "Chiffre 5 sur 6", "Chiffre 6 sur 6"],
       "submit": "Vérifier l'e-mail",
       "resendPrompt": "Pas d'e-mail ? Regardez dans vos spams.",
-      "resendButton": "Envoyer un nouveau code"
+      "resendButton": "Envoyer un nouveau code",
+      "resent": "Nous avons envoyé un nouveau code. Vérifiez votre e-mail."
     }
   },
   "appNav": {
@@ -278,7 +286,14 @@
     "account": "Compte",
     "sampleShopName": "Buzzy Beans"
   },
+  "dataStatus": {
+    "loading": "Chargement…",
+    "loadFailed": "Impossible de charger ces données. Vérifiez votre connexion et réessayez.",
+    "saveFailed": "L'enregistrement a échoué. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
   "settings": {
+    "logout": "Se déconnecter",
     "invitations": {
       "title": "Invitations",
       "description": "Invitez des personnes et envoyez-leur un lien pour rejoindre"
@@ -1017,6 +1032,7 @@
         },
         "roleRequired": "Choisissez un rôle.",
         "emailTaken": "Cet e-mail a déjà un compte Daftr.",
+        "planLimit": "Votre forfait ne permet pas d'ajouter d'autres personnes. Passez à un forfait supérieur pour inviter quelqu'un.",
         "roleGone": "Ce rôle a été supprimé entre-temps. Choisissez-en un autre.",
         "failed": "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez."
       }

@@ -6,7 +6,9 @@ import { TeamManager } from "@/components/team/team-manager";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { settingsPath } from "@/lib/routes";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { sampleTeam } from "@/lib/sample-team";
+import { EMPTY_TEAM } from "@/lib/team-api";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/settings/team">): Promise<Metadata> {
   const { lang } = await params;
@@ -20,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/settings/t
 
 /**
  * Settings > Team: the people in the business, open invitations and roles.
- * It starts from a sample team until the page is connected to the backend's team endpoints.
+ * It asks the backend's team endpoints in the browser, or starts from the sample team in a sample build.
  */
 export default async function TeamSettingsPage({ params }: PageProps<"/[lang]/settings/team">) {
   const { lang } = await params;
@@ -31,11 +33,12 @@ export default async function TeamSettingsPage({ params }: PageProps<"/[lang]/se
     <SettingsSubpage backHref={settingsPath(lang)} backLabel={dict.settings.back} heading={dict.settings.team.title}>
       <TeamManager
         lang={lang}
-        seed={sampleTeam(dict)}
+        seed={USE_SAMPLE_DATA ? sampleTeam(dict) : EMPTY_TEAM}
         business={dict.appNav.sampleShopName}
         strings={dict.team}
         closeLabel={dict.products.close}
         sampleLabel={dict.dashboard.sampleData}
+        dataStatus={dict.dataStatus}
       />
     </SettingsSubpage>
   );

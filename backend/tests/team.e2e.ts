@@ -85,6 +85,40 @@ async function run() {
     ownerToken = await login(ownerEmail);
   });
 
+  await step("POST /api/auth/refresh swaps a refresh token for a new session, once", async () => {
+    const loggedIn = await api("POST", "/api/auth/login", { body: { email: ownerEmail, password: PASSWORD } });
+    expectStatus(loggedIn, 200);
+    const refreshToken = loggedIn.body.session.refresh_token;
+    const res = await api("POST", "/api/auth/refresh", { body: { refreshToken } });
+    expectStatus(res, 200);
+    check(res.body.session?.access_token && res.body.session.refresh_token !== refreshToken, "no new session");
+    expectStatus(await api("GET", "/api/organizations/me", { token: res.body.session.access_token }), 200);
+    expectStatus(await api("POST", "/api/auth/refresh", { body: { refreshToken: "not-a-token" } }), 401, "session_expired");
+    expectStatus(await api("POST", "/api/auth/refresh", { body: {} }), 400, "validation_error");
+  });
+
+  await step("POST /api/auth/logout ends that session: its refresh token stops working", async () => {
+    const loggedIn = await api("POST", "/api/auth/login", { body: { email: ownerEmail, password: PASSWORD } });
+    expectStatus(loggedIn, 200);
+    const { access_token: accessToken, refresh_token: refreshToken } = loggedIn.body.session;
+    expectStatus(await api("POST", "/api/auth/logout", { token: accessToken }), 204);
+    expectStatus(await api("POST", "/api/auth/refresh", { body: { refreshToken } }), 401, "session_expired");
+    expectStatus(await api("POST", "/api/auth/logout"), 401);
+    // Other sessions (the one the rest of this run uses) carry on.
+    expectStatus(await api("GET", "/api/organizations/me", { token: ownerToken }), 200);
+  });
+
+  await step("a wrong email code is refused (verify-email, reset-password); bad requests are 400", async () => {
+    expectStatus(await api("POST", "/api/auth/verify-email", { body: { email: ownerEmail, code: "000000" } }), 400, "code_invalid");
+    expectStatus(await api("POST", "/api/auth/verify-email", { body: { email: ownerEmail, code: "12ab" } }), 400, "validation_error");
+    expectStatus(await api("POST", "/api/auth/resend-verification", { body: { email: "not-an-email" } }), 400, "validation_error");
+    const reset = await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, code: "000000", newPassword: "another-password" } });
+    expectStatus(reset, 400, "reset_invalid");
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, newPassword: "another-password" } }), 400);
+    // The password is unchanged.
+    expectStatus(await api("POST", "/api/auth/login", { body: { email: ownerEmail, password: PASSWORD } }), 200);
+  });
+
   await step("GET /api/organizations/me shows the business, owner role and every permission", async () => {
     const res = await api("GET", "/api/organizations/me", { token: ownerToken });
     expectStatus(res, 200);

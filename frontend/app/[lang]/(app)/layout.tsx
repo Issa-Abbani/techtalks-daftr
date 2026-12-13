@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { AppRail } from "@/components/app/app-rail";
 import { AppTabBar } from "@/components/app/app-tab-bar";
 import { AppTopBar } from "@/components/app/app-top-bar";
+import { SessionGate } from "@/components/app/session-gate";
+import { ShopName } from "@/components/app/shop-name";
 import { getDictionary } from "@/lib/i18n";
 import { hasLocale } from "@/lib/i18n-config";
 
@@ -19,9 +21,10 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[lan
   // side rail shows instead, next to the page. Each component hides itself at the right size.
   return (
     <div className="min-h-dvh bg-canvas lg:flex">
+      <SessionGate lang={lang} />
       <AppTopBar
         lang={lang}
-        shopName={appNav.sampleShopName}
+        shopName={<ShopName sampleName={appNav.sampleShopName} />}
         switchLanguageLabel={nav.switchLanguage}
         toggleThemeLabel={nav.toggleTheme}
       />

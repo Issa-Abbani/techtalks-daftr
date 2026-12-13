@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { TodayDate } from "@/components/app/today-date";
 import { LanguageSwitcher } from "@/components/home/language-switcher";
 import { ThemeToggle } from "@/components/home/theme-toggle";
@@ -5,8 +7,8 @@ import type { Locale } from "@/lib/i18n-config";
 
 type AppTopBarProps = {
   lang: Locale;
-  /** The shop's name. A sample for now, until sign-in tells us the real one. */
-  shopName: string;
+  /** The shop's name (components/app/shop-name.tsx). */
+  shopName: ReactNode;
   /** Screen-reader name of the language switcher, e.g. "Switch language". */
   switchLanguageLabel: string;
   /** Screen-reader name of the light/dark button, e.g. "Toggle light and dark mode". */

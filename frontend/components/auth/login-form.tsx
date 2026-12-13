@@ -10,11 +10,12 @@ import { isEmail } from "@/components/auth/validation";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/lib/i18n-config";
 import { dashboardPath } from "@/lib/routes";
+import { saveSession, type ApiSession } from "@/lib/session";
 
 type LoginResponse = {
   message: string;
   user: { id: string };
-  session: { access_token: string; refresh_token: string };
+  session: ApiSession;
 };
 
 type LoginFormStrings = {
@@ -148,6 +149,8 @@ export function LoginForm({
       ) {
         throw new Error();
       }
+      // Kept in this browser, so the app's pages can call the backend as this user.
+      saveSession(result.session);
       router.push(dashboardPath(lang));
     } catch {
       setRequestError(strings.requestFailed);

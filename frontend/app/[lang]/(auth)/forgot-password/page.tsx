@@ -22,7 +22,7 @@ export async function generateMetadata({
 export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/forgot-password">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { fields, errors, resetPassword } = getDictionary(lang).auth;
+  const { fields, errors, resetPassword, verifyEmail } = getDictionary(lang).auth;
 
   return (
     <>
@@ -37,6 +37,20 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
           submit: resetPassword.submit,
           emailRequired: errors.emailRequired,
           emailInvalid: errors.emailInvalid,
+          codeStep: resetPassword.codeStep,
+          codeLabel: verifyEmail.codeLabel,
+          digitLabels: verifyEmail.digitLabels,
+          codeIncomplete: errors.codeIncomplete,
+          codeInvalid: errors.codeInvalid,
+          newPasswordLabel: resetPassword.newPasswordLabel,
+          newPasswordPlaceholder: resetPassword.newPasswordPlaceholder,
+          showPassword: fields.showPassword,
+          hidePassword: fields.hidePassword,
+          passwordRequired: errors.passwordRequired,
+          passwordTooShort: errors.passwordTooShort,
+          submitNewPassword: resetPassword.submitNewPassword,
+          done: resetPassword.done,
+          requestFailed: errors.requestFailed,
         }}
       />
       <TextLink href={`/${lang}/login`} className="self-start">

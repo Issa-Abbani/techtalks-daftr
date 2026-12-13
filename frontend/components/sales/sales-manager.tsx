@@ -20,16 +20,18 @@ import type { Locale } from "@/lib/i18n-config";
 import type { Product } from "@/lib/products";
 import { newSalePath } from "@/lib/routes";
 import { ALL_DAYS, daysWithSales, type DayFilter, type Sale } from "@/lib/sales";
-import { SALES_PAGE_SIZE, pageOfSales, sampleSalesApi, type SalePage } from "@/lib/sales-api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
+import { EMPTY_SALE_PAGE, SALES_PAGE_SIZE, pageOfSales, salesApiFor, type SalePage } from "@/lib/sales-api";
 
 type SalesManagerProps = {
   lang: Locale;
-  /** The shop's sales and products to start with (sample data until the backend sends real ones). */
+  /** The sample shop, for sample builds (lib/data-source.ts). Real builds pass empty lists and ask the backend. */
   seed: { sales: Sale[]; products: Product[] };
   strings: Dictionary["sales"];
   /** Unit names and plural forms, from the Products screen's words. */
   units: Dictionary["products"]["units"];
   sampleLabel: string;
+  dataStatus: Dictionary["dataStatus"];
 };
 
 /** How long typing has to pause before the search runs, so a real API isn't asked on every key. */
@@ -43,26 +45,33 @@ const namesOf = (products: Product[]) =>
  * filter and a modal to cancel a sale. "Record sale" opens the New sale page (the checkout).
  * Built the same way as the Products screen (components/products/products-manager.tsx).
  *
- * All data goes through the sales API (lib/sales-api.ts), one page at a time. For now that's an
- * in-memory stand-in shared with the New sale page, so a reload goes back to the sample sales.
+ * All data goes through the sales API (lib/sales-api.ts), one page at a time: the backend, or
+ * the in-memory sample shop (shared with the New sale page) in a sample build.
  */
-export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesManagerProps) {
-  const [api] = useState(() => sampleSalesApi(seed, lang));
+export function SalesManager({ lang, seed, strings, units, sampleLabel, dataStatus }: SalesManagerProps) {
+  const [api] = useState(() => salesApiFor(seed, lang));
 
   // `query` is what's in the search box; `search` is what the list was last fetched for.
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [dayFilter, setDayFilter] = useState<DayFilter>(ALL_DAYS);
   const [page, setPage] = useState(1);
-  // The first page is worked out right away, so the list shows with the page instead of after a request.
+  // The sample shop's first page is worked out right away, so the list shows with the page instead
+  // of after a request. With the backend, the list shows "Loading…" until the first answer.
   const [data, setData] = useState<SalePage>(() =>
-    pageOfSales(seed.sales, { page: 1, search: "", day: ALL_DAYS }, namesOf(seed.products))
+    USE_SAMPLE_DATA
+      ? pageOfSales(seed.sales, { page: 1, search: "", day: ALL_DAYS }, namesOf(seed.products))
+      : EMPTY_SALE_PAGE
   );
   const [days, setDays] = useState<string[]>(() => daysWithSales(seed.sales));
   // Kept up to date after each sale, so the form shows what's in stock now.
   const [products, setProducts] = useState<Product[]>(seed.products);
   // Bumped after every sale or cancellation, to fetch the page, the days and the products again.
   const [version, setVersion] = useState(0);
+  const [loaded, setLoaded] = useState(USE_SAMPLE_DATA);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // A cancellation that failed, shown where the success messages go.
+  const [problem, setProblem] = useState("");
 
   // The cancel confirmation. `cancelling` stays set while the modal animates closed, so its title doesn't blank.
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -82,7 +91,11 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
     api.listSales({ page, search, day: dayFilter }).then((result) => {
       if (stale) return;
       setData(result);
+      setLoaded(true);
+      setLoadFailed(false);
       if (result.page !== page) setPage(result.page);
+    }, () => {
+      if (!stale) setLoadFailed(true);
     });
     return () => {
       stale = true;
@@ -95,6 +108,8 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
       if (stale) return;
       setDays(nextDays);
       setProducts(nextProducts);
+    }, () => {
+      if (!stale) setLoadFailed(true);
     });
     return () => {
       stale = true;
@@ -144,7 +159,17 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
 
   async function confirmCancel(reason: string) {
     if (!cancelling) return;
-    await api.cancelSale(cancelling.id, reason);
+    setProblem("");
+    try {
+      await api.cancelSale(cancelling.id, reason);
+    } catch {
+      setMessage("");
+      setProblem(dataStatus.saveFailed);
+      setVersion((current) => current + 1);
+      focusMessageNext.current = true;
+      setCancelOpen(false);
+      return;
+    }
     setMessage(fill(strings.messages.cancelled, { time: saleTime(cancelling) }));
     setVersion((current) => current + 1);
     focusMessageNext.current = true;
@@ -192,7 +217,7 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
         </Button>
       </div>
 
-      <Card id="sales" title={strings.listTitle} action={<SampleTag label={sampleLabel} />}>
+      <Card id="sales" title={strings.listTitle} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
           <TextField
             ref={searchRef}
@@ -218,7 +243,7 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
 
         {/* Which sales are showing: "11–20 of 205 sales". Polite live region, as on the Products screen. */}
         <p aria-live="polite" className="text-sm text-muted-foreground tabular-nums" data-testid="sale-count">
-          {countText}
+          {loaded && !loadFailed ? countText : null}
         </p>
 
         {/* Always in the page, so screen readers notice when a message appears in it. */}
@@ -233,9 +258,29 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel }: SalesM
               {message}
             </p>
           ) : null}
+          {problem ? (
+            <p
+              ref={message ? undefined : messageRef}
+              tabIndex={-1}
+              className="flex items-start gap-2 rounded-[8px] bg-danger-soft p-3 text-base font-medium text-danger"
+            >
+              {problem}
+            </p>
+          ) : null}
         </div>
 
-        {data.total === 0 && !isFiltered ? (
+        {loadFailed ? (
+          <div className="flex flex-col items-start gap-4">
+            <p role="alert" className="text-base text-danger">
+              {dataStatus.loadFailed}
+            </p>
+            <Button type="button" variant="outline" onClick={() => setVersion((current) => current + 1)} className={mainButtonClass}>
+              {dataStatus.retry}
+            </Button>
+          </div>
+        ) : !loaded ? (
+          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+        ) : data.total === 0 && !isFiltered ? (
           <div className="flex flex-col items-start gap-4">
             <EmptyState Icon={Receipt} title={strings.empty.title} line={strings.empty.line} />
             <Button asChild variant="outline" className={mainButtonClass}>

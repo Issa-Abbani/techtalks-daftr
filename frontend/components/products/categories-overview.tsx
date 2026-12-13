@@ -18,18 +18,20 @@ import { fill, plural, type PluralForms } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import { NO_CATEGORY, sortByName, type Category, type Product } from "@/lib/products";
-import { PAGE_SIZE, sampleProductsApi, type CategoryResult, type SampleShop } from "@/lib/products-api";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
+import { PAGE_SIZE, productsApiFor, type CategoryResult, type SampleShop } from "@/lib/products-api";
 import { productsInCategoryPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 type CategoriesOverviewProps = {
   lang: Locale;
-  /** The shop's categories and products to start with (sample data until the backend sends real ones). */
+  /** The sample shop, for sample builds (lib/data-source.ts). Real builds pass empty lists and ask the backend. */
   seed: SampleShop;
   strings: Dictionary["products"];
   /** "{n} products" in every plural form. */
   countForms: PluralForms;
   sampleLabel: string;
+  dataStatus: Dictionary["dataStatus"];
 };
 
 /** Counts per category from a list of products: what the page shows before the API answers. */
@@ -51,17 +53,20 @@ const iconButton =
  * Each row has Rename and Delete; ticking several rows on a page deletes them together (after
  * asking). "Add category" is the page's main button.
  *
- * It shares the in-memory products API with the Products page (sampleProductsApi), so a
- * category added here is in the product form's list there.
+ * It uses the same products API as the Products page (productsApiFor), so a category added
+ * here is in the product form's list there.
  */
-export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabel }: CategoriesOverviewProps) {
+export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabel, dataStatus }: CategoriesOverviewProps) {
   const text = strings.categories;
-  const [api] = useState(() => sampleProductsApi(seed, lang));
-  // The first render works from the seed, so the list shows with the page instead of after a request.
+  const [api] = useState(() => productsApiFor(seed, lang));
+  // A sample build's first render works from the seed, so the list shows with the page instead of
+  // after a request. With the backend, the list shows "Loading…" until the first answer.
   const [categories, setCategories] = useState<Category[]>(() => sortByName(seed.categories, lang));
   const [counts, setCounts] = useState<Record<string, number>>(() => countsOf(seed.products));
   // Bumped after every change, to fetch the categories and counts again.
   const [version, setVersion] = useState(0);
+  const [loaded, setLoaded] = useState(USE_SAMPLE_DATA);
+  const [loadFailed, setLoadFailed] = useState(false);
   // The page asked for, starting at 1 (shownPage below keeps it in range after deletes).
   const [page, setPage] = useState(1);
   // The ticked rows on this page, by id.
@@ -89,6 +94,10 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
       if (stale) return;
       setCategories(list);
       setCounts(byCategory);
+      setLoaded(true);
+      setLoadFailed(false);
+    }, () => {
+      if (!stale) setLoadFailed(true);
     });
     return () => {
       stale = true;
@@ -219,7 +228,7 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
         </Button>
       </div>
 
-      <Card id="categories" title={text.listTitle} action={<SampleTag label={sampleLabel} />}>
+      <Card id="categories" title={text.listTitle} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
         {/* Always in the page, so screen readers notice when a message appears in it. */}
         <div role="status">
           {notice ? (
@@ -243,7 +252,18 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
           ) : null}
         </div>
 
-        {categories.length === 0 && uncategorized === 0 ? (
+        {loadFailed ? (
+          <div className="flex flex-col items-start gap-4">
+            <p role="alert" className="text-base text-danger">
+              {dataStatus.loadFailed}
+            </p>
+            <Button type="button" variant="outline" onClick={() => setVersion((current) => current + 1)} className={mainButtonClass}>
+              {dataStatus.retry}
+            </Button>
+          </div>
+        ) : !loaded ? (
+          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+        ) : categories.length === 0 && uncategorized === 0 ? (
           <div className="flex flex-col items-start gap-4">
             <EmptyState Icon={Tags} title={text.empty.title} line={text.empty.line} />
             <Button type="button" variant="outline" onClick={openAdd} className={mainButtonClass}>

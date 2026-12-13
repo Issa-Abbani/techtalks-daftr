@@ -33,7 +33,8 @@ export function SaleList({ lang, sales, products, strings, units, onCancel }: Sa
   const time = (sale: Sale) => formatAsOf(lang, new Date(sale.soldAt));
   const items = (sale: Sale) =>
     sale.items.map((item) => {
-      const product = products[item.productId];
+      const product =
+        products[item.productId] ?? (item.productName ? { name: item.productName, unit: item.unit ?? "pcs" } : undefined);
       return fill(strings.item, {
         product: product?.name ?? strings.unknownProduct,
         quantity: product ? formatQuantity(lang, item.quantity, units[product.unit].amount) : item.quantity,

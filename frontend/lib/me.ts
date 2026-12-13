@@ -1,0 +1,67 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { api } from "@/lib/api";
+import { onSessionChange } from "@/lib/session";
+
+/*
+ * Who is signed in, their business and what they may do: GET /api/organizations/me.
+ * Fetched once per session and shared by every screen that asks.
+ */
+
+export type Me = {
+  organization: { id: string; name: string; slug: string; currency: "USD" | "LBP"; plan: string; createdAt: string };
+  profile: { id: string; email: string; role: "owner" | "member"; roleId: string | null; roleName: string | null };
+  permissions: string[];
+};
+
+let cached: Promise<Me> | null = null;
+
+// A new log in may be someone else.
+if (typeof window !== "undefined") {
+  onSessionChange(() => {
+    cached = null;
+  });
+}
+
+export function getMe(): Promise<Me> {
+  cached ??= api<Me>("/api/organizations/me").catch((error) => {
+    cached = null;
+    throw error;
+  });
+  return cached;
+}
+
+/** Forgets the cached answer, e.g. after the business is renamed. */
+export function forgetMe() {
+  cached = null;
+}
+
+/** Only the owner sees and sets what products cost the shop. */
+export function canSeeCosts(me: Me) {
+  return me.profile.role === "owner";
+}
+
+/** Whether they may invite people, change roles and remove people (the owner has every permission). */
+export function canManageTeam(me: Me) {
+  return me.permissions.includes("members.manage");
+}
+
+/** The signed-in user's details, or null until they've loaded (or when `enabled` is false). */
+export function useMe(enabled = true): Me | null {
+  const [me, setMe] = useState<Me | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let stale = false;
+    getMe()
+      .then((result) => {
+        if (!stale) setMe(result);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [enabled]);
+  return me;
+}

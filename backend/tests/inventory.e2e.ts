@@ -42,7 +42,7 @@ async function run() {
     get: (path: string) => api("GET", path, { token }),
     post: (path: string, body?: unknown) => api("POST", path, { token, body }),
     put: (path: string, body: unknown) => api("PUT", path, { token, body }),
-    del: (path: string) => api("DELETE", path, { token }),
+    del: (path: string, body?: unknown) => api("DELETE", path, { token, body }),
   });
   const o = as(owner.token);
 
@@ -210,6 +210,38 @@ async function run() {
     expectStatus(res, 400, "product_not_found");
   });
 
+  section("Stock history: GET /api/inventory/stock-adjustments");
+
+  const history = (query = "") => o.get(`/api/inventory/stock-adjustments${query}`);
+
+  await step("newest first, only changes recorded by hand, in the frontend's shape", async () => {
+    const res = await history();
+    expectStatus(res, 200);
+    const { id, at, ...newest } = res.body.items[0];
+    equal(newest, { productId: rice, type: "restock", quantityDelta: 5, reason: "Delivery" }, "newest change");
+    equal(typeof id === "string" && !Number.isNaN(Date.parse(at)), true, "id and time");
+    const times = res.body.items.map((item: { at: string }) => Date.parse(item.at));
+    equal(times, [...times].sort((a: number, b: number) => b - a), "newest first");
+    const types = new Set(res.body.items.map((item: { type: string }) => item.type));
+    equal([...types].every((type) => ["initial", "restock", "adjustment", "waste"].includes(type as string)), true, "types");
+    equal(res.body.items.some((item: { type: string; quantityDelta: number }) => item.type === "initial" && item.quantityDelta === 10), true, "rice's first count");
+  });
+
+  await step("filters by type and searches by product name (accents and case ignored)", async () => {
+    const restocks = await history("?type=restock&search=" + encodeURIComponent("ارز"));
+    expectStatus(restocks, 200);
+    equal(restocks.body.total, 1, "rice restocks");
+    equal((await history("?search=nothing-like-this")).body, { items: [], total: 0, page: 1, pageCount: 1 }, "no match");
+    expectStatus(await history("?type=sale"), 400, "validation_error");
+  });
+
+  await step("a page past the end comes back as the last page", async () => {
+    const res = await history("?pageSize=1&page=999");
+    expectStatus(res, 200);
+    equal(res.body.page, res.body.pageCount, "last page");
+    equal(res.body.items.length, 1, "one change");
+  });
+
   // -------------------------------------------------------------------------
   section("Barcodes: POST /api/inventory/barcodes");
 
@@ -224,9 +256,12 @@ async function run() {
   // -------------------------------------------------------------------------
   section("Delete: DELETE /api/inventory/:id (archives)");
 
-  await step("archives a product: 204, gone from the list and from GET", async () => {
+  await step("archives a product: 204, gone from the list, from GET and from the stock history", async () => {
     const sugar = (await list("?search=sugar")).body.items[0].id;
+    expectStatus(await o.post("/api/inventory/stock-adjustments", { productId: sugar, type: "restock", quantityDelta: 3 }), 200);
+    equal((await o.get("/api/inventory/stock-adjustments?search=sugar")).body.total, 1, "history before");
     expectStatus(await o.del(`/api/inventory/${sugar}`), 204);
+    equal((await o.get("/api/inventory/stock-adjustments?search=sugar")).body.total, 0, "history after");
     equal((await list()).body.total, 2, "listed");
     expectStatus(await o.get(`/api/inventory/${sugar}`), 404, "product_not_found");
     expectStatus(await o.del(`/api/inventory/${sugar}`), 404, "product_not_found");
@@ -234,6 +269,64 @@ async function run() {
 
   await step("its name and barcode can be used again", async () => {
     expectStatus(await o.post("/api/inventory", productBody({ name: "Sugar", sku: "2000000000015", category: { id: grainsId } })), 201);
+  });
+
+  // -------------------------------------------------------------------------
+  section("Categories: counts, add, rename, delete");
+
+  let dairyId = "";
+  let labneh = "";
+
+  await step("GET /api/categories/counts: products per category, none without one", async () => {
+    const res = await o.get("/api/categories/counts");
+    expectStatus(res, 200);
+    equal(res.body, { [grainsId]: (await list()).body.total }, "counts");
+  });
+
+  await step("POST /api/categories: 201 { id, name }", async () => {
+    const res = await o.post("/api/categories", { name: "  Dairy " });
+    expectStatus(res, 201);
+    equal(res.body.name, "Dairy", "trimmed name");
+    dairyId = res.body.id;
+  });
+
+  await step("a name that's taken (any case): 409 category_taken, naming the one that has it", async () => {
+    const res = await o.post("/api/categories", { name: "dairy" });
+    expectStatus(res, 409, "category_taken");
+    equal(res.body.details?.existing, { id: dairyId, name: "Dairy" }, "existing");
+    expectStatus(await o.post("/api/categories", { name: "   " }), 400, "validation_error");
+    expectStatus(await o.post("/api/categories", { name: "x".repeat(61) }), 400, "validation_error");
+  });
+
+  await step("PUT /api/categories/:id renames; taken names and unknown ids are refused", async () => {
+    const res = await o.put(`/api/categories/${dairyId}`, { name: "Milk & Dairy" });
+    expectStatus(res, 200);
+    equal(res.body, { id: dairyId, name: "Milk & Dairy" }, "renamed");
+    const taken = await o.put(`/api/categories/${dairyId}`, { name: "GRAINS" });
+    expectStatus(taken, 409, "category_taken");
+    equal(taken.body.details?.existing?.id, grainsId, "existing");
+    expectStatus(await o.put(`/api/categories/${dairyId}`, { name: "milk & dairy" }), 200);
+    expectStatus(await o.put("/api/categories/00000000-0000-4000-8000-000000000000", { name: "Gone" }), 404, "category_not_found");
+  });
+
+  await step("DELETE /api/categories { ids }: deletes them, their products stay without one", async () => {
+    const created = await o.post("/api/inventory", productBody({ name: "Labneh", category: { id: dairyId }, unitPrice: 3 }));
+    expectStatus(created, 201);
+    labneh = created.body.product.id;
+    const res = await o.del("/api/categories", { ids: [dairyId, "00000000-0000-4000-8000-000000000000"] });
+    expectStatus(res, 200);
+    equal(res.body, { deleted: 1 }, "deleted");
+    equal((await o.get(`/api/inventory/${labneh}`)).body.categoryId, null, "product's category");
+    equal((await o.get("/api/categories/counts")).body.none, 1, "counted under none");
+    expectStatus(await o.del("/api/categories", { ids: [] }), 400, "validation_error");
+  });
+
+  await step("the category filter's none: products without a category, and their page", async () => {
+    const res = await list("?categoryId=none");
+    equal([res.body.total, names(res)], [1, ["Labneh"]], "no category");
+    equal((await o.get(`/api/inventory/${labneh}/page?categoryId=none`)).body.page, 1, "page");
+    equal((await o.get(`/api/inventory/${rice}/page?categoryId=none`)).body.page, null, "not in it");
+    expectStatus(await o.del(`/api/inventory/${labneh}`), 204);
   });
 
   // -------------------------------------------------------------------------
@@ -289,6 +382,12 @@ async function run() {
     expectStatus(await c.post("/api/inventory/stock-adjustments", { productId: rice, type: "restock", quantityDelta: 1 }), 403, "forbidden");
     expectStatus(await c.del(`/api/inventory/${rice}`), 403, "forbidden");
     expectStatus(await c.get("/api/categories"), 200);
+    expectStatus(await c.get("/api/categories/counts"), 200);
+    // The stock history is for people who see products or change stock: a cashier gets none.
+    equal((await c.get("/api/inventory/stock-adjustments")).body.total, 0, "cashier's stock history");
+    expectStatus(await c.post("/api/categories", { name: "Mine" }), 403, "forbidden");
+    expectStatus(await c.put(`/api/categories/${grainsId}`, { name: "Mine" }), 403, "forbidden");
+    expectStatus(await c.del("/api/categories", { ids: [grainsId] }), 403, "forbidden");
   });
 
   await step("the manager can't archive without products.delete: 403", async () => {
@@ -306,6 +405,10 @@ async function run() {
     expectStatus(await x.put(`/api/inventory/${rice}`, productBody({ name: "Stolen", category: { newName: "X" } })), 404, "product_not_found");
     expectStatus(await x.del(`/api/inventory/${rice}`), 404, "product_not_found");
     expectStatus(await x.post("/api/inventory", productBody({ name: "Theirs", category: { id: grainsId } })), 400, "category_not_found");
+    expectStatus(await x.put(`/api/categories/${grainsId}`, { name: "Stolen" }), 404, "category_not_found");
+    equal((await x.del("/api/categories", { ids: [grainsId] })).body, { deleted: 0 }, "their delete");
+    equal((await x.get("/api/categories/counts")).body, {}, "their counts");
+    equal((await x.get("/api/inventory/stock-adjustments")).body.total, 0, "their stock history");
   });
 
   // -------------------------------------------------------------------------

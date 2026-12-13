@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export type InviteLinkInfo = { inviteUrl: string; email: string };
 
 /** What inviting resolves to: the link to share, or a problem to show in the form. */
-export type InviteOutcome = InviteLinkInfo | { error: "emailTaken" | "roleGone" | "failed" };
+export type InviteOutcome = InviteLinkInfo | { error: "emailTaken" | "roleGone" | "planLimit" | "failed" };
 
 type InviteDialogProps = {
   open: boolean;
@@ -100,7 +100,7 @@ function InviteForm({
           setRoleId("");
           show({}, { field: "roleId", message: text.errors.roleGone });
         } else {
-          show({}, { field: "email", message: outcome.error === "emailTaken" ? text.errors.emailTaken : text.errors.failed });
+          show({}, { field: "email", message: outcome.error === "failed" ? text.errors.failed : text.errors[outcome.error] });
         }
       }
     } finally {

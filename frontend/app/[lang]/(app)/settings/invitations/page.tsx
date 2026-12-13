@@ -6,7 +6,9 @@ import { InvitationsManager } from "@/components/team/invitations-manager";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { settingsPath } from "@/lib/routes";
+import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { sampleTeam } from "@/lib/sample-team";
+import { EMPTY_TEAM } from "@/lib/team-api";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/settings/invitations">): Promise<Metadata> {
   const { lang } = await params;
@@ -20,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/settings/i
 
 /**
  * Settings > Invitations: invite people and send them their link to join, and manage the open
- * invitations. Starts from the sample team until the page is connected to the backend.
+ * invitations. It asks the backend in the browser, or starts from the sample team in a sample build.
  */
 export default async function InvitationsSettingsPage({ params }: PageProps<"/[lang]/settings/invitations">) {
   const { lang } = await params;
@@ -31,11 +33,12 @@ export default async function InvitationsSettingsPage({ params }: PageProps<"/[l
     <SettingsSubpage backHref={settingsPath(lang)} backLabel={dict.settings.back} heading={dict.settings.invitations.title}>
       <InvitationsManager
         lang={lang}
-        seed={sampleTeam(dict)}
+        seed={USE_SAMPLE_DATA ? sampleTeam(dict) : EMPTY_TEAM}
         business={dict.appNav.sampleShopName}
         strings={dict.team}
         closeLabel={dict.products.close}
         sampleLabel={dict.dashboard.sampleData}
+        dataStatus={dict.dataStatus}
       />
     </SettingsSubpage>
   );
