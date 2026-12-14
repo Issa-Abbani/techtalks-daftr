@@ -1128,6 +1128,10 @@
       "settings.manage": {
         "label": "Change settings",
         "description": "Business details and brand colour"
+      },
+      "assistant.use": {
+        "label": "Use the AI assistant",
+        "description": "Ask about sales and products, and confirm what it proposes"
       }
     },
     "messages": {
@@ -1387,5 +1391,60 @@
       "bank": "Bank transfer",
       "other": "Other"
     }
+  },
+  "assistant": {
+    "metaTitle": "Assistant | Daftr",
+    "heading": "Assistant",
+    "subheading": "Ask about your sales, products and stock. It can prepare a sale, a product or a category for you to confirm.",
+    "openLink": "Ask the assistant",
+    "inputLabel": "Your question",
+    "placeholder": "How much did I sell this week?",
+    "send": "Send",
+    "sending": "Thinking…",
+    "you": "You",
+    "assistant": "Assistant",
+    "examples": [
+      "How much did I sell today?",
+      "Which products are running low?",
+      "What were my best sellers this month?",
+      "Sell 2 bottles of water"
+    ],
+    "examplesLabel": "Try asking",
+    "refused": "The assistant can't help with that.",
+    "limit": "That took too many steps. Try asking in a simpler way.",
+    "failed": "The assistant couldn't answer just now. Try again.",
+    "rateLimited": "You've reached the assistant's limit for now. Try again later.",
+    "proposalSale": "Record this sale?",
+    "proposalProduct": "Add this product?",
+    "proposalCategory": "Add this category?",
+    "total": "Total",
+    "price": "Price",
+    "unit": "Unit",
+    "barcode": "Barcode",
+    "category": "Category",
+    "newCategory": "new",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "confirmed": "Done. It's saved.",
+    "cancelled": "Cancelled. Nothing was saved.",
+    "expired": "This expired. Ask again.",
+    "confirmFailed": "It couldn't be saved: {reason}",
+    "unavailable": {
+      "not_configured": "The assistant isn't switched on yet.",
+      "no_permission": "Your role doesn't include the assistant. Ask the owner to add it to your role.",
+      "plan": "The assistant comes with the Business and Plus plans.",
+      "disabled_for_business": "The assistant is turned off for this business. Contact us."
+    },
+    "disclaimer": "The assistant can make mistakes. It never saves anything without your Confirm.",
+    "sample": "Sample answers: this preview doesn't use the real assistant.",
+    "loading": "Loading…"
+  },
+  "adminAssistant": {
+    "heading": "AI assistant",
+    "on": "On for this business.",
+    "off": "Turned off for this business.",
+    "turnOff": "Turn off",
+    "turnOn": "Turn on",
+    "note": "It also needs a Business or Plus plan, the assistant permission, and the server's API key."
   }
 }

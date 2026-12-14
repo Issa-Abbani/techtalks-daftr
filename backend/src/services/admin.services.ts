@@ -34,7 +34,21 @@ export async function getBusiness(orgId: string) {
   const { data, error } = await supabase.rpc("admin_business", { p_org: orgId });
   if (error) throw fromPostgrestError(error);
   if (!data) throw new HttpError(404, "That business doesn't exist.", "business_not_found");
-  return data;
+  const { data: org } = await supabase.from("organization").select("assistant_enabled").eq("id", orgId).single();
+  return { ...(data as Record<string, unknown>), assistantEnabled: org?.assistant_enabled ?? true };
+}
+
+/** Turns the AI assistant on or off for one business (on top of the global ASSISTANT_ENABLED switch). */
+export async function setAssistantEnabled(orgId: string, enabled: boolean) {
+  const { data, error } = await supabase
+    .from("organization")
+    .update({ assistant_enabled: enabled })
+    .eq("id", orgId)
+    .is("deleted_at", null)
+    .select("id");
+  if (error) throw fromPostgrestError(error);
+  if (!data?.length) throw new HttpError(404, "That business doesn't exist.", "business_not_found");
+  return getBusiness(orgId);
 }
 
 /** Approve, decline, suspend or un-suspend. The database refuses moves that don't fit the status (409). */

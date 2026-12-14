@@ -41,6 +41,8 @@ export type AdminBusinessDetail = AdminBusiness & {
   ownerSignedUpAt: string | null;
   applications: Application[];
   payments: AdminPayment[];
+  /** The AI assistant's switch for this business. */
+  assistantEnabled: boolean;
 };
 
 export type AdminPayment = Payment & {
@@ -136,6 +138,11 @@ export function listExpiring() {
   return api<{ items: AdminBusiness[] }>("/api/admin/expiring", { query: { days: 7 } });
 }
 
+/** Turns the AI assistant on or off for one business. */
+export function setAssistantEnabled(id: string, enabled: boolean) {
+  return api<AdminBusinessDetail>(`/api/admin/businesses/${encodeURIComponent(id)}/assistant`, { method: "PATCH", body: { enabled } });
+}
+
 /** WhatsApp link for a phone like +96170123456. */
 export function whatsAppLink(phone: string) {
   return `https://wa.me/${phone.replace(/[^0-9]/g, "")}`;
@@ -212,6 +219,7 @@ let sampleBusinesses: AdminBusinessDetail[] = [
   ownerSignedUpAt: app.submittedAt,
   applications: [app],
   payments: [] as AdminPayment[],
+  assistantEnabled: true,
 }));
 
 export function sampleListBusinesses(
@@ -349,4 +357,9 @@ export function sampleListExpiring(): Promise<{ items: AdminBusiness[] }> {
     .filter((b) => b.status === "approved" && b.paidPlan !== "starter" && b.paidUntil && b.paidUntil >= addDays(today, -30) && b.paidUntil <= addDays(today, 7))
     .sort((a, b) => (a.paidUntil! < b.paidUntil! ? -1 : 1));
   return Promise.resolve({ items: structuredClone(items) });
+}
+
+export function sampleSetAssistantEnabled(id: string, enabled: boolean): Promise<AdminBusinessDetail> {
+  sampleBusinesses = sampleBusinesses.map((b) => (b.id === id ? { ...b, assistantEnabled: enabled } : b));
+  return sampleGetBusiness(id);
 }

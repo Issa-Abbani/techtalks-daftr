@@ -1145,6 +1145,10 @@
       "settings.manage": {
         "label": "Modifier les réglages",
         "description": "Informations du commerce et couleur de marque"
+      },
+      "assistant.use": {
+        "label": "Utiliser l'assistant IA",
+        "description": "Poser des questions sur les ventes et les produits, et confirmer ce qu'il propose"
       }
     },
     "messages": {
@@ -1404,5 +1408,60 @@
       "bank": "Virement bancaire",
       "other": "Autre"
     }
+  },
+  "assistant": {
+    "metaTitle": "Assistant | Daftr",
+    "heading": "Assistant",
+    "subheading": "Posez vos questions sur vos ventes, produits et stock. Il peut préparer une vente, un produit ou une catégorie que vous confirmez.",
+    "openLink": "Demander à l'assistant",
+    "inputLabel": "Votre question",
+    "placeholder": "Combien ai-je vendu cette semaine ?",
+    "send": "Envoyer",
+    "sending": "Réflexion…",
+    "you": "Vous",
+    "assistant": "Assistant",
+    "examples": [
+      "Combien ai-je vendu aujourd'hui ?",
+      "Quels produits sont presque épuisés ?",
+      "Quelles sont mes meilleures ventes ce mois-ci ?",
+      "Vends 2 bouteilles d'eau"
+    ],
+    "examplesLabel": "Essayez",
+    "refused": "L'assistant ne peut pas aider pour cela.",
+    "limit": "Cela a demandé trop d'étapes. Reformulez plus simplement.",
+    "failed": "L'assistant n'a pas pu répondre. Réessayez.",
+    "rateLimited": "Vous avez atteint la limite de l'assistant pour l'instant. Réessayez plus tard.",
+    "proposalSale": "Enregistrer cette vente ?",
+    "proposalProduct": "Ajouter ce produit ?",
+    "proposalCategory": "Ajouter cette catégorie ?",
+    "total": "Total",
+    "price": "Prix",
+    "unit": "Unité",
+    "barcode": "Code-barres",
+    "category": "Catégorie",
+    "newCategory": "nouvelle",
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "confirmed": "C'est fait, c'est enregistré.",
+    "cancelled": "Annulé. Rien n'a été enregistré.",
+    "expired": "Expiré. Redemandez.",
+    "confirmFailed": "Impossible d'enregistrer : {reason}",
+    "unavailable": {
+      "not_configured": "L'assistant n'est pas encore activé.",
+      "no_permission": "Votre rôle n'inclut pas l'assistant. Demandez au propriétaire de l'ajouter.",
+      "plan": "L'assistant est inclus dans les formules Business et Plus.",
+      "disabled_for_business": "L'assistant est désactivé pour ce commerce. Contactez-nous."
+    },
+    "disclaimer": "L'assistant peut se tromper. Il n'enregistre jamais rien sans votre confirmation.",
+    "sample": "Réponses d'exemple : cet aperçu n'utilise pas le vrai assistant.",
+    "loading": "Chargement…"
+  },
+  "adminAssistant": {
+    "heading": "Assistant IA",
+    "on": "Activé pour ce commerce.",
+    "off": "Désactivé pour ce commerce.",
+    "turnOff": "Désactiver",
+    "turnOn": "Activer",
+    "note": "Il faut aussi une formule Business ou Plus, la permission de l'assistant et la clé API du serveur."
   }
 }

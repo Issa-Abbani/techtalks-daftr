@@ -8,6 +8,7 @@ End-to-end tests for the backend, run against the real Supabase project.
 | [`inventory.e2e.ts`](inventory.e2e.ts) | Products, categories, stock, barcodes, and cost prices being the owner's alone: 38 checks |
 | [`sales.e2e.ts`](sales.e2e.ts) | Sales: record, list, search, edit, cancel, permissions: 43 checks |
 | [`subscriptions.e2e.ts`](subscriptions.e2e.ts) | Plans and manual payments: record, pay early, void, expiry back to Starter, the owner's payment list |
+| [`assistant.e2e.ts`](assistant.e2e.ts) | The AI assistant with a **scripted fake model** (no Anthropic calls, nothing billed): availability, tools per role, refused tools, proposals and Confirm, limits, the log |
 | [`admin.e2e.ts`](admin.e2e.ts) | Business approval and the God dashboard: applying, decline, re-apply, approve, plan, suspend, un-suspend |
 | [`harness.ts`](harness.ts) | Shared by the suites: the step runner, HTTP helpers, test users, cleanup |
 | [`tsconfig.json`](tsconfig.json) | Lets `tsc` type-check the tests with the code they import, without putting tests in `dist/` |
@@ -24,6 +25,7 @@ npm run test:inventory   # only products, categories, stock and barcodes
 npm run test:sales       # only sales
 npm run test:admin       # only business approval and the God dashboard
 npm run test:subscriptions  # only plans and payments
+npm run test:assistant      # only the AI assistant (fake model)
 npm run test:typecheck
 ```
 
@@ -45,7 +47,7 @@ Each passing suite ends with `All <n> checks passed.` and exit code 0. A failing
 ## What happens when it runs
 
 ```
-tests/team.e2e.ts, inventory.e2e.ts, sales.e2e.ts, admin.e2e.ts, subscriptions.e2e.ts   (using tests/harness.ts)
+tests/team.e2e.ts, inventory.e2e.ts, sales.e2e.ts, admin.e2e.ts, subscriptions.e2e.ts, assistant.e2e.ts   (using tests/harness.ts)
   ├─ starts src/app.ts on a random port
   ├─ sends HTTP requests to it, like the frontend does
   │     └─ backend → Supabase (auth, RLS policies, database functions)
@@ -475,3 +477,7 @@ All helpers come from `harness.ts`. If a step creates a business some other way,
 | The date passes | Starter again (paid plan remembered), members kept, listed in `/api/admin/expiring` |
 | Paying after it ended | Starts today |
 | Setting the plan by hand | No end date; a bad plan is 400 |
+
+## What is tested: assistant suite (`assistant.e2e.ts`)
+
+The model is replaced with `setAssistantModel()` and a script of answers, so the suite needs no API key and costs nothing. It checks: no key gives 503 and Starter gives 402; numbers come from `sales_report` with no costs; the owner is offered every tool and a helper only theirs; unknown tools and bad input are refused back to the model; a refusal and the round limit stop the loop; proposals save nothing until Confirm, can be confirmed once, only by their person, within 15 minutes; cancel; the God dashboard switch and `ASSISTANT_ENABLED=false`; the hourly limit (429); every kind of event is logged and the app can't read the log. Full design: `docs/superpowers/specs/2026-12-14-ai-assistant-design.md`.

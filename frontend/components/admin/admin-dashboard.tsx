@@ -31,6 +31,8 @@ import {
   sampleListExpiring,
   sampleRecordPayment,
   sampleVoidPayment,
+  sampleSetAssistantEnabled,
+  setAssistantEnabled,
   voidPayment,
   whatsAppLink,
   type AdminBusiness,
@@ -59,6 +61,7 @@ const data = USE_SAMPLE_DATA
       pay: sampleRecordPayment,
       voidPay: sampleVoidPayment,
       expiring: sampleListExpiring,
+      assistant: sampleSetAssistantEnabled,
       isAdmin: () => Promise.resolve(true),
     }
   : {
@@ -69,6 +72,7 @@ const data = USE_SAMPLE_DATA
       pay: recordPayment,
       voidPay: voidPayment,
       expiring: listExpiring,
+      assistant: setAssistantEnabled,
       isAdmin: isPlatformAdmin,
     };
 
@@ -88,6 +92,7 @@ type Labels = {
   admin: Strings;
   billing: Dictionary["adminBilling"];
   plans: Dictionary["billing"]["plans"];
+  assistant: Dictionary["adminAssistant"];
   apply: Dictionary["apply"];
   pagination: Dictionary["products"]["pagination"];
   close: string;
@@ -701,6 +706,27 @@ function BusinessDetail({
         }
         onVoid={(paymentId, reason) => run(() => data.voidPay(id, paymentId, reason))}
       />
+
+      <section className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4 sm:p-6" aria-labelledby="assistant-switch">
+        <h2 id="assistant-switch" className="text-lg font-semibold text-ink">
+          {labels.assistant.heading}
+        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-base text-ink" data-testid="assistant-state">
+            {business.assistantEnabled ? labels.assistant.on : labels.assistant.off}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => run(() => data.assistant(id, !business.assistantEnabled))}
+            className="h-11 rounded-[8px] px-4"
+          >
+            {business.assistantEnabled ? labels.assistant.turnOff : labels.assistant.turnOn}
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">{labels.assistant.note}</p>
+      </section>
 
       {earlier.length ? (
         <section className="flex flex-col gap-3">

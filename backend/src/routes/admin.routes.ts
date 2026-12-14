@@ -5,6 +5,7 @@ import {
   getBusinessById,
   getBusinesses,
   getExpiring,
+  setAssistant,
   setPlan,
   statusAction,
   voidPaymentById,
@@ -26,3 +27,4 @@ adminRoutes.patch("/businesses/:businessId/plan", setPlan);
 adminRoutes.post("/businesses/:businessId/payments", addPayment);
 adminRoutes.post("/businesses/:businessId/payments/:paymentId/void", voidPaymentById);
 adminRoutes.get("/expiring", getExpiring);
+adminRoutes.patch("/businesses/:businessId/assistant", setAssistant);

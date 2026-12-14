@@ -32,6 +32,7 @@ export default async function AdminPage({
         admin: dict.admin,
         billing: dict.adminBilling,
         plans: dict.billing.plans,
+        assistant: dict.adminAssistant,
         apply: dict.apply,
         pagination: dict.products.pagination,
         close: dict.products.close,

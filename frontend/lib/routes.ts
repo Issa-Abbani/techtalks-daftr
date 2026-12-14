@@ -28,6 +28,11 @@ export function adminPath(lang: Locale) {
 
 // Pages inside the signed-in app (the (app) folder).
 
+/** The AI assistant, e.g. "/en/assistant". */
+export function assistantPath(lang: Locale) {
+  return `/${lang}/assistant`;
+}
+
 /** The dashboard, which the navbar's "Home" tab opens, e.g. "/en/dashboard". */
 export function dashboardPath(lang: Locale) {
   return `/${lang}/dashboard`;

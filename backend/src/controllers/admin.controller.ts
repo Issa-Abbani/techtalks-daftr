@@ -14,6 +14,7 @@ import {
   PAYMENT_METHODS,
   PLANS,
   recordPayment,
+  setAssistantEnabled,
   voidPayment,
   type StatusAction,
 } from "../services/admin.services.js";
@@ -104,6 +105,13 @@ export async function voidPaymentById(req: Request, res: Response) {
 export async function getExpiring(req: Request, res: Response) {
   const { days } = parse(expiringQuery, req.query);
   res.json(await listExpiring(days));
+}
+
+// PATCH /api/admin/businesses/:businessId/assistant  { enabled }
+export async function setAssistant(req: Request, res: Response) {
+  const { businessId } = parse(businessParams, req.params) as { businessId: string };
+  const { enabled } = parse(z.object({ enabled: z.boolean({ error: "enabled must be true or false." }) }), req.body);
+  res.json(await setAssistantEnabled(businessId, enabled));
 }
 
 // PATCH /api/admin/businesses/:businessId/plan  { plan }

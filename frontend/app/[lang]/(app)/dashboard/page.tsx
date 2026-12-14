@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ChartColumn } from "lucide-react";
 
 import { SampleTag } from "@/components/app/sample-tag";
+import { AssistantLink } from "@/components/assistant/assistant-link";
 import { StatusBadge } from "@/components/app/status-badge";
 import { BarChart, type BarChartRow } from "@/components/dashboard/bar-chart";
 import { RecentSales } from "@/components/dashboard/recent-sales";
@@ -12,7 +13,7 @@ import { summarizeShop } from "@/lib/dashboard";
 import { fill, formatAsOf, formatDay, formatList, formatMoney, formatPrice, formatQuantity, plural } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
-import { productsPath, salesPath } from "@/lib/routes";
+import { assistantPath, productsPath, salesPath } from "@/lib/routes";
 import { newestFirst, summarizeWeek } from "@/lib/sales";
 import { sampleAsOf, sampleProducts, type SampleProductId } from "@/lib/sample-dashboard";
 import { sampleProductData } from "@/lib/sample-products";
@@ -116,7 +117,10 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{t.heading}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{t.heading}</h1>
+        <AssistantLink href={assistantPath(lang)} label={getDictionary(lang).assistant.openLink} />
+      </div>
 
       {/* Stacked on phones, two per row from 640px, all four from 1280px (Ledger StatCard: never more than four). */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
