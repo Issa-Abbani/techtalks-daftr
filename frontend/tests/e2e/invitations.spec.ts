@@ -163,12 +163,12 @@ for (const lang of languages) {
       await expect(password).toBeFocused();
       await password.fill("short");
       await submit.click();
-      await expect(page.getByText(dict.auth.errors.passwordTooShort)).toBeVisible();
+      await expect(page.getByText(dict.auth.errors.passwordWeak)).toBeVisible();
 
-      await password.fill("a-long-password");
+      await password.fill("Strong-Pass-2026");
       await submit.click();
       await expect(page).toHaveURL(`/${lang}/verify-email`);
-      expect(signup).toEqual({ email: invitation.email, password: "a-long-password", inviteToken: "token-123" });
+      expect(signup).toEqual({ email: invitation.email, password: "Strong-Pass-2026", inviteToken: "token-123" });
     });
 
     test("an unknown or expired link, a link without its token, and a failed check each say what to do", async ({ page }) => {
@@ -199,7 +199,7 @@ for (const lang of languages) {
         route.fulfill({ status: 409, json: { message: "An account with this email already exists." } })
       );
       await page.goto(`/${lang}/join?invite=token-123`);
-      await page.getByLabel(dict.auth.fields.passwordLabel, { exact: true }).fill("a-long-password");
+      await page.getByLabel(dict.auth.fields.passwordLabel, { exact: true }).fill("Strong-Pass-2026");
       await page.getByRole("button", { name: fill(j.submit, { business: "Buzzy Beans" }) }).click();
       // (Next.js keeps an empty alert of its own on every page for announcing new pages.)
       await expect(page.locator('form [role="alert"]')).toHaveText("An account with this email already exists.");

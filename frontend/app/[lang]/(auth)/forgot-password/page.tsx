@@ -22,7 +22,7 @@ export async function generateMetadata({
 export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/forgot-password">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { fields, errors, resetPassword, verifyEmail } = getDictionary(lang).auth;
+  const { fields, errors, resetPassword, verifyEmail, passwordRules } = getDictionary(lang).auth;
 
   return (
     <>
@@ -47,7 +47,8 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
           showPassword: fields.showPassword,
           hidePassword: fields.hidePassword,
           passwordRequired: errors.passwordRequired,
-          passwordTooShort: errors.passwordTooShort,
+          passwordWeak: errors.passwordWeak,
+          passwordRules,
           submitNewPassword: resetPassword.submitNewPassword,
           done: resetPassword.done,
           requestFailed: errors.requestFailed,

@@ -22,7 +22,7 @@ export async function generateMetadata({
 export default async function SignupPage({ params }: PageProps<"/[lang]/signup">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { fields, errors, signup } = getDictionary(lang).auth;
+  const { fields, errors, signup, passwordRules } = getDictionary(lang).auth;
 
   return (
     <>
@@ -38,7 +38,7 @@ export default async function SignupPage({ params }: PageProps<"/[lang]/signup">
           businessNameLabel: signup.businessNameLabel,
           businessNameHint: signup.businessNameHint,
           businessNamePlaceholder: signup.businessNamePlaceholder,
-          passwordHint: signup.passwordHint,
+          passwordRules,
           submit: signup.submit,
         }}
       />

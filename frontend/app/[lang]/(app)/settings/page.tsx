@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { AdminSettingsLink } from "@/components/admin/admin-settings-link";
 import { LogOutButton } from "@/components/settings/log-out-button";
 import { SettingsList } from "@/components/settings/settings-list";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
-import { businessSettingsPath, invitationsSettingsPath, profileSettingsPath, teamSettingsPath } from "@/lib/routes";
+import { adminPath, businessSettingsPath, planSettingsPath, invitationsSettingsPath, profileSettingsPath, teamSettingsPath } from "@/lib/routes";
 
 export async function generateMetadata({
   params,
@@ -23,7 +24,7 @@ export async function generateMetadata({
 export default async function SettingsPage({ params }: PageProps<"/[lang]/settings">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { settings } = getDictionary(lang);
+  const { settings, admin, billing } = getDictionary(lang);
 
   return (
     // Settings is a column of forms, so it stays narrow even on wide screens.
@@ -35,8 +36,10 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/settin
           { href: businessSettingsPath(lang), ...settings.business },
           { href: teamSettingsPath(lang), ...settings.team },
           { href: invitationsSettingsPath(lang), ...settings.invitations },
+          { href: planSettingsPath(lang), title: billing.title, description: billing.description },
         ]}
       />
+      <AdminSettingsLink link={{ href: adminPath(lang), title: admin.linkTitle, description: admin.linkDescription }} />
       <LogOutButton lang={lang} label={settings.logout} />
     </div>
   );

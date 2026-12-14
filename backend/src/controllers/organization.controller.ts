@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { parse } from "../lib/validate.js";
-import { listPermissions, updateOrganization } from "../services/organization.services.js";
+import { listMyPayments, listPermissions, updateOrganization } from "../services/organization.services.js";
 
 // GET /api/organizations/me
 // The signed-in user's business, their own profile and what they may do.
@@ -34,4 +34,10 @@ export async function updateMyOrganization(req: Request, res: Response) {
 // The fixed list of permissions a role can be built from.
 export async function getPermissions(_req: Request, res: Response) {
   res.json(await listPermissions(res.locals.db));
+}
+
+// GET /api/organizations/me/payments  (owner only)
+// The plan payments recorded for this business, newest first.
+export async function getMyPayments(_req: Request, res: Response) {
+  res.json(await listMyPayments(res.locals.db));
 }

@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   "reports.view",
   "members.manage",
   "settings.manage",
+  "assistant.use",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

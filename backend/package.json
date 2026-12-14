@@ -4,11 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "npm run test:typecheck && npm run test:team && npm run test:inventory && npm run test:sales",
+    "test": "npm run test:typecheck && npm run test:team && npm run test:inventory && npm run test:sales && npm run test:admin && npm run test:subscriptions && npm run test:assistant",
+    "test:admin": "tsx tests/admin.e2e.ts",
+    "test:subscriptions": "tsx tests/subscriptions.e2e.ts",
+    "test:assistant": "tsx tests/assistant.e2e.ts",
     "test:team": "tsx tests/team.e2e.ts",
     "test:inventory": "tsx tests/inventory.e2e.ts",
     "test:sales": "tsx tests/sales.e2e.ts",
     "test:typecheck": "tsc -p tests",
+    "seed:test-account": "tsx scripts/seed-test-account.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js"
@@ -18,6 +22,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@clerk/express": "^2.1.99",
     "@supabase/supabase-js": "^2.119.2",
     "cors": "^2.8.6",

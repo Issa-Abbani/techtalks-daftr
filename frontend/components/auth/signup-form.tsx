@@ -4,8 +4,9 @@ import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
+import { PasswordRules, type PasswordRuleStrings } from "@/components/auth/password-rules";
 import { TextField } from "@/components/auth/text-field";
-import { isEmail } from "@/components/auth/validation";
+import { failedPasswordRules, isEmail } from "@/components/auth/validation";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/lib/i18n-config";
 import { dashboardPath } from "@/lib/routes";
@@ -24,7 +25,7 @@ type SignupFormStrings = {
   emailLabel: string;
   emailPlaceholder: string;
   passwordLabel: string;
-  passwordHint: string;
+  passwordRules: PasswordRuleStrings & { met: string; notMet: string };
   showPassword: string;
   hidePassword: string;
   submit: string;
@@ -32,7 +33,7 @@ type SignupFormStrings = {
   emailRequired: string;
   emailInvalid: string;
   passwordRequired: string;
-  passwordTooShort: string;
+  passwordWeak: string;
   requestFailed: string;
 };
 
@@ -43,11 +44,7 @@ type Errors = Partial<Record<Field, string>>;
 // In screen order, so the first invalid field gets focus.
 const FIELDS: Field[] = ["organizationName", "email", "password"];
 
-// Placeholder rule from the Ledger copy until the team sets the real password policy.
-// If it changes, change the hint and the "too short" message in both locale files too.
-const MIN_PASSWORD_LENGTH = 8;
-
-function validate(field: Field, value: string, strings: SignupFormStrings) {
+function validate(field: Field, value: string, strings: SignupFormStrings, email: string) {
   if (field === "organizationName") {
     return value.trim() ? undefined : strings.businessNameRequired;
   }
@@ -58,7 +55,7 @@ function validate(field: Field, value: string, strings: SignupFormStrings) {
     return undefined;
   }
   if (!value) return strings.passwordRequired;
-  if (value.length < MIN_PASSWORD_LENGTH) return strings.passwordTooShort;
+  if (failedPasswordRules(value, email).length) return strings.passwordWeak;
   return undefined;
 }
 
@@ -79,7 +76,7 @@ export function SignupForm({ lang, strings }: { lang: Locale; strings: SignupFor
   function handleBlur(field: Field, value: string) {
     // Empty fields are flagged on submit, so tabbing or tapping past a field doesn't nag.
     if (!value.trim()) return;
-    setErrors((current) => ({ ...current, [field]: validate(field, value, strings) }));
+    setErrors((current) => ({ ...current, [field]: validate(field, value, strings, email) }));
   }
 
   function clearError(field: Field) {
@@ -94,7 +91,7 @@ export function SignupForm({ lang, strings }: { lang: Locale; strings: SignupFor
     const values = { organizationName, email, password };
     const next: Errors = {};
     for (const field of FIELDS) {
-      next[field] = validate(field, values[field], strings);
+      next[field] = validate(field, values[field], strings, email);
     }
     // Render the errors first, so a screen reader hears the message when focus lands on the field.
     flushSync(() => setErrors(next));
@@ -229,7 +226,6 @@ export function SignupForm({ lang, strings }: { lang: Locale; strings: SignupFor
         name="password"
         autoComplete="new-password"
         value={password}
-        hint={strings.passwordHint}
         toggleLabels={{ show: strings.showPassword, hide: strings.hidePassword }}
         error={errors.password}
         onBlur={() => handleBlur("password", password)}
@@ -239,6 +235,7 @@ export function SignupForm({ lang, strings }: { lang: Locale; strings: SignupFor
           setRequestError(undefined);
         }}
       />
+      <PasswordRules password={password} email={email} strings={strings.passwordRules} />
       {requestError && (
         <p role="alert" className="text-sm text-destructive">
           {requestError}

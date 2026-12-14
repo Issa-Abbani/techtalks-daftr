@@ -16,7 +16,22 @@ export function signupPath(lang: Locale) {
   return `/${lang}/signup`;
 }
 
+/** The application form and its status (before a business is approved), e.g. "/en/apply". */
+export function applyPath(lang: Locale) {
+  return `/${lang}/apply`;
+}
+
+/** The God dashboard, for platform admins only, e.g. "/en/admin". */
+export function adminPath(lang: Locale) {
+  return `/${lang}/admin`;
+}
+
 // Pages inside the signed-in app (the (app) folder).
+
+/** The AI assistant, e.g. "/en/assistant". */
+export function assistantPath(lang: Locale) {
+  return `/${lang}/assistant`;
+}
 
 /** The dashboard, which the navbar's "Home" tab opens, e.g. "/en/dashboard". */
 export function dashboardPath(lang: Locale) {
@@ -71,6 +86,11 @@ export function businessSettingsPath(lang: Locale) {
 /** Settings > Team (people, invitations and roles), e.g. "/en/settings/team". */
 export function teamSettingsPath(lang: Locale) {
   return `/${lang}/settings/team`;
+}
+
+/** Settings > Plan and payments (owner only), e.g. "/en/settings/plan". */
+export function planSettingsPath(lang: Locale) {
+  return `/${lang}/settings/plan`;
 }
 
 /** Settings > Invitations (invite people, send their links, cancel), e.g. "/en/settings/invitations". */

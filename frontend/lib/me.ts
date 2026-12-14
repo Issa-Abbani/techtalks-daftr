@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
+import type { BusinessStatus } from "@/lib/applications-api";
 import { onSessionChange } from "@/lib/session";
 
 /*
@@ -11,7 +12,21 @@ import { onSessionChange } from "@/lib/session";
  */
 
 export type Me = {
-  organization: { id: string; name: string; slug: string; currency: "USD" | "LBP"; plan: string; createdAt: string };
+  organization: {
+    id: string;
+    name: string;
+    slug: string;
+    currency: "USD" | "LBP";
+    /** Today's plan: the paid plan, or Starter once its paid-until date has passed. */
+    plan: "starter" | "business" | "plus";
+    /** The plan last paid for, and its last paid day (null: no end date). */
+    paidPlan: "starter" | "business" | "plus";
+    paidUntil: string | null;
+    createdAt: string;
+    /** Only an approved business can use the app; the others are sent to /apply. */
+    status: BusinessStatus;
+    suspendedReason: string | null;
+  };
   profile: { id: string; email: string; role: "owner" | "member"; roleId: string | null; roleName: string | null };
   permissions: string[];
 };

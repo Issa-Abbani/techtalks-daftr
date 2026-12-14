@@ -133,8 +133,27 @@ export const forgetUser = (userId: string) => createdUserIds.delete(userId);
 
 type SignUpMetadata = { organization_name: string; currency?: string } | { invite_token: string };
 
-/** Creates a user (see SIGNUP_VIA_API above) and returns their id. */
-export async function createUser(userEmail: string, metadata: SignUpMetadata): Promise<string> {
+/**
+ * Creates a user (see SIGNUP_VIA_API above) and returns their id.
+ * A new business starts as "applying" and can't use the app until a platform admin approves it.
+ * Most suites test the app itself, so the business is approved straight away unless
+ * `approve: false` is passed (the admin suite tests the approval steps).
+ */
+export async function createUser(userEmail: string, metadata: SignUpMetadata, options: { approve?: boolean } = {}): Promise<string> {
+  const id = await createAuthUser(userEmail, metadata);
+  if ("organization_name" in metadata && options.approve !== false) await approveBusinessOf(id);
+  return id;
+}
+
+/** Approves the business this user owns, with the admin key (test setup only). */
+export async function approveBusinessOf(userId: string) {
+  const { data: profile, error } = await admin.from("profiles").select("org_id").eq("id", userId).single();
+  if (error) throw new Error(`finding the business of ${userId} failed: ${error.message}`);
+  const { error: updateError } = await admin.from("organization").update({ status: "approved" }).eq("id", profile.org_id);
+  if (updateError) throw new Error(`approving ${profile.org_id} failed: ${updateError.message}`);
+}
+
+async function createAuthUser(userEmail: string, metadata: SignUpMetadata): Promise<string> {
   if (SIGNUP_VIA_API) {
     const body =
       "invite_token" in metadata
@@ -170,9 +189,9 @@ export async function login(userEmail: string): Promise<string> {
  * Signs up a new owner with their own business and logs them in.
  * The business is deleted at the end of the run.
  */
-export async function createOwner(who: string, organizationName: string) {
+export async function createOwner(who: string, organizationName: string, options: { approve?: boolean } = {}) {
   const ownerEmail = email(who);
-  const id = await createUser(ownerEmail, { organization_name: organizationName });
+  const id = await createUser(ownerEmail, { organization_name: organizationName }, options);
   const token = await login(ownerEmail);
   const me = await api("GET", "/api/organizations/me", { token });
   expectStatus(me, 200);

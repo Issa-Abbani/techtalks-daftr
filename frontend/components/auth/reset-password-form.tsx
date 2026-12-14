@@ -4,8 +4,9 @@ import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { CODE_LENGTH, CodeInput } from "@/components/auth/code-input";
+import { PasswordRules, type PasswordRuleStrings } from "@/components/auth/password-rules";
 import { TextField } from "@/components/auth/text-field";
-import { isEmail } from "@/components/auth/validation";
+import { failedPasswordRules, isEmail } from "@/components/auth/validation";
 import { Button } from "@/components/ui/button";
 import { ApiError, postPublic } from "@/lib/api";
 import { fill } from "@/lib/format";
@@ -26,13 +27,13 @@ type ResetPasswordFormStrings = {
   showPassword: string;
   hidePassword: string;
   passwordRequired: string;
-  passwordTooShort: string;
+  passwordWeak: string;
+  passwordRules: PasswordRuleStrings & { met: string; notMet: string };
   submitNewPassword: string;
   done: string;
   requestFailed: string;
 };
 
-const MIN_PASSWORD_LENGTH = 8;
 
 function validateEmail(value: string, strings: ResetPasswordFormStrings) {
   const email = value.trim();
@@ -201,8 +202,8 @@ function NewPasswordStep({
     const nextCode = code.length < CODE_LENGTH ? strings.codeIncomplete : undefined;
     const nextPassword = !password
       ? strings.passwordRequired
-      : password.length < MIN_PASSWORD_LENGTH
-        ? strings.passwordTooShort
+      : failedPasswordRules(password, email).length
+        ? strings.passwordWeak
         : undefined;
     // Render the errors first, so a screen reader hears the message when focus lands on the field.
     flushSync(() => {
@@ -253,6 +254,7 @@ function NewPasswordStep({
           setPasswordError(undefined);
         }}
       />
+      <PasswordRules password={password} email={email} strings={strings.passwordRules} />
       <RequestError text={requestError} />
       <Button type="submit" disabled={busy} className={submitClass}>
         {strings.submitNewPassword}

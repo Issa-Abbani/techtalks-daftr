@@ -36,9 +36,16 @@ const frMap = new Map(frLeaves.map((l) => [l.path, l.value]));
 
 const ARABIC = /[؀-ۿ]/;
 const LATIN = /[A-Za-z]/;
+// Brand names that stay in Latin letters inside Arabic sentences.
+const BRAND_NAMES = /\b(OMT|Whish)\b/g;
 
 // Values that are legitimately the same in every language (addresses, prices, numbers).
 const LANGUAGE_NEUTRAL = new Set([
+  // Lebanese money-transfer services: their names are written in Latin letters in Arabic too.
+  "billing.methods.omt",
+  "billing.methods.whish",
+  "adminBilling.methods.omt",
+  "adminBilling.methods.whish",
   "hero.preview.url",
   "hero.preview.stockValueAmount",
   "contact.details.email.value",
@@ -55,6 +62,11 @@ const LANGUAGE_NEUTRAL = new Set([
   "pricing.plans[1].price",
   "pricing.plans[2].price",
 ]);
+
+// Arabic values that show Latin on purpose: passwords need a-z and A-Z, so those rules show them, and the
+// testing warning names a setting (ADMIN_OPEN_FOR_TESTING).
+// They must still contain Arabic text.
+const LATIN_EXAMPLES = new Set(["auth.passwordRules.lower", "auth.passwordRules.upper", "admin.openForTesting"]);
 
 describe("locale files", () => {
   it("English and Arabic have exactly the same keys and array lengths", () => {
@@ -93,7 +105,8 @@ describe("locale files", () => {
       .filter((l) => {
         const v = String(l.value);
         // Placeholders like {time} are filled in by the code, so their Latin names don't count as English.
-        return !ARABIC.test(v) || LATIN.test(v.replace(/\{\w+\}/g, "")) || v === enMap.get(l.path);
+        const latin = !LATIN_EXAMPLES.has(l.path) && LATIN.test(v.replace(/\{\w+\}/g, "").replace(BRAND_NAMES, ""));
+        return !ARABIC.test(v) || latin || v === enMap.get(l.path);
       })
       .map((l) => `${l.path}: "${l.value}"`);
     assert.deepEqual(untranslated, [], "Arabic values that are missing Arabic text or still contain English");

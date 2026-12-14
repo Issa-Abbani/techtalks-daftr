@@ -45,8 +45,9 @@ async function run() {
 
   await step("sign-up with a bad email and short password lists both problems", async () => {
     const res = await api("POST", "/api/auth/signup", { body: { email: "nope", password: "short", organizationName: "X" } });
+    // "short" breaks several password rules; each is listed, all under the password field.
     expectStatus(res, 400, "validation_error");
-    const fields = res.body.details.map((d: { field: string }) => d.field).sort();
+    const fields = [...new Set(res.body.details.map((d: { field: string }) => d.field))].sort();
     equal(fields, ["email", "password"], "fields with errors");
   });
 
@@ -112,9 +113,11 @@ async function run() {
     expectStatus(await api("POST", "/api/auth/verify-email", { body: { email: ownerEmail, code: "000000" } }), 400, "code_invalid");
     expectStatus(await api("POST", "/api/auth/verify-email", { body: { email: ownerEmail, code: "12ab" } }), 400, "validation_error");
     expectStatus(await api("POST", "/api/auth/resend-verification", { body: { email: "not-an-email" } }), 400, "validation_error");
-    const reset = await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, code: "000000", newPassword: "another-password" } });
+    const reset = await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, code: "000000", newPassword: "Another-Pass-2026" } });
     expectStatus(reset, 400, "reset_invalid");
-    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, newPassword: "another-password" } }), 400);
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, newPassword: "Another-Pass-2026" } }), 400);
+    // A weak new password is refused before the code is even checked.
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, code: "000000", newPassword: "password123" } }), 400, "validation_error");
     // The password is unchanged.
     expectStatus(await api("POST", "/api/auth/login", { body: { email: ownerEmail, password: PASSWORD } }), 200);
   });

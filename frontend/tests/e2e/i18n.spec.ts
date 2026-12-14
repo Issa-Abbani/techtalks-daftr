@@ -49,7 +49,7 @@ async function renderedText(page: Page) {
 const RENDERED_LATER = new Set(["nav.menuTitle"]);
 // Sections that render on other pages (log in, sign up, the signed-in app), not on the home page.
 // dataStatus is the app's loading and error lines, shown only while it talks to the backend.
-const OTHER_PAGES = ["auth.", "appNav.", "settings.", "stockStatus.", "dashboard.", "products.", "sales.", "stock.", "team.", "join.", "errorPages.", "dataStatus."];
+const OTHER_PAGES = ["auth.", "appNav.", "settings.", "stockStatus.", "dashboard.", "products.", "sales.", "stock.", "team.", "join.", "errorPages.", "dataStatus.", "apply.", "admin.", "billing.", "adminBilling.", "assistant.", "adminAssistant."];
 const LATIN_ALLOWED_IN_AR = ["app.daftr.com/dashboard", "hello@daftr.app", "you@example.com"];
 
 for (const lang of ["en", "ar", "fr"] as const) {

@@ -23,6 +23,10 @@ The app's pages (Products, Categories, Stock changes, Sales, New sale, Settings 
 
 Signing in is Supabase Auth, through the backend's `/api/auth` (the frontend has no Supabase client): log in, sign up, the 6-digit code that confirms a new account's email (and a new code), forgot password (a code, then a new password), staying signed in (refresh) and Log out (Settings). The codes need Supabase's "Confirm signup" and "Reset password" email templates to include `{{ .Token }}`.
 
+**Test login.** `cd ../backend && npm run seed:test-account` makes a ready-to-use owner login on the demo Supabase project (email already confirmed, business on the plus plan) and saves it to `backend/.env` as `TEST_ACCOUNT_EMAIL` and `TEST_ACCOUNT_PASSWORD`. Running it again resets that login's password to the one in `.env`. Once the God dashboard exists, the same script makes this login a platform admin. Demo project only.
+
+**Passwords.** Sign up, Join and Reset password need 10 to 72 characters with a lowercase letter, a capital, a number and a symbol, no spaces, and not the part of the email before the @. A checklist under the field ticks each rule off while typing. The rules live in `components/auth/validation.ts`, and the backend checks the same ones in `backend/src/lib/password.ts`: change both together. Log in only checks that a password was typed, so older accounts can still sign in.
+
 To try the screens without the backend, build with the in-memory sample shop instead: `NEXT_PUBLIC_DATA_SOURCE=sample` (see `lib/data-source.ts`). No log in is needed then.
 
 ## How the page is put together
