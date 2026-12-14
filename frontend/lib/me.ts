@@ -17,7 +17,11 @@ export type Me = {
     name: string;
     slug: string;
     currency: "USD" | "LBP";
-    plan: string;
+    /** Today's plan: the paid plan, or Starter once its paid-until date has passed. */
+    plan: "starter" | "business" | "plus";
+    /** The plan last paid for, and its last paid day (null: no end date). */
+    paidPlan: "starter" | "business" | "plus";
+    paidUntil: string | null;
     createdAt: string;
     /** Only an approved business can use the app; the others are sent to /apply. */
     status: BusinessStatus;

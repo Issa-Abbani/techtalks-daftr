@@ -1,5 +1,7 @@
 import { api, ApiError } from "@/lib/api";
 import type { Application, BusinessStatus } from "@/lib/applications-api";
+import type { Payment } from "@/lib/billing-api";
+import { todayIso, type PaymentMethod } from "@/lib/billing";
 
 /*
  * The God dashboard (backend: /api/admin). Only platform admins get answers; anyone else
@@ -9,6 +11,9 @@ import type { Application, BusinessStatus } from "@/lib/applications-api";
  *   getBusiness       GET   /api/admin/businesses/:id
  *   changeStatus      POST  /api/admin/businesses/:id/{approve|decline|suspend|unsuspend}
  *   changePlan        PATCH /api/admin/businesses/:id/plan
+ *   recordPayment     POST  /api/admin/businesses/:id/payments
+ *   voidPayment       POST  /api/admin/businesses/:id/payments/:paymentId/void
+ *   listExpiring      GET   /api/admin/expiring?days=7
  */
 
 export type Plan = "starter" | "business" | "plus";
@@ -18,7 +23,11 @@ export type StatusAction = "approve" | "decline" | "suspend" | "unsuspend";
 export type AdminBusiness = {
   id: string;
   name: string;
+  /** Today's plan (Starter once a paid plan has ended). */
   plan: Plan;
+  /** The plan last paid for or set by hand, and its last paid day (null: no end). */
+  paidPlan: Plan;
+  paidUntil: string | null;
   status: BusinessStatus;
   createdAt: string;
   suspendedReason: string | null;
@@ -31,6 +40,25 @@ export type AdminBusinessDetail = AdminBusiness & {
   memberCount: number;
   ownerSignedUpAt: string | null;
   applications: Application[];
+  payments: AdminPayment[];
+};
+
+export type AdminPayment = Payment & {
+  note: string | null;
+  recordedBy: string | null;
+  voidedAt: string | null;
+  voidReason: string | null;
+};
+
+export type PaymentInput = {
+  plan: "business" | "plus";
+  months: number;
+  amount: number;
+  currency: "USD" | "LBP";
+  method: PaymentMethod;
+  reference: string | null;
+  note: string | null;
+  paidOn: string;
 };
 
 export type BusinessPage = {
@@ -90,6 +118,22 @@ export function changePlan(id: string, plan: Plan) {
       body: { plan },
     },
   );
+}
+
+export function recordPayment(id: string, input: PaymentInput) {
+  return api<AdminBusinessDetail>(`/api/admin/businesses/${encodeURIComponent(id)}/payments`, { method: "POST", body: input });
+}
+
+export function voidPayment(id: string, paymentId: string, reason: string) {
+  return api<AdminBusinessDetail>(`/api/admin/businesses/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}/void`, {
+    method: "POST",
+    body: reason ? { reason } : {},
+  });
+}
+
+/** Paid plans that end within 7 days or ended in the last 30, soonest first. */
+export function listExpiring() {
+  return api<{ items: AdminBusiness[] }>("/api/admin/expiring", { query: { days: 7 } });
 }
 
 /** WhatsApp link for a phone like +96170123456. */
@@ -156,6 +200,8 @@ let sampleBusinesses: AdminBusinessDetail[] = [
   id: `sample-business-${index + 1}`,
   name,
   plan: "starter" as Plan,
+  paidPlan: "starter" as Plan,
+  paidUntil: null as string | null,
   status,
   createdAt: app.submittedAt,
   suspendedReason: status === "suspended" ? "Unpaid" : null,
@@ -165,6 +211,7 @@ let sampleBusinesses: AdminBusinessDetail[] = [
   memberCount: 1,
   ownerSignedUpAt: app.submittedAt,
   applications: [app],
+  payments: [] as AdminPayment[],
 }));
 
 export function sampleListBusinesses(
@@ -251,4 +298,55 @@ export function sampleChangePlan(
     b.id === id ? { ...b, plan } : b,
   );
   return sampleGetBusiness(id);
+}
+
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const monthsLater = (start: string, months: number) => {
+  const d = new Date(`${start}T00:00:00Z`);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return addDays(d.toISOString().slice(0, 10), -1);
+};
+const effective = (b: AdminBusinessDetail): Plan => (b.paidPlan !== "starter" && b.paidUntil && b.paidUntil < todayIso() ? "starter" : b.paidPlan);
+
+// Pharmacie Nour's Business plan ends in 5 days, so the Renewals tab has someone to call.
+sampleBusinesses = sampleBusinesses.map((b) => {
+  if (b.name !== "Pharmacie Nour") return b;
+  const paidUntil = addDays(todayIso(), 5);
+  const start = addDays(todayIso(), -25);
+  const payment: AdminPayment = { id: "sample-admin-pay-1", plan: "business", months: 1, amount: 20, currency: "USD", method: "omt", reference: "OMT-5521", paidOn: start, periodStart: start, periodEnd: paidUntil, createdAt: `${start}T09:00:00Z`, voided: false, note: null, recordedBy: "admin@example.com", voidedAt: null, voidReason: null };
+  return { ...b, plan: "business", paidPlan: "business", paidUntil, payments: [payment] };
+});
+
+export function sampleRecordPayment(id: string, input: PaymentInput): Promise<AdminBusinessDetail> {
+  const found = sampleBusinesses.find((b) => b.id === id);
+  if (!found) return Promise.reject(new ApiError(404, "Not found.", "business_not_found"));
+  if (found.status !== "approved" && found.status !== "suspended") return Promise.reject(new ApiError(409, "Approve the business first.", "status_conflict"));
+  const today = todayIso();
+  const start = found.paidPlan === input.plan && found.paidUntil && found.paidUntil >= today ? addDays(found.paidUntil, 1) : today;
+  const end = monthsLater(start, input.months);
+  const payment: AdminPayment = { id: `sample-admin-pay-${Date.now()}`, ...input, periodStart: start, periodEnd: end, createdAt: new Date().toISOString(), voided: false, recordedBy: "admin@example.com", voidedAt: null, voidReason: null };
+  sampleBusinesses = sampleBusinesses.map((b) => (b.id === id ? { ...b, paidPlan: input.plan, paidUntil: end, plan: input.plan, payments: [payment, ...b.payments] } : b));
+  return sampleGetBusiness(id);
+}
+
+export function sampleVoidPayment(id: string, paymentId: string, reason: string): Promise<AdminBusinessDetail> {
+  sampleBusinesses = sampleBusinesses.map((b) => {
+    if (b.id !== id) return b;
+    const payments = b.payments.map((p) => (p.id === paymentId ? { ...p, voided: true, voidedAt: new Date().toISOString(), voidReason: reason || null } : p));
+    const previous = payments.find((p) => !p.voided);
+    const next = { ...b, payments, paidPlan: (previous?.plan ?? "starter") as Plan, paidUntil: previous?.periodEnd ?? null };
+    return { ...next, plan: effective(next) };
+  });
+  return sampleGetBusiness(id);
+}
+
+export function sampleListExpiring(): Promise<{ items: AdminBusiness[] }> {
+  const today = todayIso();
+  const items = sampleBusinesses
+    .filter((b) => b.status === "approved" && b.paidPlan !== "starter" && b.paidUntil && b.paidUntil >= addDays(today, -30) && b.paidUntil <= addDays(today, 7))
+    .sort((a, b) => (a.paidUntil! < b.paidUntil! ? -1 : 1));
+  return Promise.resolve({ items: structuredClone(items) });
 }

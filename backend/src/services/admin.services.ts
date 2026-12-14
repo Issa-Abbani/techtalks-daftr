@@ -54,13 +54,64 @@ export async function changeStatus(orgId: string, action: StatusAction, reason: 
  * the limits only stop it adding more.
  */
 export async function changePlan(orgId: string, plan: (typeof PLANS)[number]) {
-  const { data, error } = await supabase
-    .from("organization")
-    .update({ plan })
-    .eq("id", orgId)
-    .is("deleted_at", null)
-    .select("id");
+  // Set by hand, the plan has no end date (a free pilot, or fixing a mistake); payments set one.
+  const { error } = await supabase.rpc("admin_set_plan", { p_org: orgId, p_plan: plan });
   if (error) throw fromPostgrestError(error);
-  if (!data?.length) throw new HttpError(404, "That business doesn't exist.", "business_not_found");
   return getBusiness(orgId);
+}
+
+export const PAID_PLANS = ["business", "plus"] as const;
+export const PAYMENT_METHODS = ["cash", "omt", "whish", "bank", "other"] as const;
+export const CURRENCIES = ["USD", "LBP"] as const;
+
+export type PaymentInput = {
+  plan: (typeof PAID_PLANS)[number];
+  months: number;
+  amount: number;
+  currency: (typeof CURRENCIES)[number];
+  method: (typeof PAYMENT_METHODS)[number];
+  reference: string | null;
+  note: string | null;
+  paidOn: string;
+};
+
+/**
+ * Records a payment received outside the app. Sets the plan and moves the paid-until date:
+ * paying early for the same plan adds the months after the current end; otherwise they start today.
+ * Answers with the business, payments included.
+ */
+export async function recordPayment(orgId: string, input: PaymentInput, adminId: string) {
+  const { error } = await supabase.rpc("admin_record_payment", {
+    p_org: orgId,
+    p_plan: input.plan,
+    p_months: input.months,
+    p_amount: input.amount,
+    p_currency: input.currency,
+    p_method: input.method,
+    p_reference: input.reference,
+    p_note: input.note,
+    p_paid_on: input.paidOn,
+    p_admin: adminId,
+  });
+  if (error) throw fromPostgrestError(error);
+  return getBusiness(orgId);
+}
+
+/** Voids the latest payment (one recorded by mistake); the plan and date go back to the one before. */
+export async function voidPayment(orgId: string, paymentId: string, reason: string | null, adminId: string) {
+  const { error } = await supabase.rpc("admin_void_payment", {
+    p_org: orgId,
+    p_payment: paymentId,
+    p_reason: reason,
+    p_admin: adminId,
+  });
+  if (error) throw fromPostgrestError(error);
+  return getBusiness(orgId);
+}
+
+/** Approved businesses whose paid plan ends within `days` days or ended in the last 30, soonest first. */
+export async function listExpiring(days: number) {
+  const { data, error } = await supabase.rpc("admin_expiring", { p_days: days });
+  if (error) throw fromPostgrestError(error);
+  return { items: data as unknown[] };
 }

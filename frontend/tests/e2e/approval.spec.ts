@@ -136,3 +136,88 @@ for (const lang of languages) {
     });
   });
 }
+
+/*
+ * Subscriptions (Part 2): Settings > Plan and payments, and payments in the God dashboard.
+ * The sample shop is on Business with two payments; in the God dashboard Pharmacie Nour's
+ * Business plan ends in 5 days (lib/billing-api.ts, lib/admin-api.ts).
+ */
+for (const lang of languages) {
+  const dict = dictionaries[lang];
+  const b = dict.billing;
+  const ab = dict.adminBilling;
+  const g = dict.admin;
+
+  test.describe(`plan and payments (${lang})`, () => {
+    test("Settings lists it; the page shows the plan, its end date and the payments", async ({ page }) => {
+      await page.goto(`/${lang}/settings`);
+      await page.getByRole("link", { name: new RegExp(b.title) }).click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/settings/plan$`));
+      await expect(page.getByRole("heading", { level: 1, name: b.title })).toBeVisible();
+      await expect(page.getByText(b.plans.business, { exact: true })).toBeVisible();
+      await expect(page.getByText(b.renewNote)).toBeVisible();
+      await expect(page.getByTestId("payments").getByRole("listitem")).toHaveCount(2);
+      await expect(page.getByTestId("payments")).toContainText(b.methods.whish);
+    });
+
+    test("fits a phone", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto(`/${lang}/settings/plan`);
+      await expect(page.getByTestId("payments")).toBeVisible();
+      const audit = await auditLayout(page, { minTarget: 44, scope: "main" });
+      expect(audit.pageOverflow.scrollWidth).toBeLessThanOrEqual(audit.pageOverflow.clientWidth);
+      expect(audit.overflowingText).toEqual([]);
+    });
+  });
+
+  test.describe(`God dashboard payments (${lang})`, () => {
+    test("Renewals lists plans about to end", async ({ page }) => {
+      await page.goto(`/${lang}/admin`);
+      const tab = page.getByRole("tab", { name: new RegExp(ab.tabRenewals) });
+      await expect(tab).toContainText("1");
+      await tab.click();
+      await expect(page.getByTestId("renewals").getByRole("button", { name: /Pharmacie Nour/ })).toBeVisible();
+      // No search on this tab.
+      await expect(page.getByPlaceholder(g.searchPlaceholder)).toHaveCount(0);
+    });
+
+    test("records a payment (checked first), then voids it", async ({ page }) => {
+      await page.goto(`/${lang}/admin`);
+      await page.getByRole("tab", { name: new RegExp(g.tabs.approved) }).click();
+      await page.getByRole("button", { name: /Pharmacie Nour/ }).click();
+      await expect(page.getByTestId("admin-payments").getByRole("listitem")).toHaveCount(1);
+      const before = await page.getByTestId("paid-until").textContent();
+
+      await page.getByRole("button", { name: ab.recordPayment }).click();
+      const modal = page.getByRole("dialog", { name: ab.recordTitle });
+      await modal.getByRole("button", { name: ab.save }).click();
+      await expect(modal.getByText(ab.errors.amount)).toBeVisible();
+
+      await modal.getByLabel(ab.amountLabel).fill("20");
+      await choose(page, modal.getByLabel(ab.methodLabel), ab.methods.omt);
+      await modal.getByLabel(ab.referenceLabel).fill("OMT-9001");
+      await modal.getByRole("button", { name: ab.save }).click();
+      await expect(modal).toBeHidden();
+      await expect(page.getByTestId("admin-payments").getByRole("listitem")).toHaveCount(2);
+      await expect(page.getByTestId("admin-payments")).toContainText("OMT-9001");
+      // Paying early for the same plan moves the end date later.
+      await expect(page.getByTestId("paid-until")).not.toHaveText(before ?? "");
+
+      // Only the newest payment has Void.
+      await expect(page.getByRole("button", { name: ab.voidAction, exact: true })).toHaveCount(1);
+      await page.getByRole("button", { name: ab.voidAction, exact: true }).click();
+      const confirm = page.getByRole("dialog", { name: ab.voidTitle });
+      await confirm.getByLabel(ab.voidReason).fill("Typed twice");
+      await confirm.getByRole("button", { name: ab.voidConfirm }).click();
+      await expect(page.getByTestId("admin-payments")).toContainText(fill(ab.voidedWith, { reason: "Typed twice" }));
+      await expect(page.getByTestId("paid-until")).toHaveText(before ?? "");
+    });
+
+    test("a pending business can't be paid for yet", async ({ page }) => {
+      await page.goto(`/${lang}/admin`);
+      await page.getByRole("button", { name: /Buzzy Beans/ }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Buzzy Beans" })).toBeVisible();
+      await expect(page.getByRole("button", { name: ab.recordPayment })).toHaveCount(0);
+    });
+  });
+}

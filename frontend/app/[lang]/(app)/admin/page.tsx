@@ -30,6 +30,8 @@ export default async function AdminPage({
       lang={lang}
       labels={{
         admin: dict.admin,
+        billing: dict.adminBilling,
+        plans: dict.billing.plans,
         apply: dict.apply,
         pagination: dict.products.pagination,
         close: dict.products.close,

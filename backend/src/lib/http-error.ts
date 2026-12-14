@@ -16,6 +16,7 @@ export class HttpError extends Error {
 // Hints our database functions attach to errors (RAISE ... USING hint = '...'),
 // for the ones that mean "not found" rather than "bad input".
 const NOT_FOUND_HINTS = new Set([
+  "payment_not_found",
   "role_not_found",
   "group_not_found",
   "location_not_found",

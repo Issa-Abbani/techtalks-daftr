@@ -7,6 +7,7 @@ End-to-end tests for the backend, run against the real Supabase project.
 | [`team.e2e.ts`](team.e2e.ts) | Businesses, roles, members and invitations: 57 checks |
 | [`inventory.e2e.ts`](inventory.e2e.ts) | Products, categories, stock, barcodes, and cost prices being the owner's alone: 38 checks |
 | [`sales.e2e.ts`](sales.e2e.ts) | Sales: record, list, search, edit, cancel, permissions: 43 checks |
+| [`subscriptions.e2e.ts`](subscriptions.e2e.ts) | Plans and manual payments: record, pay early, void, expiry back to Starter, the owner's payment list |
 | [`admin.e2e.ts`](admin.e2e.ts) | Business approval and the God dashboard: applying, decline, re-apply, approve, plan, suspend, un-suspend |
 | [`harness.ts`](harness.ts) | Shared by the suites: the step runner, HTTP helpers, test users, cleanup |
 | [`tsconfig.json`](tsconfig.json) | Lets `tsc` type-check the tests with the code they import, without putting tests in `dist/` |
@@ -22,6 +23,7 @@ npm run test:team        # only businesses, roles, members and invitations
 npm run test:inventory   # only products, categories, stock and barcodes
 npm run test:sales       # only sales
 npm run test:admin       # only business approval and the God dashboard
+npm run test:subscriptions  # only plans and payments
 npm run test:typecheck
 ```
 
@@ -43,7 +45,7 @@ Each passing suite ends with `All <n> checks passed.` and exit code 0. A failing
 ## What happens when it runs
 
 ```
-tests/team.e2e.ts, inventory.e2e.ts, sales.e2e.ts, admin.e2e.ts   (using tests/harness.ts)
+tests/team.e2e.ts, inventory.e2e.ts, sales.e2e.ts, admin.e2e.ts, subscriptions.e2e.ts   (using tests/harness.ts)
   ├─ starts src/app.ts on a random port
   ├─ sends HTTP requests to it, like the frontend does
   │     └─ backend → Supabase (auth, RLS policies, database functions)
@@ -456,3 +458,20 @@ All helpers come from `harness.ts`. If a step creates a business some other way,
 | Staff of the business | See the status, not the application; can't send one |
 | Suspend with a reason | Owner and staff are refused and see why |
 | Un-suspend | Approved again, reason cleared, data intact |
+
+## What is tested: subscriptions suite (`subscriptions.e2e.ts`)
+
+| Check | Expected |
+|---|---|
+| Payment endpoints, as someone who isn't a platform admin | 404 |
+| A new business | Starter, no end date |
+| A bad payment (plan, months, amount, currency, method, date) | 400 `validation_error` listing each field; 3 decimals 400 |
+| A payment date in the future; an unknown business | 400 `invalid_date`; 404 `business_not_found` |
+| 3 months of Business | Plan and paid-until set from today; the owner sees them |
+| Paying early for the same plan | The month is added after the current end |
+| `GET /api/organizations/me/payments` | The owner gets them without the admin's note; staff get 403 `owner_only` |
+| Reading `subscription_payment` or calling `admin_set_plan` from the signed-in app | Refused |
+| Voiding | Only the latest (409 otherwise, 404 unknown); the date goes back |
+| The date passes | Starter again (paid plan remembered), members kept, listed in `/api/admin/expiring` |
+| Paying after it ended | Starts today |
+| Setting the plan by hand | No end date; a bad plan is 400 |

@@ -83,6 +83,11 @@ export function teamSettingsPath(lang: Locale) {
   return `/${lang}/settings/team`;
 }
 
+/** Settings > Plan and payments (owner only), e.g. "/en/settings/plan". */
+export function planSettingsPath(lang: Locale) {
+  return `/${lang}/settings/plan`;
+}
+
 /** Settings > Invitations (invite people, send their links, cancel), e.g. "/en/settings/invitations". */
 export function invitationsSettingsPath(lang: Locale) {
   return `/${lang}/settings/invitations`;

@@ -1,5 +1,14 @@
 import { Router } from "express";
-import { getAdminMe, getBusinessById, getBusinesses, setPlan, statusAction } from "../controllers/admin.controller.js";
+import {
+  addPayment,
+  getAdminMe,
+  getBusinessById,
+  getBusinesses,
+  getExpiring,
+  setPlan,
+  statusAction,
+  voidPaymentById,
+} from "../controllers/admin.controller.js";
 import { requirePlatformAdmin } from "../middleware/admin.middleware.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 
@@ -14,3 +23,6 @@ adminRoutes.post("/businesses/:businessId/decline", statusAction("decline"));
 adminRoutes.post("/businesses/:businessId/suspend", statusAction("suspend"));
 adminRoutes.post("/businesses/:businessId/unsuspend", statusAction("unsuspend"));
 adminRoutes.patch("/businesses/:businessId/plan", setPlan);
+adminRoutes.post("/businesses/:businessId/payments", addPayment);
+adminRoutes.post("/businesses/:businessId/payments/:paymentId/void", voidPaymentById);
+adminRoutes.get("/expiring", getExpiring);

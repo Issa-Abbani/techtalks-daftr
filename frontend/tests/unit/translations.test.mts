@@ -36,9 +36,16 @@ const frMap = new Map(frLeaves.map((l) => [l.path, l.value]));
 
 const ARABIC = /[؀-ۿ]/;
 const LATIN = /[A-Za-z]/;
+// Brand names that stay in Latin letters inside Arabic sentences.
+const BRAND_NAMES = /\b(OMT|Whish)\b/g;
 
 // Values that are legitimately the same in every language (addresses, prices, numbers).
 const LANGUAGE_NEUTRAL = new Set([
+  // Lebanese money-transfer services: their names are written in Latin letters in Arabic too.
+  "billing.methods.omt",
+  "billing.methods.whish",
+  "adminBilling.methods.omt",
+  "adminBilling.methods.whish",
   "hero.preview.url",
   "hero.preview.stockValueAmount",
   "contact.details.email.value",
@@ -98,7 +105,7 @@ describe("locale files", () => {
       .filter((l) => {
         const v = String(l.value);
         // Placeholders like {time} are filled in by the code, so their Latin names don't count as English.
-        const latin = !LATIN_EXAMPLES.has(l.path) && LATIN.test(v.replace(/\{\w+\}/g, ""));
+        const latin = !LATIN_EXAMPLES.has(l.path) && LATIN.test(v.replace(/\{\w+\}/g, "").replace(BRAND_NAMES, ""));
         return !ARABIC.test(v) || latin || v === enMap.get(l.path);
       })
       .map((l) => `${l.path}: "${l.value}"`);

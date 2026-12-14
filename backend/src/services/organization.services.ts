@@ -30,3 +30,10 @@ export async function listPermissions(db: SupabaseClient) {
   if (error) throw fromPostgrestError(error);
   return data;
 }
+
+/** The business's subscription payments, newest first (owner only; staff get 403 owner_only). */
+export async function listMyPayments(db: SupabaseClient) {
+  const { data, error } = await db.rpc("my_payments");
+  if (error) throw fromPostgrestError(error);
+  return { items: data as unknown[] };
+}
