@@ -7,6 +7,7 @@ End-to-end tests for the backend, run against the real Supabase project.
 | [`team.e2e.ts`](team.e2e.ts) | Businesses, roles, members and invitations: 57 checks |
 | [`inventory.e2e.ts`](inventory.e2e.ts) | Products, categories, stock, barcodes, and cost prices being the owner's alone: 38 checks |
 | [`sales.e2e.ts`](sales.e2e.ts) | Sales: record, list, search, edit, cancel, permissions: 43 checks |
+| [`admin.e2e.ts`](admin.e2e.ts) | Business approval and the God dashboard: applying, decline, re-apply, approve, plan, suspend, un-suspend |
 | [`harness.ts`](harness.ts) | Shared by the suites: the step runner, HTTP helpers, test users, cleanup |
 | [`tsconfig.json`](tsconfig.json) | Lets `tsc` type-check the tests with the code they import, without putting tests in `dist/` |
 
@@ -20,6 +21,7 @@ npm test                 # type-check, then every suite
 npm run test:team        # only businesses, roles, members and invitations
 npm run test:inventory   # only products, categories, stock and barcodes
 npm run test:sales       # only sales
+npm run test:admin       # only business approval and the God dashboard
 npm run test:typecheck
 ```
 
@@ -41,7 +43,7 @@ Each passing suite ends with `All <n> checks passed.` and exit code 0. A failing
 ## What happens when it runs
 
 ```
-tests/team.e2e.ts, inventory.e2e.ts, sales.e2e.ts   (using tests/harness.ts)
+tests/team.e2e.ts, inventory.e2e.ts, sales.e2e.ts, admin.e2e.ts   (using tests/harness.ts)
   ├─ starts src/app.ts on a random port
   ├─ sends HTTP requests to it, like the frontend does
   │     └─ backend → Supabase (auth, RLS policies, database functions)
@@ -57,6 +59,8 @@ The test runs against the **real Supabase project** in `.env`, not a mock, so it
 - **Table editor → organization:** names starting with `E2E`.
 
 **Order.** The steps run in order and the run stops at the first failure, because later steps use what earlier ones created: the owner's token, the role id, the invite link.
+
+**Approval.** A new business starts as `applying` and can't use the app until a platform admin approves it. The other suites aren't about that, so `createUser` approves each owner's business straight after sign-up (`createUser(email, metadata, { approve: false })` leaves it waiting). The admin suite adds its own platform admin to `platform_admin` and removes it at the end, and it runs with `ADMIN_OPEN_FOR_TESTING=false` whatever `.env` says.
 
 ## How test users are created
 
@@ -88,7 +92,7 @@ E2E_SIGNUP_VIA_API=1 npm test
 | Protected route, no token | 401 |
 | Protected route, bad token | 401 |
 | Body that isn't valid JSON | 400 `invalid_json` |
-| Sign-up with a bad email and a short password | 400 `validation_error`, listing both fields |
+| Sign-up with a bad email and a weak password | 400 `validation_error`, listing both fields (the password once per rule it breaks; see `src/lib/password.ts`) |
 | Sign-up with neither a business name nor an invite token | 400 `validation_error` |
 | `POST /api/invitations/lookup` with an unknown token | 404 `invitation_invalid` |
 | Sign-up with an unknown invite token | 404 `invitation_invalid`, no account made |
@@ -101,7 +105,7 @@ E2E_SIGNUP_VIA_API=1 npm test
 | `POST /api/auth/refresh` `{refreshToken}` | A new session whose token works; a bad token 401 `session_expired`; none 400 |
 | `POST /api/auth/logout` | 204; that session's refresh token then gets 401 `session_expired`; other sessions carry on; no token 401 |
 | `POST /api/auth/verify-email` `{email, code}` | A wrong code 400 `code_invalid`; a code that isn't 6 digits 400 `validation_error` (a right code needs a real email, so it's tried by hand) |
-| `PATCH /api/auth/reset-password` `{email, code, newPassword}` | A wrong code 400 `reset_invalid` and the password stays; no code 400 |
+| `PATCH /api/auth/reset-password` `{email, code, newPassword}` | A wrong code 400 `reset_invalid` and the password stays; no code 400; a weak new password 400 `validation_error` |
 | `POST /api/auth/resend-verification` | A bad email 400 (not sent for real: the project's email sending is rate-limited) |
 | `GET /api/organizations/me` | Business name, `starter` plan, `role: "owner"`, all 9 permissions |
 | `PATCH /api/organizations/me` `{name, currency: "LBP"}` | 200, both changed |
@@ -431,3 +435,24 @@ await step("what should happen, in plain words", async () => {
 | `admin` | The Supabase admin client, for setup only (e.g. changing a plan). Don't use it for the thing being tested |
 
 All helpers come from `harness.ts`. If a step creates a business some other way, pass its id to `trackOrg(id)` so the cleanup deletes it.
+
+## What is tested: admin suite (`admin.e2e.ts`)
+
+| Check | Expected |
+|---|---|
+| A new sign-up | Status `applying`, no permissions |
+| Business routes before approval | 403 `business_not_approved`, with `details.status`; the database refuses too when the API is skipped |
+| `GET /api/applications/mine` | Status, whether you're the owner, and (owner only) the latest application |
+| `POST /api/applications` with bad fields | 400 `validation_error`, every field listed |
+| Sending the application | Status `pending`; the phone is stored without spaces or dashes. Sending again while pending: 409 `status_conflict` |
+| Every `/api/admin` endpoint, as someone who isn't a platform admin | 404, as if it didn't exist |
+| The signed-in app reading `platform_admin` or `business_application` directly | Nothing comes back |
+| The pending list, search by phone digits and by owner email | The business with its application, owner email and counts per status |
+| Bad list queries and ids | 400; an unknown business 404 |
+| Suspending or un-suspending a pending business | 409 `status_conflict` |
+| Decline with a reason, then the owner re-applies | The owner sees the reason; both applications are kept, newest first |
+| Approve | The owner can use the app |
+| Change the plan | Saved; a bad plan is 400 |
+| Staff of the business | See the status, not the application; can't send one |
+| Suspend with a reason | Owner and staff are refused and see why |
+| Un-suspend | Approved again, reason cleared, data intact |

@@ -16,6 +16,16 @@ export function signupPath(lang: Locale) {
   return `/${lang}/signup`;
 }
 
+/** The application form and its status (before a business is approved), e.g. "/en/apply". */
+export function applyPath(lang: Locale) {
+  return `/${lang}/apply`;
+}
+
+/** The God dashboard, for platform admins only, e.g. "/en/admin". */
+export function adminPath(lang: Locale) {
+  return `/${lang}/admin`;
+}
+
 // Pages inside the signed-in app (the (app) folder).
 
 /** The dashboard, which the navbar's "Home" tab opens, e.g. "/en/dashboard". */

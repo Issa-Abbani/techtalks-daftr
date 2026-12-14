@@ -7,6 +7,9 @@ export interface RequestContext {
     currency: "USD" | "LBP";
     plan: "starter" | "business" | "plus";
     createdAt: string;
+    /** Only "approved" businesses can use the app; see the business-approval migration. */
+    status: BusinessStatus;
+    suspendedReason: string | null;
   };
   profile: {
     id: string;
@@ -17,6 +20,8 @@ export interface RequestContext {
   };
   permissions: Permission[];
 }
+
+export type BusinessStatus = "applying" | "pending" | "approved" | "declined" | "suspended";
 
 /** Keep in step with supabase/migrations/*_permissions_seed.sql. */
 export const PERMISSIONS = [

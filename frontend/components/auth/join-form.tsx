@@ -5,7 +5,9 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CircleAlert, LoaderCircle, Users } from "lucide-react";
 
+import { PasswordRules } from "@/components/auth/password-rules";
 import { TextField } from "@/components/auth/text-field";
+import { failedPasswordRules } from "@/components/auth/validation";
 import { TextLink } from "@/components/auth/text-link";
 import { Button } from "@/components/ui/button";
 import { fill, formatDate } from "@/lib/format";
@@ -25,8 +27,6 @@ type State =
   | { step: "checking" }
   | { step: "missing" | "invalid" | "failed" }
   | { step: "ready"; token: string; invitation: InvitationDetails };
-
-const MIN_PASSWORD_LENGTH = 8;
 
 /** The invitation token from the address (?invite=...), or "" when there is none. */
 function tokenFromAddress() {
@@ -114,8 +114,8 @@ function ReadyForm({ lang, strings, auth, token, invitation }: JoinFormProps & {
     if (submittingRef.current) return;
     const problem = !password
       ? auth.errors.passwordRequired
-      : password.length < MIN_PASSWORD_LENGTH
-        ? auth.errors.passwordTooShort
+      : failedPasswordRules(password, invitation.email).length
+        ? auth.errors.passwordWeak
         : undefined;
     // Show the error first, so a screen reader hears it when focus lands on the field.
     flushSync(() => setError(problem));
@@ -172,7 +172,6 @@ function ReadyForm({ lang, strings, auth, token, invitation }: JoinFormProps & {
           name="password"
           autoComplete="new-password"
           value={password}
-          hint={auth.signup.passwordHint}
           toggleLabels={{ show: auth.fields.showPassword, hide: auth.fields.hidePassword }}
           error={error}
           onChange={(event) => {
@@ -181,6 +180,7 @@ function ReadyForm({ lang, strings, auth, token, invitation }: JoinFormProps & {
             setRequestError(undefined);
           }}
         />
+        <PasswordRules password={password} email={invitation.email} strings={auth.passwordRules} />
         {requestError ? (
           <p role="alert" className="text-sm font-medium text-danger-solid">
             {requestError}

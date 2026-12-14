@@ -5,6 +5,8 @@ import { organizationRoutes, permissionRoutes } from "./routes/organization.rout
 import { invitationRoutes, memberRoutes, roleRoutes } from "./routes/team.routes.js";
 import { categoryRoutes, inventoryRoutes } from "./routes/inventory.routes.js";
 import { saleRoutes } from "./routes/sales.routes.js";
+import { applicationRoutes } from "./routes/applications.routes.js";
+import { adminRoutes } from "./routes/admin.routes.js";
 import { errorHandler, notFound } from "./middleware/error.middleware.js";
 
 const app = express();
@@ -31,6 +33,10 @@ app.use("/api/categories", categoryRoutes);
 
 //Sales
 app.use("/api/sales", saleRoutes);
+
+//Business approval: owners apply, platform admins decide (the God dashboard)
+app.use("/api/applications", applicationRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

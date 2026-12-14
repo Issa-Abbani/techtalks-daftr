@@ -22,7 +22,11 @@ const NOT_FOUND_HINTS = new Set([
   "product_not_found",
   "sale_not_found",
   "category_not_found",
+  "business_not_found",
 ]);
+
+// Hints for "that can't happen in the current state" (409), e.g. approving a business twice.
+const CONFLICT_HINTS = new Set(["status_conflict"]);
 
 /**
  * Turns a Supabase/PostgREST error into an HttpError.
@@ -42,7 +46,11 @@ export function fromPostgrestError(
     case "42501": // insufficient_privilege: RLS or require_permission()
       return new HttpError(403, override ?? error.message, hint ?? "forbidden");
     case "P0001": // raised by our functions, e.g. plan limits
-      return new HttpError(hint?.startsWith("plan_limit") ? 402 : 400, override ?? error.message, hint);
+      return new HttpError(
+        hint?.startsWith("plan_limit") ? 402 : hint && CONFLICT_HINTS.has(hint) ? 409 : 400,
+        override ?? error.message,
+        hint,
+      );
     case "22023": // invalid_parameter_value: our functions' validation errors
       return new HttpError(hint && NOT_FOUND_HINTS.has(hint) ? 404 : 400, override ?? error.message, hint);
     case "23505": // unique_violation

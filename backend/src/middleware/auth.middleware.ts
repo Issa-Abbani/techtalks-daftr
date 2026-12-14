@@ -30,16 +30,32 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
 };
 
 /**
- * Loads the user's business, profile and permissions into res.locals.context.
- * Use after requireAuth on every route that works inside a business.
+ * Loads the user's business, profile and permissions into res.locals.context, whatever
+ * the business's status. Only for routes that must work before approval, such as
+ * GET /api/organizations/me. Business routes use loadContext.
  */
-export const loadContext: RequestHandler = async (_req, res, next) => {
+export const loadContextAnyStatus: RequestHandler = async (_req, res, next) => {
   const { data, error } = await res.locals.db.rpc("my_context");
   if (error) throw fromPostgrestError(error);
   if (!data) {
     throw new HttpError(403, "Your account isn't linked to a business.", "no_organization");
   }
   res.locals.context = data as RequestContext;
+  next();
+};
+
+/**
+ * Like loadContextAnyStatus, but refuses a business that isn't approved with
+ * 403 business_not_approved (details.status says why). The database refuses it too;
+ * this gives the app a clear answer instead of empty lists.
+ * Use after requireAuth on every route that works inside a business.
+ */
+export const loadContext: RequestHandler = async (req, res, next) => {
+  await loadContextAnyStatus(req, res, () => undefined);
+  const { status } = res.locals.context.organization;
+  if (status !== "approved") {
+    throw new HttpError(403, "This business isn't approved to use Daftr yet.", "business_not_approved", { status });
+  }
   next();
 };
 

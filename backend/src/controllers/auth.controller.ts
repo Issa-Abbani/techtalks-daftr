@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { HttpError } from "../lib/http-error.js";
+import { passwordProblems } from "../lib/password.js";
 import { emailSchema, parse } from "../lib/validate.js";
 import { lookupInvitation } from "../services/invitations.services.js";
 import {
@@ -17,10 +18,9 @@ import {
 const signUpSchema = z
   .object({
     email: emailSchema,
-    password: z
-      .string({ error: "Enter a password." })
-      .min(8, { error: "Password must contain at least 8 characters." })
-      .max(72, { error: "Use 72 characters or fewer." }),
+    password: z.string({ error: "Enter a password." }).superRefine((password, ctx) => {
+      for (const message of passwordProblems(password)) ctx.addIssue({ code: "custom", message });
+    }),
     organizationName: z.string().trim().max(120, { error: "Use 120 characters or fewer." }).optional(),
     // Older name for organizationName, still sent by the current sign-up form.
     fullName: z.string().trim().max(120, { error: "Use 120 characters or fewer." }).optional(),
@@ -31,6 +31,12 @@ const signUpSchema = z
     ...rest,
     organizationName: organizationName || fullName || undefined,
   }))
+  // The one rule that needs the email: the password mustn't contain the part before the @.
+  .superRefine((b, ctx) => {
+    if (passwordProblems(b.password, b.email).length > passwordProblems(b.password).length) {
+      ctx.addIssue({ code: "custom", message: "Don't use your email name in the password.", path: ["password"] });
+    }
+  })
   .refine((b) => Boolean(b.organizationName) !== Boolean(b.inviteToken), {
     error: "Enter your business name, or open the invitation link you were sent.",
     path: ["organizationName"],
@@ -181,11 +187,14 @@ export async function resetPassword(
       return;
     }
 
-    if (newPassword.length < 8) {
-      res.status(400).json({
-        message: "Password must contain at least 8 characters",
-      });
-      return;
+    const problems = passwordProblems(newPassword, withCode ? email : "");
+    if (problems.length) {
+      throw new HttpError(
+        400,
+        problems[0]!,
+        "validation_error",
+        problems.map((message) => ({ field: "newPassword", message })),
+      );
     }
 
     const { error } = await completePasswordReset(

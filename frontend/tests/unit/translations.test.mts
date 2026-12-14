@@ -56,6 +56,11 @@ const LANGUAGE_NEUTRAL = new Set([
   "pricing.plans[2].price",
 ]);
 
+// Arabic values that show Latin on purpose: passwords need a-z and A-Z, so those rules show them, and the
+// testing warning names a setting (ADMIN_OPEN_FOR_TESTING).
+// They must still contain Arabic text.
+const LATIN_EXAMPLES = new Set(["auth.passwordRules.lower", "auth.passwordRules.upper", "admin.openForTesting"]);
+
 describe("locale files", () => {
   it("English and Arabic have exactly the same keys and array lengths", () => {
     const missingInAr = enLeaves.filter((l) => !arMap.has(l.path)).map((l) => l.path);
@@ -93,7 +98,8 @@ describe("locale files", () => {
       .filter((l) => {
         const v = String(l.value);
         // Placeholders like {time} are filled in by the code, so their Latin names don't count as English.
-        return !ARABIC.test(v) || LATIN.test(v.replace(/\{\w+\}/g, "")) || v === enMap.get(l.path);
+        const latin = !LATIN_EXAMPLES.has(l.path) && LATIN.test(v.replace(/\{\w+\}/g, ""));
+        return !ARABIC.test(v) || latin || v === enMap.get(l.path);
       })
       .map((l) => `${l.path}: "${l.value}"`);
     assert.deepEqual(untranslated, [], "Arabic values that are missing Arabic text or still contain English");
