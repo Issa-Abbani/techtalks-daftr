@@ -55,6 +55,7 @@ const LANGUAGE_NEUTRAL = new Set([
   "settings.profile.sampleEmail",
   "team.inviteForm.emailPlaceholder",
   "sales.item", // "{product} ({quantity})": only placeholders and brackets
+  "search.shortcut", // the keys on the keyboard
   "stock.added", // "+{quantity}" and "−{quantity}": a sign and a placeholder
   "stock.removed",
   "team.roles.summary", // "{permissions} · {people}"

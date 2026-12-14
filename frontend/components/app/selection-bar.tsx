@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 
 import { SelectBox } from "@/components/app/select-box";
@@ -13,6 +14,8 @@ type SelectionBarProps = {
   onSelectAll: (checked: boolean) => void;
   onClear: () => void;
   onDelete: () => void;
+  /** More things to do with the picked rows, before "Delete selected". */
+  actions?: ReactNode;
   strings: { selectAll: string; selected: string; clearSelection: string; deleteSelected: string };
 };
 
@@ -21,7 +24,7 @@ type SelectionBarProps = {
  * how many, Clear, and "Delete selected" (which asks before deleting). Wraps onto two lines
  * on narrow phones.
  */
-export function SelectionBar({ total, selected, onSelectAll, onClear, onDelete, strings }: SelectionBarProps) {
+export function SelectionBar({ total, selected, onSelectAll, onClear, onDelete, actions, strings }: SelectionBarProps) {
   const some = selected > 0;
   return (
     <div
@@ -42,7 +45,8 @@ export function SelectionBar({ total, selected, onSelectAll, onClear, onDelete, 
         {some ? fill(strings.selected, { n: selected }) : null}
       </span>
       {some ? (
-        <div className="ms-auto flex items-center gap-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+        <div className="ms-auto flex flex-wrap items-center justify-end gap-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+          {actions}
           <Button type="button" variant="ghost" onClick={onClear} className="h-11 rounded-[8px] px-3 text-sm font-semibold">
             {strings.clearSelection}
           </Button>

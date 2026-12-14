@@ -1,8 +1,13 @@
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { filterProducts, sortByName, ALL_CATEGORIES, type Product, type UnitId } from "@/lib/products";
+import { backendStockChanged, createBackendProductsApi } from "@/lib/products-api";
+import { sampleAsOf } from "@/lib/sample-dashboard";
 import {
   ALL_DAYS,
+  bestSellers,
+  dayOf,
+  daysBefore,
   daysWithSales,
   filterSales,
   newestFirst,
@@ -27,6 +32,13 @@ export const SALES_PAGE_SIZE = 10;
 
 /** How many products the checkout's search shows at once. */
 export const PRODUCT_MATCHES = 8;
+
+/** How many one-tap buttons the checkout has, and how far back they count. */
+export const BEST_SELLERS = 8;
+const BEST_SELLER_DAYS = 30;
+
+/** The shop's "now", for expiry dates and for counting back over sales: the real time, or the sample shop's own. */
+export const shopNow = () => (USE_SAMPLE_DATA ? sampleAsOf : new Date());
 
 export type SaleQuery = {
   /** 1 for the first page. Pages past the end come back as the last page. */
@@ -57,10 +69,24 @@ export type SalesApi = {
    * never a product that isn't in your products. (Backend: GET /api/inventory?search=…&pageSize=8.)
    */
   findProducts(search: string): Promise<Product[]>;
+  /** These products, with what's in stock now. One that was deleted is left out. */
+  getProducts(ids: string[]): Promise<Product[]>;
+  /**
+   * The products rung up most often, best first, with what's in stock now: the checkout's one-tap
+   * buttons. (Backend: worked out here from the last BEST_SELLER_DAYS days of sales.)
+   */
+  listBestSellers(): Promise<Product[]>;
   /** Records a sale and takes its items out of stock, like the database's record_sale. */
   recordSale(items: NewSaleItem[], soldAt: string): Promise<Sale>;
   /** Cancels a sale and puts its items back in stock, like the database's void_sale. */
   cancelSale(id: string, reason: string): Promise<Sale>;
+  /**
+   * The latest sales that include this product, newest first, cancelled ones too, for its own page:
+   * at least everything since `since` ("2026-12-04") and at least `count`, when there are that many.
+   */
+  listProductSales(productId: string, since: string, count: number): Promise<Sale[]>;
+  /** Every sale on or after this day ("2026-12-04"), newest first. */
+  listSalesSince(day: string): Promise<Sale[]>;
   /** The page a sale is on for this search and filter, or null if it doesn't match them. */
   pageOf(id: string, query: Omit<SaleQuery, "page">): Promise<number | null>;
 };
@@ -122,6 +148,14 @@ export function createSampleSalesApi(seed: SampleSeed, lang: string): SalesApi {
         .map((product) => ({ ...product }));
     },
 
+    async getProducts(ids) {
+      return products.filter((product) => ids.includes(product.id)).map((product) => ({ ...product }));
+    },
+
+    async listBestSellers() {
+      return bestSellers(sales, products, BEST_SELLERS).map((product) => ({ ...product }));
+    },
+
     async recordSale(items, soldAt) {
       const sale: Sale = {
         id: `new-sale-${nextId++}`,
@@ -146,6 +180,14 @@ export function createSampleSalesApi(seed: SampleSeed, lang: string): SalesApi {
       sales = sales.map((candidate) => (candidate.id === id ? cancelled : candidate));
       moveStock(sale.items, 1);
       return copySale(cancelled);
+    },
+
+    async listProductSales(productId) {
+      return newestFirst(sales.filter((sale) => sale.items.some((item) => item.productId === productId))).map(copySale);
+    },
+
+    async listSalesSince(day) {
+      return newestFirst(sales.filter((sale) => dayOf(sale.soldAt) >= day)).map(copySale);
     },
 
     async pageOf(id, query) {
@@ -209,6 +251,22 @@ export function createBackendSalesApi(): SalesApi {
     day: query.day === ALL_DAYS ? undefined : query.day,
   });
 
+  /** Sales newest first, a hundred at a time, until `enough` says to stop or there are no more. */
+  async function latestSales(search: string | undefined, keep: (sale: Sale) => boolean, enough: (kept: Sale[], oldest: Sale) => boolean) {
+    const kept: Sale[] = [];
+    for (let page = 1; ; page++) {
+      const result = await api<{ items: ApiSale[]; page: number; pageCount: number }>("/api/sales", {
+        query: { page, pageSize: 100, search },
+      });
+      const sales = result.items.map(fromApi);
+      kept.push(...sales.filter(keep));
+      if (sales.length === 0 || result.page >= result.pageCount || enough(kept, sales[sales.length - 1])) return kept;
+    }
+  }
+
+  const listSalesSince = (day: string) =>
+    latestSales(undefined, (sale) => dayOf(sale.soldAt) >= day, (_, oldest) => dayOf(oldest.soldAt) < day);
+
   return {
     async listSales(query) {
       const result = await api<Omit<SalePage, "items"> & { items: ApiSale[] }>("/api/sales", {
@@ -231,6 +289,38 @@ export function createBackendSalesApi(): SalesApi {
       return items;
     },
 
+    async getProducts(ids) {
+      const products = await Promise.all(
+        ids.map((id) =>
+          api<Product>(`/api/inventory/${id}`).catch((error) => {
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          })
+        )
+      );
+      return products.filter((product) => product !== null);
+    },
+
+    async listBestSellers() {
+      const [sales, products] = await Promise.all([
+        listSalesSince(daysBefore(dayOf(new Date()), BEST_SELLER_DAYS)),
+        createBackendProductsApi().listAllProducts(),
+      ]);
+      return bestSellers(sales, products, BEST_SELLERS);
+    },
+
+    async listProductSales(productId, since, count) {
+      // Sales can be searched by product name, but not asked for one product.
+      const { name } = await api<Product>(`/api/inventory/${productId}`);
+      return latestSales(
+        name.slice(0, 100),
+        (sale) => sale.items.some((item) => item.productId === productId),
+        (kept, oldest) => kept.length >= count && dayOf(oldest.soldAt) < since
+      );
+    },
+
+    listSalesSince,
+
     async recordSale(items, soldAt) {
       const sale = await api<ApiSale>("/api/sales", {
         method: "POST",
@@ -239,6 +329,7 @@ export function createBackendSalesApi(): SalesApi {
           soldAt,
         },
       });
+      backendStockChanged();
       return fromApi(sale);
     },
 
@@ -247,6 +338,7 @@ export function createBackendSalesApi(): SalesApi {
         method: "DELETE",
         body: reason.trim() ? { reason: reason.trim() } : {},
       });
+      backendStockChanged();
       return fromApi(sale);
     },
 

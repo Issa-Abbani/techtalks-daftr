@@ -7,7 +7,10 @@ import { mainButtonClass } from "@/components/app/button-styles";
 import { Card } from "@/components/app/card";
 import { ConfirmDeleteDialog } from "@/components/app/confirm-delete-dialog";
 import { EmptyState } from "@/components/app/empty-state";
+import { LoadFailed } from "@/components/app/load-failed";
 import { SampleTag } from "@/components/app/sample-tag";
+import { SkeletonRows } from "@/components/app/skeleton";
+import { useSlowLoading } from "@/components/app/use-slow-loading";
 import { InviteDialog } from "@/components/team/invite-dialog";
 import { Email, IconButton, NoticeLine, Row, useInviting, useNotice } from "@/components/team/team-parts";
 import { Button } from "@/components/ui/button";
@@ -61,11 +64,17 @@ export function InvitationsManager({ lang, seed, business, strings, closeLabel, 
   const inviting = useInviting(api, strings, announce, refresh);
   const busy = useRef(false);
 
+  // Which reload the lists on screen come from: while a reload runs (after a change) and takes a
+  // while, the lists show their skeleton.
+  const [shownVersion, setShownVersion] = useState(version);
+  const slow = useSlowLoading(String(version), String(shownVersion));
+
   useEffect(() => {
     let stale = false;
     Promise.all([api.listInvitations(), api.listRoles(), api.listMembers()]).then(
       ([nextInvitations, nextRoles, nextMembers]) => {
         if (stale) return;
+        setShownVersion(version);
         setInvitations(nextInvitations);
         setRoles(nextRoles);
         setMembers(nextMembers);
@@ -133,20 +142,19 @@ export function InvitationsManager({ lang, seed, business, strings, closeLabel, 
 
       <Card id="invitations" title={text.title} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
         {loadFailed ? (
-          <div className="flex flex-col items-start gap-4">
-            <p role="alert" className="text-base text-danger">
-              {dataStatus.loadFailed}
-            </p>
-            <Button type="button" variant="outline" onClick={refresh} className={mainButtonClass}>
-              {dataStatus.retry}
-            </Button>
-          </div>
-        ) : !loaded ? (
-          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+          <LoadFailed strings={dataStatus} onRetry={refresh} />
+        ) : slow || !loaded ? (
+          <SkeletonRows count={Math.max(invitations.length, 1)} label={strings.loading} />
         ) : invitations.length === 0 ? (
-          <EmptyState Icon={MailPlus} title={text.empty.title} line={text.empty.line} />
+          <EmptyState Icon={MailPlus} title={text.empty.title} line={text.empty.line} example>
+            {canManage ? (
+              <Button type="button" variant="outline" onClick={() => setInviteOpen(true)} className={mainButtonClass}>
+                {strings.invite}
+              </Button>
+            ) : null}
+          </EmptyState>
         ) : (
-          <ul className="flex flex-col divide-y divide-border" data-testid="invitations">
+          <ul data-stagger className="flex flex-col divide-y divide-border" data-testid="invitations">
             {invitations.map((invitation) => (
               <Row
                 key={invitation.id}

@@ -10,7 +10,7 @@ Further sections: **Copy** (every label and message), **Accessibility** (the con
 2. **Phone first, thumb first.** Design at 390px. Every tap target is at least `tap-min` (44px); buttons and inputs are `control-height` (52px). Primary actions are full width on phones.
 3. **Feels like a notebook.** One task per screen, one primary button per screen, no dense menus, no tab bars with more than five items, no settings sprawl.
 4. **Status in words.** Stock status is always an icon plus a word (Healthy, Low stock, Out of stock, Expired). Colour only reinforces.
-5. **Light and fast.** No photos in the product UI, no gradients, no shadows, no decorative animation. A screen should be usable on a slow 3G connection after a power cut.
+5. **Light and fast, with calm polish.** No photos in the product UI and no gradients. Shadows only on things floating above the page. Motion is short (under half a second), never blocks work, and switches off for reduced motion. A screen should be usable on a slow 3G connection after a power cut.
 6. **Every colour is a token.** Components never contain hex values, so a business can later set its own `primary` and the whole product follows.
 
 ## Content fundamentals
@@ -32,13 +32,13 @@ The full copy library is in the **Copy** section.
 
 **Light and dark.** Both themes use the same token names; only the values change. Never write a colour that only works in one theme (no `text-white`, no `bg-black`). Dark mode follows the phone's setting by default. Dark values are a proposal from this system, not from the brief: they keep every pair at the same contrast as light or better (see Accessibility).
 
-**Type.** One family, Inter at 400, 500 and 600, with Noto Sans Arabic as the Arabic fallback. Use the scale as named: `text-display` 40/48 for the landing hero and the big stat number, `text-heading` 30/36 for screen titles, `text-title` 20/28 for card titles, `text-body` 16/24 for reading, `text-small` 14/20 for hints, `text-caption` 13/18 for badges and tags, `text-label` 14/20 medium for form labels. Inputs are never below 16px (iOS zooms the page). Display and heading get -0.02em tracking; nothing else does.
+**Type.** One family, Geist at 400, 500 and 600, with IBM Plex Sans Arabic for Arabic. Use the scale as named: `text-display` 40/48 for the landing hero and the big stat number, `text-heading` 30/36 for screen titles, `text-title` 20/28 for card titles, `text-body` 16/24 for reading, `text-small` 14/20 for hints, `text-caption` 13/18 for badges and tags, `text-label` 14/20 medium for form labels. Inputs are never below 16px (iOS zooms the page). Display and heading get -0.02em tracking; nothing else does.
 
 **Spacing.** 4px steps: `space-1` 4, `space-2` 8, `space-3` 12, `space-4` 16, `space-6` 24, `space-8` 32, plus `space-12` 48 and `space-16` 64 for landing-page sections. Label to input is `space-2`; field to field is `space-4`; card padding is `space-4` on phones and `space-6` from 640px; page side padding is `space-4` on phones.
 
 **Radius.** `radius-control` 8px for inputs, code boxes, alerts and form messages; `radius-button` 8px for buttons; `radius-card` 12px for cards; `radius-pill` for status badges and tags. Nothing else gets a radius.
 
-**Borders, not shadows.** Cards are edged by 1px `border`. `shadow-card` is `none` in both themes and stays a token only so code can reference it. In dark, `surface` sits one step above `canvas` so cards still separate.
+**Borders, not shadows, on the page.** Cards are edged by 1px `border`. `shadow-card` is `none` in both themes and stays a token only so code can reference it. In dark, `surface` sits one step above `canvas` so cards still separate. Things that float above the page (dialogs, menus, dropdown lists) get the soft `surface-float` shadow, and dialogs blur the page behind them.
 
 **States.** Every interactive element gets the same focus ring: 3px solid `primary`, 2px offset. Hover on a filled button switches to `primary-hover`; hover on a secondary button or icon button fills `primary-soft`. Pressed shrinks to 98% and takes the hover colour, because phones have no hover. Errors add a 2px `danger-solid` edge plus an icon and a message.
 
@@ -80,7 +80,7 @@ Use Lucide React, stroke width 2, at three sizes: `icon-sm` 16px in badges and c
 | Use `ms-`, `pe-`, `start-`, `text-start` | Use `ml-`, `pr-`, `left-`, `text-left` |
 | Test both themes and at 390px before merging | Design at 1440 and squeeze down |
 | Mark invented figures with `Sample data` | Ship demo numbers that look real |
-| Use 1px borders to separate | Add shadows, gradients or glass effects |
+| Use 1px borders to separate things on the page | Add shadows to cards, or gradients |
 
 ## Per-business colour (later)
 

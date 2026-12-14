@@ -38,6 +38,8 @@ export default async function NewSalePage({ params }: PageProps<"/[lang]/sales/n
         strings={dict.sales}
         scanner={dict.products.scanner}
         units={dict.products.units}
+        shopName={dict.appNav.sampleShopName}
+        common={dict.common}
         sampleLabel={dict.dashboard.sampleData}
         dataStatus={dict.dataStatus}
       />

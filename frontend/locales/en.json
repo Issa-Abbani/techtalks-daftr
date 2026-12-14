@@ -1,4 +1,25 @@
 {
+  "search": {
+    "button": "Search",
+    "title": "Search everything",
+    "placeholder": "Product, barcode, category or page",
+    "shortcut": "Ctrl K",
+    "actions": "Do something",
+    "products": "Products",
+    "categories": "Categories",
+    "pages": "Pages",
+    "none": "Nothing matches \"{query}\"."
+  },
+  "common": {
+    "draft": {
+      "question": "Continue where you left off?",
+      "continue": "Continue",
+      "discard": "Start fresh"
+    },
+    "breadcrumb": "You are here",
+    "undo": "Undo",
+    "close": "Close"
+  },
   "meta": {
     "title": "Daftr | Simple inventory management for small businesses",
     "description": "Daftr replaces paper ledgers and spreadsheets with a simple, affordable inventory app for coffee shops, mini markets and snack shops."
@@ -272,6 +293,14 @@
     }
   },
   "appNav": {
+    "needAttention": {
+      "zero": "{n} products need attention",
+      "one": "{n} product needs attention",
+      "two": "{n} products need attention",
+      "few": "{n} products need attention",
+      "many": "{n} products need attention",
+      "other": "{n} products need attention"
+    },
     "label": "Main",
     "home": "Home",
     "categories": "Categories",
@@ -281,7 +310,6 @@
     "sampleShopName": "Buzzy Beans"
   },
   "dataStatus": {
-    "loading": "Loading…",
     "loadFailed": "We couldn't load this. Check your connection and try again.",
     "saveFailed": "That didn't save. Check your connection and try again.",
     "retry": "Try again"
@@ -294,7 +322,6 @@
     },
     "metaTitle": "Settings | Daftr",
     "heading": "Settings",
-    "back": "Back to settings",
     "team": {
       "title": "Team",
       "description": "People, invitations and roles"
@@ -342,6 +369,36 @@
     "expired": "Expired"
   },
   "dashboard": {
+    "greeting": {
+      "hello": "Hello, {name}",
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}",
+      "yesterday": "Yesterday ({day}): {amount} from {sales}. Best seller: {product}.",
+      "noSales": "No sales yesterday ({day})."
+    },
+    "checklist": {
+      "title": "Set up your shop",
+      "progress": "{done} of {total} done",
+      "done": "Done:",
+      "products": "Add your products",
+      "sale": "Record your first sale",
+      "team": "Invite your team",
+      "business": "Make it yours: name, description and colour",
+      "hide": "Hide this list"
+    },
+    "trend": {
+      "up": "{percent}% more than the week before",
+      "down": "{percent}% less than the week before",
+      "same": "The same as the week before",
+      "days": "{label}, each of the last 7 days"
+    },
+    "actions": {
+      "restock": "Restock {n}",
+      "restockLabel": "Record a delivery of {n} for {product}",
+      "sell": "Sell",
+      "sellLabel": "Start a sale with {product}"
+    },
     "metaTitle": "Home | Daftr",
     "heading": "Your shop today",
     "sampleData": "Sample data",
@@ -439,6 +496,83 @@
     }
   },
   "products": {
+    "allGood": {
+      "title": "Nothing needs attention",
+      "line": "No product here is low, out of stock, expired or about to expire.",
+      "button": "Show all products"
+    },
+    "page": {
+      "metaTitle": "Product | Daftr",
+      "sales": "Sales",
+      "edit": "Edit product",
+      "restock": "Record a stock change",
+      "facts": "Details",
+      "price": "Price",
+      "cost": "Cost",
+      "reorder": "Reorder at",
+      "expiry": "Expires",
+      "barcode": "Barcode",
+      "none": "Not set",
+      "stockTitle": "Stock changes",
+      "stockAll": "All stock changes",
+      "noStock": "No stock changes recorded for it yet.",
+      "goneTitle": "This product isn't here",
+      "goneLine": "It may have been deleted, or the link is mistyped.",
+      "goneButton": "See all products"
+    },
+    "quick": {
+      "decrease": "Take 1 off {product}",
+      "increase": "Add 1 to {product}",
+      "changed": "{product}: stock is now {quantity}.",
+      "failed": "{product} was deleted in the meantime."
+    },
+    "restored": "{product} is back.",
+    "expiresIn": "Expires in {days}",
+    "expiresToday": "Expires today",
+    "weekSold": "Sold in the last 7 days: {quantity}",
+    "inline": {
+      "editPrice": "Change the price of {product}",
+      "label": "New price of {product} ($)",
+      "saved": "{product} is now {price}."
+    },
+    "bulk": {
+      "category": "Change category",
+      "price": "Change price",
+      "labels": "Print labels",
+      "cancel": "Cancel",
+      "categoryTitle": "Move {products} to another category",
+      "categoryLabel": "New category",
+      "categoryPlaceholder": "Choose a category",
+      "categoryRequired": "Choose a category.",
+      "categorySave": "Move",
+      "moved": "{products} moved to {category}.",
+      "priceTitle": "Change the price of {products}",
+      "priceLine": "10 makes them 10% dearer; -10 makes them 10% cheaper. Prices are rounded to the cent.",
+      "percentLabel": "Change by (%)",
+      "percentInvalid": "Enter a whole percentage from -90 to 500, but not 0.",
+      "preview": "{product}: {from} becomes {to}",
+      "more": "and {count} more",
+      "priceSave": "Change prices",
+      "repriced": "The prices of {products} changed by {percent}%.",
+      "noLabels": "None of these products has a barcode that can be printed.",
+      "failed": "Some products couldn't be changed: they were deleted, or have no category yet."
+    },
+    "stats": {
+      "inStock": "In stock: {quantity}",
+      "button": "Sales",
+      "buttonLabel": "Sales of {product}",
+      "line": "Sales in the last 7 days, as of {time}.",
+      "sold": "Sold",
+      "revenue": "Sales",
+      "profit": "Profit",
+      "lasts": "At this pace, the stock lasts about {days}.",
+      "notSold": "Not sold in the last 7 days.",
+      "dailyTitle": "Sold each day",
+      "recentTitle": "Latest sales",
+      "noSales": "No sales of this product yet.",
+      "loading": "Loading sales…"
+    },
+    "loading": "Loading products…",
     "metaTitle": "Products | Daftr",
     "heading": "Products",
     "subheading": "Everything on your shelves, and how much of it is left.",
@@ -477,6 +611,11 @@
     "allCategories": "All categories",
     "noCategory": "No category",
     "categories": {
+      "deleteTitle": "Delete {category}?",
+      "unused": "No products use it.",
+      "confirmDelete": "Delete category",
+      "restored": "{category} is back, with its products.",
+      "loading": "Loading categories…",
       "metaTitle": "Categories | Daftr",
       "heading": "Categories",
       "subheading": "Your product groups, and how many products are in each.",
@@ -497,13 +636,10 @@
       "selected": "{n} selected",
       "clearSelection": "Clear",
       "deleteSelected": "Delete selected",
-      "deleteTitle": "Delete {category}?",
       "deleteTitleMany": "Delete {categories}?",
-      "unused": "No products use it.",
       "unusedMany": "No products use them.",
       "used": "Its products stay, without a category: {products}.",
       "usedMany": "Their products stay, without a category: {products}.",
-      "confirmDelete": "Delete category",
       "confirmDeleteMany": "Delete categories",
       "added": "{category} added.",
       "renamed": "{old} is now called {category}.",
@@ -530,6 +666,7 @@
       }
     },
     "columns": {
+      "week": "Last 7 days",
       "product": "Product",
       "inStock": "In stock",
       "reorderAt": "Reorder at",
@@ -537,7 +674,6 @@
       "status": "Status",
       "actions": "Actions"
     },
-    "editButton": "Edit",
     "deleteButton": "Delete",
     "editLabel": "Edit {product}",
     "deleteLabel": "Delete {product}",
@@ -620,6 +756,9 @@
       "button": "Show all categories"
     },
     "form": {
+      "draft": "You started adding {product}.",
+      "draftNoName": "You started adding a product.",
+      "suggestPrice": "Use {price}: your usual margin",
       "addTitle": "Add product",
       "editTitle": "Edit product",
       "addLine": "Fill in what you have on the shelf now.",
@@ -722,6 +861,7 @@
     }
   },
   "sales": {
+    "loading": "Loading sales…",
     "metaTitle": "Sales | Daftr",
     "heading": "Sales",
     "subheading": "Everything you sold, newest first.",
@@ -763,8 +903,25 @@
       "button": "Clear search"
     },
     "checkout": {
+      "draft": "You have an unfinished sale: {products}.",
+      "bestSellers": "Best sellers",
+      "change": {
+        "label": "Customer paid ($, optional)",
+        "paidLabel": "Customer paid {amount}",
+        "give": "Change to give: {amount}",
+        "short": "{amount} still to pay"
+      },
+      "complete": {
+        "change": "Change to give",
+        "newSale": "New sale",
+        "share": "Receipt by WhatsApp",
+        "undo": "Undo sale",
+        "undoReason": "Undone right after it was recorded",
+        "undone": "Sale undone. Fix it and record it again, or remove its products.",
+        "receiptTotal": "Total: {total}",
+        "receiptThanks": "Thank you!"
+      },
       "metaTitle": "New sale | Daftr",
-      "back": "Back to sales",
       "heading": "New sale",
       "subheading": "Scan each product or search for it by name. Prices come from your products.",
       "finderLabel": "Scan or search a product",
@@ -866,10 +1023,10 @@
     }
   },
   "stock": {
+    "loading": "Loading stock changes…",
     "metaTitle": "Stock changes | Daftr",
     "heading": "Stock changes",
     "subheading": "Deliveries, waste and shelf counts. Each one changes the product's stock.",
-    "back": "Back to products",
     "record": "Record a change",
     "historyTitle": "History",
     "searchLabel": "Search by product",
@@ -904,6 +1061,8 @@
       "button": "Show all changes"
     },
     "form": {
+      "draft": "You started recording a stock change.",
+      "sameAsLast": "Same as last time ({quantity})",
       "title": "Record a stock change",
       "line": "A delivery adds stock, waste takes it away, and a correction sets it to what's on the shelf.",
       "productLabel": "Product",
@@ -948,6 +1107,7 @@
     "link": "Stock changes"
   },
   "team": {
+    "loading": "Loading your team…",
     "metaTitle": "Team | Daftr",
     "subheading": "The people who use Daftr in your shop, and what each of them can do.",
     "invite": "Invite someone",

@@ -8,7 +8,10 @@ import { mainButtonClass } from "@/components/app/button-styles";
 import { Card } from "@/components/app/card";
 import { ConfirmDeleteDialog } from "@/components/app/confirm-delete-dialog";
 import { EmptyState } from "@/components/app/empty-state";
+import { LoadFailed } from "@/components/app/load-failed";
 import { SampleTag } from "@/components/app/sample-tag";
+import { SkeletonRows } from "@/components/app/skeleton";
+import { useSlowLoading } from "@/components/app/use-slow-loading";
 import { InviteDialog } from "@/components/team/invite-dialog";
 import { MemberRoleDialog } from "@/components/team/member-role-dialog";
 import { RoleDialog } from "@/components/team/role-dialog";
@@ -70,11 +73,17 @@ export function TeamManager({ lang, seed, business, strings, closeLabel, sampleL
   const inviting = useInviting(api, strings, announce, refresh);
   const busy = useRef(false);
 
+  // Which reload the lists on screen come from: while a reload runs (after a change) and takes a
+  // while, the lists show their skeleton.
+  const [shownVersion, setShownVersion] = useState(version);
+  const slow = useSlowLoading(String(version), String(shownVersion));
+
   useEffect(() => {
     let stale = false;
     Promise.all([api.listMembers(), api.listInvitations(), api.listRoles()]).then(
       ([nextMembers, nextInvitations, nextRoles]) => {
         if (stale) return;
+        setShownVersion(version);
         setMembers(nextMembers);
         setOpenInvitations(nextInvitations.length);
         setRoles(nextRoles);
@@ -207,139 +216,135 @@ export function TeamManager({ lang, seed, business, strings, closeLabel, sampleL
       <NoticeLine notice={notice} noticeRef={noticeRef} />
 
       {loadFailed ? (
-        <div className="flex flex-col items-start gap-4">
-          <p role="alert" className="text-base text-danger">
-            {dataStatus.loadFailed}
-          </p>
-          <Button type="button" variant="outline" onClick={refresh} className={mainButtonClass}>
-            {dataStatus.retry}
-          </Button>
-        </div>
+        <LoadFailed strings={dataStatus} onRetry={refresh} />
       ) : !loaded ? (
-        <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+        <SkeletonRows count={3} label={strings.loading} />
       ) : (
         <>
-        <Card id="people" title={strings.people.title} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
-          <ul className="flex flex-col divide-y divide-border" data-testid="people">
-            {members.map((person) => (
-              <Row
-                key={person.id}
-                title={
-                  <>
-                    <Email address={person.email} />
-                    {person.id === you ? <span className="font-normal text-muted-foreground"> {strings.people.you}</span> : null}
-                  </>
-                }
-                lines={[
-                  person.isOwner ? (
-                    <span className="inline-flex items-center gap-1 font-medium text-primary">
-                      <ShieldCheck className="size-4" aria-hidden />
-                      {strings.people.owner} · {strings.people.ownerLine}
-                    </span>
-                  ) : person.role ? (
-                    <span className="font-medium text-ink">{person.role.name}</span>
-                  ) : (
-                    <span className="font-medium text-warning">{strings.people.noRole}</span>
-                  ),
-                  fill(strings.people.joined, { date: formatDate(lang, person.joinedAt.slice(0, 10)) }),
-                ]}
-                actions={
-                  // The owner can do everything and can't be removed: nothing to change.
-                  person.isOwner || !canManage ? null : (
-                    <>
-                      <IconButton
-                        label={fill(strings.people.changeRole, { person: person.email })}
-                        onClick={() => {
-                          setMember(person);
-                          setMemberRoleOpen(true);
-                        }}
-                      >
-                        <Pencil className="size-5" aria-hidden />
-                      </IconButton>
-                      <IconButton
-                        danger
-                        label={fill(strings.people.remove, { person: person.email })}
-                        onClick={() => {
-                          setMember(person);
-                          setRemoveOpen(true);
-                        }}
-                      >
-                        <Trash2 className="size-5" aria-hidden />
-                      </IconButton>
-                    </>
-                  )
-                }
-              />
-            ))}
-          </ul>
-        </Card>
-  
-        {/* Invitations have their own page; here, just how many are open and the way there. */}
-        {canManage ? (
-          <Card id="invitations" title={strings.invitations.title}>
-            <p className="flex items-center gap-2 text-base text-ink" data-testid="open-invitations">
-              <MailPlus className="size-5 shrink-0 text-primary" aria-hidden />
-              {plural(lang, openInvitations, strings.invitations.openCount)}
-            </p>
-            <Button asChild variant="outline" className={cn(mainButtonClass, "self-start")}>
-              <Link href={invitationsSettingsPath(lang)}>{strings.invitations.manage}</Link>
-            </Button>
-          </Card>
-        ) : null}
-  
-        <Card id="roles" title={strings.roles.title}>
-          {roles.length === 0 ? (
-            <EmptyState Icon={ShieldCheck} title={strings.roles.empty.title} line={strings.roles.empty.line} />
-          ) : (
-            <ul className="flex flex-col divide-y divide-border" data-testid="roles">
-              {roles.map((each) => (
+          <Card id="people" title={strings.people.title} action={USE_SAMPLE_DATA ? <SampleTag label={sampleLabel} /> : undefined}>
+            {slow ? <SkeletonRows count={members.length} label={strings.loading} /> : null}
+            <ul data-stagger hidden={slow} className="flex flex-col divide-y divide-border" data-testid="people">
+              {members.map((person) => (
                 <Row
-                  key={each.id}
-                  title={each.name}
+                  key={person.id}
+                  title={
+                    <>
+                      <Email address={person.email} />
+                      {person.id === you ? <span className="font-normal text-muted-foreground"> {strings.people.you}</span> : null}
+                    </>
+                  }
                   lines={[
-                    each.description,
-                    fill(strings.roles.summary, {
-                      permissions: plural(lang, each.permissions.length, strings.roles.permissionCount),
-                      people: plural(lang, each.memberCount, strings.roles.peopleCount),
-                    }),
+                    person.isOwner ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-primary">
+                        <ShieldCheck className="size-4" aria-hidden />
+                        {strings.people.owner} · {strings.people.ownerLine}
+                      </span>
+                    ) : person.role ? (
+                      <span className="font-medium text-ink">{person.role.name}</span>
+                    ) : (
+                      <span className="font-medium text-warning">{strings.people.noRole}</span>
+                    ),
+                    fill(strings.people.joined, { date: formatDate(lang, person.joinedAt.slice(0, 10)) }),
                   ]}
                   actions={
-                    canManage ? (
+                    // The owner can do everything and can't be removed: nothing to change.
+                    person.isOwner || !canManage ? null : (
                       <>
                         <IconButton
-                          label={fill(strings.roles.edit, { role: each.name })}
+                          label={fill(strings.people.changeRole, { person: person.email })}
                           onClick={() => {
-                            setRole(each);
-                            setRoleOpen(true);
+                            setMember(person);
+                            setMemberRoleOpen(true);
                           }}
                         >
                           <Pencil className="size-5" aria-hidden />
                         </IconButton>
-                        <IconButton danger label={fill(strings.roles.delete, { role: each.name })} onClick={() => askDeleteRole(each)}>
+                        <IconButton
+                          danger
+                          label={fill(strings.people.remove, { person: person.email })}
+                          onClick={() => {
+                            setMember(person);
+                            setRemoveOpen(true);
+                          }}
+                        >
                           <Trash2 className="size-5" aria-hidden />
                         </IconButton>
                       </>
-                    ) : null
+                    )
                   }
                 />
               ))}
             </ul>
-          )}
+          </Card>
+
+          {/* Invitations have their own page; here, just how many are open and the way there. */}
           {canManage ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setRole(undefined);
-                setRoleOpen(true);
-              }}
-              className={cn(mainButtonClass, "self-start")}
-            >
-              <Plus className="size-5" aria-hidden />
-              {strings.roles.add}
-            </Button>
+            <Card id="invitations" title={strings.invitations.title}>
+              <p className="flex items-center gap-2 text-base text-ink" data-testid="open-invitations">
+                <MailPlus className="size-5 shrink-0 text-primary" aria-hidden />
+                {plural(lang, openInvitations, strings.invitations.openCount)}
+              </p>
+              <Button asChild variant="outline" className={cn(mainButtonClass, "self-start")}>
+                <Link href={invitationsSettingsPath(lang)}>{strings.invitations.manage}</Link>
+              </Button>
+            </Card>
           ) : null}
-        </Card>
+
+          <Card id="roles" title={strings.roles.title}>
+            {slow ? (
+              <SkeletonRows count={Math.max(roles.length, 1)} />
+            ) : roles.length === 0 ? (
+              <EmptyState Icon={ShieldCheck} title={strings.roles.empty.title} line={strings.roles.empty.line} example />
+            ) : (
+              <ul data-stagger className="flex flex-col divide-y divide-border" data-testid="roles">
+                {roles.map((each) => (
+                  <Row
+                    key={each.id}
+                    title={each.name}
+                    lines={[
+                      each.description,
+                      fill(strings.roles.summary, {
+                        permissions: plural(lang, each.permissions.length, strings.roles.permissionCount),
+                        people: plural(lang, each.memberCount, strings.roles.peopleCount),
+                      }),
+                    ]}
+                    actions={
+                      canManage ? (
+                        <>
+                          <IconButton
+                            label={fill(strings.roles.edit, { role: each.name })}
+                            onClick={() => {
+                              setRole(each);
+                              setRoleOpen(true);
+                            }}
+                          >
+                            <Pencil className="size-5" aria-hidden />
+                          </IconButton>
+                          <IconButton danger label={fill(strings.roles.delete, { role: each.name })} onClick={() => askDeleteRole(each)}>
+                            <Trash2 className="size-5" aria-hidden />
+                          </IconButton>
+                        </>
+                      ) : null
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+            {canManage ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRole(undefined);
+                  setRoleOpen(true);
+                }}
+                className={cn(mainButtonClass, "self-start")}
+              >
+                <Plus className="size-5" aria-hidden />
+                {strings.roles.add}
+              </Button>
+            ) : null}
+          </Card>
         </>
       )}
 

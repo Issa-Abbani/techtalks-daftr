@@ -10,6 +10,7 @@ import { Modal } from "@/components/app/modal";
 import { ChoiceField } from "@/components/app/choice-field";
 import { BarcodeLabel, type LabelSize } from "@/components/products/barcode-label";
 import { Button } from "@/components/ui/button";
+import { fill } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import { parseAmount, type Product } from "@/lib/products";
 import { cn } from "@/lib/utils";
@@ -17,10 +18,12 @@ import { cn } from "@/lib/utils";
 type LabelPrintDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The product to print labels for, with its barcode as an EAN-13. */
-  label?: { product: Product; ean: string };
+  /** The products to print labels for, each with its barcode as an EAN-13: one, or several picked together. */
+  labels: ProductLabel[];
   strings: Dictionary["products"];
 };
+
+export type ProductLabel = { product: Product; ean: string };
 
 const MAX_COPIES = 100;
 
@@ -32,26 +35,29 @@ const PAGE: Record<LabelSize, string> = {
 };
 
 /**
- * Prints barcode labels for one product, through the browser's print dialog, so any printer
- * works: a thermal label printer or an office printer with sticker sheets.
+ * Prints barcode labels for one product, or several at once (so many of each), through the
+ * browser's print dialog, so any printer works: a thermal label printer or an office printer
+ * with sticker sheets.
  */
-export function LabelPrintDialog({ open, onOpenChange, label, strings }: LabelPrintDialogProps) {
+export function LabelPrintDialog({ open, onOpenChange, labels, strings }: LabelPrintDialogProps) {
   const text = strings.labels;
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={text.title} description={text.line} closeLabel={strings.close}>
-      {/* Starts fresh (1 label) for each product. */}
-      {label ? <LabelForm key={label.product.id} label={label} strings={strings} onCancel={() => onOpenChange(false)} /> : null}
+      {/* Starts fresh (1 label of each) for each product or selection. */}
+      {labels.length > 0 ? (
+        <LabelForm key={labels.map((label) => label.product.id).join()} labels={labels} strings={strings} onCancel={() => onOpenChange(false)} />
+      ) : null}
     </Modal>
   );
 }
 
 function LabelForm({
-  label: { product, ean },
+  labels,
   strings,
   onCancel,
 }: {
-  label: { product: Product; ean: string };
+  labels: ProductLabel[];
   strings: Dictionary["products"];
   onCancel: () => void;
 }) {
@@ -62,6 +68,7 @@ function LabelForm({
 
   const copies = parseAmount(copiesText);
   const copiesValid = copies !== null && Number.isInteger(copies) && copies >= 1 && copies <= MAX_COPIES;
+  const { product, ean } = labels[0];
 
   function print() {
     if (!copiesValid) return setShowError(true);
@@ -76,6 +83,9 @@ function LabelForm({
           <BarcodeLabel name={product.name} price={product.unitPrice} ean={ean} size="label" />
         </div>
       </figure>
+      {labels.length > 1 ? (
+        <p className="text-center text-sm text-muted-foreground">{fill(strings.bulk.more, { count: labels.length - 1 })}</p>
+      ) : null}
 
       {/* The size names are long, so they get most of the row. */}
       <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 sm:gap-4">
@@ -117,14 +127,17 @@ function LabelForm({
       {createPortal(
         <div data-print-labels className={cn("hidden print:block", size === "sheet" && "print:grid print:grid-cols-3")}>
           <style>{PAGE[size]}</style>
-          {Array.from({ length: copiesValid ? copies : 0 }, (_, i) => (
-            <div
-              key={i}
-              className={cn(size === "label" ? "h-[30mm] w-[40mm] break-after-page last:break-after-auto" : "h-[37mm] w-[70mm] break-inside-avoid")}
-            >
-              <BarcodeLabel name={product.name} price={product.unitPrice} ean={ean} size={size} />
-            </div>
-          ))}
+          {/* All of one product's labels, then the next one's, so they stack together. */}
+          {labels.flatMap((label) =>
+            Array.from({ length: copiesValid ? copies : 0 }, (_, i) => (
+              <div
+                key={`${label.product.id}-${i}`}
+                className={cn(size === "label" ? "h-[30mm] w-[40mm] break-after-page last:break-after-auto" : "h-[37mm] w-[70mm] break-inside-avoid")}
+              >
+                <BarcodeLabel name={label.product.name} price={label.product.unitPrice} ean={label.ean} size={size} />
+              </div>
+            ))
+          )}
         </div>,
         document.body
       )}

@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 
 import { Card } from "@/components/app/card";
 import { EmptyState } from "@/components/app/empty-state";
 import { textLinkClassName } from "@/components/auth/text-link";
+import { animationOrder } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type BarChartRow = {
   id: string;
+  /** Opens what the bar shows: that day's sales, that product. */
+  href: string;
   label: string;
   value: number;
   /** The value as people read it, with its unit: "3 days", "$420". */
@@ -45,7 +49,7 @@ function niceScale(max: number) {
 /**
  * Ledger Chart: horizontal bars answering one question, in `chart-1`, one series so no legend.
  * The axis starts at 0 with even steps and names its unit; the value sits after each bar in ink.
- * Each bar can be reached with the keyboard and shows a tooltip on hover or focus, and
+ * Each bar links to what it shows, and shows a tooltip on hover or focus, and
  * "Show as table" gives the same numbers as a table. Plain HTML and CSS, no chart library.
  */
 export function BarChart({ id, title, summary, tag, rows, axisTitle, formatTick, table, empty }: BarChartProps) {
@@ -68,29 +72,29 @@ export function BarChart({ id, title, summary, tag, rows, axisTitle, formatTick,
         {summary}
       </p>
 
-      <ol aria-describedby={summaryId} className="flex flex-col gap-3">
-        {rows.map((row) => (
+      <ol aria-describedby={summaryId} data-stagger className="flex flex-col gap-3">
+        {rows.map((row, index) => (
           <li key={row.id} className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-[15px] font-medium text-ink">{row.label}</span>
               {row.note}
             </div>
-            <div
-              tabIndex={0}
-              role="img"
+            <Link
+              href={row.href}
               aria-label={`${row.label}: ${row.valueText}`}
-              className="group relative flex min-h-7 items-center gap-2 rounded-[4px]"
+              className="group relative flex min-h-11 items-center gap-2 rounded-[4px] hover:bg-primary-soft/60 lg:min-h-7"
             >
               <span className="flex-1">
                 {/* Square at the baseline, 4px round at the data end; `rounded-e` flips in Arabic. */}
-                <span className="block h-4 rounded-e-[4px] bg-chart-1" style={{ width: percent(row.value) }} />
+                {/* bar-in: grows from the start edge when the chart appears, after the bar before it. */}
+                <span className="bar-in block h-4 rounded-e-[4px] bg-chart-1" style={animationOrder(index, { width: percent(row.value) })} />
               </span>
               <span className="w-20 shrink-0 text-sm text-ink tabular-nums">{row.valueText}</span>
               {/* Repeats what's visible, on hover and on keyboard focus. */}
               <span className="pointer-events-none invisible absolute start-0 bottom-full z-10 mb-1 rounded-[8px] border border-border-strong bg-surface px-2 py-1 text-sm whitespace-nowrap text-ink group-hover:visible group-focus-visible:visible">
                 {row.label}: {row.valueText}
               </span>
-            </div>
+            </Link>
           </li>
         ))}
       </ol>

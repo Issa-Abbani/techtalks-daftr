@@ -1,3 +1,4 @@
+import { forgetDrafts } from "@/lib/on-device";
 import { loginPath } from "@/lib/routes";
 import { clearSession, getSession, saveSession, type ApiSession, type Session } from "@/lib/session";
 import { hasLocale, defaultLocale } from "@/lib/i18n-config";
@@ -162,5 +163,6 @@ export async function logOut() {
       headers: { Authorization: `Bearer ${session.accessToken}` },
     }).catch(() => undefined);
   }
+  forgetDrafts();
   clearSession();
 }

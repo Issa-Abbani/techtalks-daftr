@@ -226,7 +226,47 @@ export function checkSaleTime(value: string, now: Date): { error: SaleTimeError 
   return { error: null, soldAt: time.toISOString() };
 }
 
+/* ---------- At the till ---------- */
+
+/**
+ * The products rung up most often, best first: the till's one-tap buttons. Counts the sales each
+ * product is in rather than its units, so a bag of 100 sweets doesn't beat the daily coffee.
+ */
+export function bestSellers(sales: Sale[], products: Product[], count: number) {
+  const timesSold = new Map<string, number>();
+  for (const sale of sales) {
+    if (sale.status !== "completed") continue;
+    for (const item of sale.items) timesSold.set(item.productId, (timesSold.get(item.productId) ?? 0) + 1);
+  }
+  return products
+    .filter((product) => timesSold.has(product.id))
+    .sort((a, b) => timesSold.get(b.id)! - timesSold.get(a.id)!)
+    .slice(0, count);
+}
+
+/** What to give back from a typed payment (below 0 when it's not enough), or null while it isn't a number. */
+export function changeFor(paid: string, total: number) {
+  const amount = parseAmount(paid);
+  return amount === null || amount < 0 ? null : cents(amount - total);
+}
+
+/** The three nearest amounts a customer pays with notes: $8.50 -> 10, 20, 50; $23 -> 25, 30, 40. */
+export function likelyPayments(total: number) {
+  if (total <= 0) return [];
+  const above = [5, 10, 20, 50, 100].map((note) => Math.ceil(total / note) * note).filter((amount) => amount > total);
+  return [...new Set(above)].sort((a, b) => a - b).slice(0, 3);
+}
+
 /* ---------- A week of sales, for the dashboard ---------- */
+
+/** One day in a line: what came in, from how many sales, and what sold most (null when nothing did). */
+export function summarizeDay(sales: Sale[], day: string) {
+  const onDay = sales.filter((sale) => sale.status === "completed" && dayOf(sale.soldAt) === day);
+  const units = new Map<string, number>();
+  for (const sale of onDay) for (const item of sale.items) units.set(item.productId, (units.get(item.productId) ?? 0) + item.quantity);
+  const [best] = [...units].sort(([, a], [, b]) => b - a);
+  return { day, total: cents(onDay.reduce((sum, sale) => sum + sale.total, 0)), count: onDay.length, bestSellerId: best?.[0] ?? null };
+}
 
 export type WeekSummary = {
   /** Money taken by completed sales, in dollars. */
@@ -234,8 +274,8 @@ export type WeekSummary = {
   /** Revenue minus what the products sold cost the shop. */
   profit: number;
   saleCount: number;
-  /** One entry per day, oldest first: the 7 days ending on the as-of day. */
-  byDay: { day: string; total: number }[];
+  /** One entry per day, oldest first: the 7 days ending on the as-of day. Money taken, and profit. */
+  byDay: { day: string; total: number; profit: number }[];
   /** Money taken per category, biggest first. */
   byCategory: { categoryId: string; total: number }[];
   /** Units sold per product id. */
@@ -255,6 +295,7 @@ export function summarizeWeek(sales: Sale[], categoryOf: Record<string, string |
   );
 
   const byDay = new Map(days.map((day) => [day, 0]));
+  const profitByDay = new Map(days.map((day) => [day, 0]));
   const byCategory = new Map<string, number>();
   const unitsByProduct: Record<string, number> = {};
   let profit = 0;
@@ -268,6 +309,7 @@ export function summarizeWeek(sales: Sale[], categoryOf: Record<string, string |
       if (category) byCategory.set(category, cents((byCategory.get(category) ?? 0) + line));
       unitsByProduct[item.productId] = (unitsByProduct[item.productId] ?? 0) + item.quantity;
       profit += line - item.quantity * item.unitCost;
+      profitByDay.set(day, (profitByDay.get(day) ?? 0) + line - item.quantity * item.unitCost);
     }
   }
 
@@ -275,8 +317,54 @@ export function summarizeWeek(sales: Sale[], categoryOf: Record<string, string |
     revenue: cents(week.reduce((sum, sale) => sum + sale.total, 0)),
     profit: cents(profit),
     saleCount: week.length,
-    byDay: days.map((day) => ({ day, total: byDay.get(day) ?? 0 })),
+    byDay: days.map((day) => ({ day, total: byDay.get(day) ?? 0, profit: cents(profitByDay.get(day) ?? 0) })),
     byCategory: [...byCategory].map(([categoryId, total]) => ({ categoryId, total })).sort((a, b) => b.total - a.total),
     unitsByProduct,
+  };
+}
+
+export type ProductWeek = {
+  /** Units sold (completed sales only). */
+  units: number;
+  /** Money those units brought in, in dollars. */
+  revenue: number;
+  /** Revenue minus what the units cost the shop. */
+  profit: number;
+  /** Units sold each day, oldest first: the 7 days ending on the as-of day. */
+  byDay: { day: string; units: number }[];
+};
+
+/**
+ * One product's sales over the same 7 days as the dashboard (summarizeWeek): the product's
+ * "Sales" window on the Products page. Cancelled sales don't count.
+ */
+export function productWeek(sales: Sale[], productId: string, asOf: Date): ProductWeek {
+  const lastDay = dayOf(asOf);
+  const days = Array.from({ length: 7 }, (_, i) => daysBefore(lastDay, 6 - i));
+  const byDay = new Map(days.map((day) => [day, 0]));
+  let units = 0;
+  let revenue = 0;
+  let profit = 0;
+
+  for (const sale of sales) {
+    const day = dayOf(sale.soldAt);
+    if (sale.status !== "completed" || !byDay.has(day) || new Date(sale.soldAt) > asOf) continue;
+    for (const item of sale.items) {
+      if (item.productId !== productId) continue;
+      units += item.quantity;
+      byDay.set(day, (byDay.get(day) ?? 0) + item.quantity);
+      const line = cents(item.quantity * item.unitPrice);
+      revenue += line;
+      profit += line - item.quantity * item.unitCost;
+    }
+  }
+
+  // Kilograms and litres can be fractions: keep the 3 decimals stock is kept to.
+  const quantity = (n: number) => Math.round(n * 1000) / 1000;
+  return {
+    units: quantity(units),
+    revenue: cents(revenue),
+    profit: cents(profit),
+    byDay: days.map((day) => ({ day, units: quantity(byDay.get(day) ?? 0) })),
   };
 }

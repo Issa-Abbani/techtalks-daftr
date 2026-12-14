@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { mainButtonClass } from "@/components/app/button-styles";
+import { DraftNotice } from "@/components/app/draft-notice";
 import { Modal } from "@/components/app/modal";
 import { ChoiceField } from "@/components/app/choice-field";
 import { TextField } from "@/components/auth/text-field";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { fill, formatQuantity } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
+import { keepSaved, readSaved } from "@/lib/on-device";
 import type { Product } from "@/lib/products";
 import type { StockResult } from "@/lib/products-api";
 import {
@@ -22,25 +24,33 @@ import {
   type NewStockChange,
   type StockChangeKind,
   type StockFormErrors,
+  type StockFormValues,
 } from "@/lib/stock";
 import { cn } from "@/lib/utils";
 
 type StockChangeDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Opens with this product and quantity filled in, as a delivery. */
+  start?: { productId: string; quantity: string };
   lang: Locale;
   /** Every product, by name, with what's in stock now. */
   products: Product[];
   strings: Dictionary["stock"];
   units: Dictionary["products"]["units"];
   closeLabel: string;
+  draftStrings: Dictionary["common"]["draft"];
   onSave: (change: NewStockChange) => Promise<StockResult>;
+  /** How many came in with a product's last delivery, or null. */
+  onLastDelivery: (productId: string) => Promise<number | null>;
   onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
  * "Record a stock change": which product, what happened (a delivery, waste or a correction
  * after counting the shelf), how many, and why. Shows what the stock will become before saving.
+ * A delivery offers the last one's quantity in one tap. An unfinished change is kept on the
+ * device until it's saved or cancelled (not when a link opened the form: that one can be opened again).
  */
 export function StockChangeDialog({ open, onOpenChange, strings, closeLabel, onCloseAutoFocus, ...formProps }: StockChangeDialogProps) {
   return (
@@ -58,15 +68,15 @@ export function StockChangeDialog({ open, onOpenChange, strings, closeLabel, onC
   );
 }
 
-type StockFormProps = Pick<StockChangeDialogProps, "lang" | "products" | "strings" | "units" | "onSave"> & {
+type StockFormProps = Pick<StockChangeDialogProps, "lang" | "products" | "strings" | "units" | "onSave" | "onLastDelivery" | "start" | "draftStrings"> & {
   onCancel: () => void;
 };
 
-function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFormProps) {
+function StockForm({ lang, products, strings, units, onSave, onLastDelivery, onCancel, start, draftStrings }: StockFormProps) {
   const text = strings.form;
-  const [productId, setProductId] = useState("");
+  const [productId, setProductId] = useState(start && products.some((product) => product.id === start.productId) ? start.productId : "");
   const [kind, setKind] = useState<StockChangeKind>("restock");
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState(start?.quantity ?? "");
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<StockFormErrors>({});
   // A problem from saving that isn't about one field: the product was deleted, or the connection failed.
@@ -74,6 +84,40 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
   const saving = useRef(false);
   const productRef = useRef<HTMLButtonElement>(null);
   const quantityRef = useRef<HTMLInputElement>(null);
+
+  // An unfinished change from before, to offer. The form opens on the device, never on the server.
+  const [draft, setDraft] = useState(() => (start ? null : readSaved<StockFormValues>("draft:stock")));
+  const [last, setLast] = useState<{ productId: string; quantity: number } | null>(null);
+
+  const findLastDelivery = useEffectEvent(onLastDelivery);
+  useEffect(() => {
+    if (!productId) return;
+    let stale = false;
+    findLastDelivery(productId).then((delivered) => {
+      if (!stale) setLast(delivered === null ? null : { productId, quantity: delivered });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [productId]);
+
+  /** Keeps what's in the form now on the device, with the change being made. */
+  function keepDraft(patch: Partial<StockFormValues>) {
+    setDraft(null); // a new change replaces the old one
+    const values = { productId, kind, quantity, reason, ...patch };
+    if (!start) keepSaved("draft:stock", values.productId || values.quantity || values.reason ? values : null);
+  }
+
+  function continueDraft(values: StockFormValues) {
+    flushSync(() => {
+      setDraft(null);
+      setProductId(products.some((candidate) => candidate.id === values.productId) ? values.productId : "");
+      setKind(values.kind);
+      setQuantity(values.quantity);
+      setReason(values.reason);
+    });
+    quantityRef.current?.focus();
+  }
 
   const product = products.find((candidate) => candidate.id === productId);
   const amount = (n: number) => (product ? formatQuantity(lang, n, units[product.unit].amount) : String(n));
@@ -104,6 +148,8 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
         setProductId("");
         setSaveError(text.errors.productGone);
         productRef.current?.focus();
+      } else if (!start) {
+        keepSaved("draft:stock", null);
       }
     } catch {
       setSaveError(text.errors.failed);
@@ -116,6 +162,18 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
 
   return (
     <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {draft ? (
+        <DraftNotice
+          text={text.draft}
+          strings={draftStrings}
+          onContinue={() => continueDraft(draft)}
+          onDiscard={() => {
+            flushSync(() => setDraft(null));
+            keepSaved("draft:stock", null);
+            productRef.current?.focus();
+          }}
+        />
+      ) : null}
       <ChoiceField
         ref={productRef}
         label={text.productLabel}
@@ -125,6 +183,7 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
         options={products.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
         onValueChange={(next) => {
           setProductId(next);
+          keepDraft({ productId: next });
           setErrors((current) => ({ ...current, productId: undefined }));
           setSaveError(undefined);
         }}
@@ -138,6 +197,7 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
         options={STOCK_CHANGE_KINDS.map((value) => ({ value, label: text.kinds[value] }))}
         onValueChange={(next) => {
           setKind(next as StockChangeKind);
+          keepDraft({ kind: next as StockChangeKind });
           setErrors((current) => ({ ...current, quantity: undefined }));
         }}
       />
@@ -150,10 +210,26 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
         autoComplete="off"
         onChange={(event) => {
           setQuantity(event.target.value);
+          keepDraft({ quantity: event.target.value });
           setErrors((current) => ({ ...current, quantity: undefined }));
         }}
         error={errors.quantity && text.errors[errors.quantity]}
       />
+      {product && kind === "restock" && last?.productId === productId && quantity !== String(last.quantity) ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setQuantity(String(last.quantity));
+            keepDraft({ quantity: String(last.quantity) });
+            setErrors((current) => ({ ...current, quantity: undefined }));
+            quantityRef.current?.focus(); // this button is gone now
+          }}
+          className="h-11 self-start rounded-[8px] px-4 text-sm font-semibold text-primary"
+        >
+          {fill(text.sameAsLast, { quantity: amount(last.quantity) })}
+        </Button>
+      ) : null}
       {/* Read out as it changes, after typing pauses. */}
       <p aria-live="polite" className="min-h-6 text-base font-medium text-ink">
         {preview}
@@ -166,7 +242,10 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
         rows={2}
         maxLength={STOCK_REASON_MAX}
         placeholder={text.reasonPlaceholder}
-        onChange={(event) => setReason(event.target.value)}
+        onChange={(event) => {
+          setReason(event.target.value);
+          keepDraft({ reason: event.target.value });
+        }}
         className="resize-none"
       />
       {saveError && saveError !== text.errors.productGone ? (
@@ -176,7 +255,15 @@ function StockForm({ lang, products, strings, units, onSave, onCancel }: StockFo
       ) : null}
       {/* Cancel and the main button share a row, the main one at the end (right, or left in Arabic). */}
       <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} className={buttonClass}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (!start && !draft) keepSaved("draft:stock", null);
+            onCancel();
+          }}
+          className={buttonClass}
+        >
           {text.cancel}
         </Button>
         <Button type="submit" className={buttonClass}>

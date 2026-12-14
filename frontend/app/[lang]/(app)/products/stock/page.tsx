@@ -36,6 +36,7 @@ export default async function StockPage({ params }: PageProps<"/[lang]/products/
         seed={USE_SAMPLE_DATA ? sampleProductData(dict) : { products: [], categories: [] }}
         strings={dict.stock}
         productStrings={dict.products}
+        common={dict.common}
         sampleLabel={dict.dashboard.sampleData}
         dataStatus={dict.dataStatus}
       />

@@ -236,7 +236,7 @@ for (const lang of languages) {
       const checkModal = async () => {
         const dialog = page.getByRole("dialog");
         await expect(dialog).toBeVisible();
-        await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((a) => a.finished)));
+        await dialog.evaluate((element) => Promise.allSettled(element.getAnimations({ subtree: true }).map((a) => a.finished)));
         const audit = await auditLayout(page, { minTarget: 44, scope: '[role="dialog"]' });
         expect(audit.leaking).toEqual([]);
         expect(audit.smallTargets).toEqual([]);

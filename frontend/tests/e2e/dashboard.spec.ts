@@ -26,11 +26,8 @@ const dictionaries = { en, ar } as const;
 const languages = ["en", "ar"] as const;
 const shop = summarizeShop(sampleProducts, sampleAsOf);
 const catalogue = sampleProductData(en as never);
-const week = summarizeWeek(
-  sampleSales,
-  Object.fromEntries(catalogue.products.map((product) => [product.id, product.categoryId])),
-  sampleAsOf
-);
+const categoryOf = Object.fromEntries(catalogue.products.map((product) => [product.id, product.categoryId]));
+const week = summarizeWeek(sampleSales, categoryOf, sampleAsOf);
 
 for (const lang of languages) {
   const t = dictionaries[lang].dashboard;
@@ -55,8 +52,8 @@ for (const lang of languages) {
       await expect(card(t.sold.label)).toContainText(formatMoney(week.revenue));
       await expect(card(t.profit.label)).toContainText(formatMoney(week.profit));
       await expect(card(t.lowCount.label)).toContainText(String(shop.runningLow.length));
-      // Four stat cards (Ledger's most) + running low + four charts + recent sales.
-      await expect(page.getByText(t.sampleData, { exact: true })).toHaveCount(10);
+      // Four stat cards (Ledger's most) + running low + four charts + recent sales, and yesterday under the greeting.
+      await expect(page.getByText(t.sampleData, { exact: true })).toHaveCount(11);
 
       await card(t.lowCount.label).getByRole("link", { name: t.lowCount.link }).click();
       await expect(page).toHaveURL(new RegExp(`/${lang}/dashboard#running-low$`));
@@ -76,12 +73,12 @@ for (const lang of languages) {
       await page.goto(`/${lang}/dashboard`);
 
       // Days left: soonest to run out first.
-      const dayBars = page.locator("#days-left [role=img]");
+      const dayBars = page.locator("#days-left ol a");
       await expect(dayBars).toHaveCount(shop.daysLeft.length);
       await expect(dayBars.first()).toHaveAttribute("aria-label", new RegExp(`^${name(shop.daysLeft[0].id)}: `));
 
       // Top sellers: five at most, best first, in dollars.
-      const salesBars = page.locator("#top-sellers [role=img]");
+      const salesBars = page.locator("#top-sellers ol a");
       await expect(salesBars).toHaveCount(shop.topSellers.length);
       expect(shop.topSellers.length).toBeLessThanOrEqual(5);
       await expect(salesBars.first()).toHaveAttribute(
@@ -104,7 +101,7 @@ for (const lang of languages) {
       await page.goto(`/${lang}/dashboard`);
 
       // The last 7 days, oldest first.
-      const dayBars = page.locator("#daily-sales [role=img]");
+      const dayBars = page.locator("#daily-sales ol a");
       await expect(dayBars).toHaveCount(7);
       await expect(dayBars.first()).toHaveAttribute(
         "aria-label",
@@ -112,7 +109,7 @@ for (const lang of languages) {
       );
 
       // Categories, biggest first.
-      const categoryBars = page.locator("#category-sales [role=img]");
+      const categoryBars = page.locator("#category-sales ol a");
       await expect(categoryBars).toHaveCount(week.byCategory.length);
       const topCategory = dictionaries[lang].products.sampleCategories[week.byCategory[0].categoryId as "coffee"];
       await expect(categoryBars.first()).toHaveAttribute("aria-label", `${topCategory}: ${formatMoney(week.byCategory[0].total)}`);
@@ -123,6 +120,39 @@ for (const lang of languages) {
       await expect(recent.first()).toContainText(formatAsOf(lang, new Date(newestFirst(sampleSales)[0].soldAt)));
       await page.locator("#recent-sales").getByRole("link", { name: t.recent.link }).click();
       await expect(page).toHaveURL(new RegExp(`/${lang}/sales$`));
+    });
+
+    test("the week compares itself with the one before, and charts and running low lead somewhere useful", async ({ page }) => {
+      const before = summarizeWeek(sampleSales, categoryOf, new Date(sampleAsOf.getTime() - 7 * 24 * 60 * 60 * 1000));
+      const percent = Math.round(((week.revenue - before.revenue) / before.revenue) * 100);
+      await page.goto(`/${lang}/dashboard`);
+      const sold = page.getByRole("region", { name: t.sold.label, exact: true });
+      await expect(sold).toContainText(
+        t.trend[percent > 0 ? "up" : percent < 0 ? "down" : "same"].replace("{percent}", String(Math.abs(percent)))
+      );
+      await expect(sold.getByRole("img", { name: t.trend.days.replace("{label}", t.sold.label) })).toBeVisible();
+
+      // Restock opens the stock form filled in; Sell starts a sale with the product in it.
+      const low = shop.runningLow.find((product) => product.quantity > 0)!;
+      const amount = Math.max(1, Math.ceil(low.reorderLevel * 2 - low.quantity));
+      const words = (text: string) => text.replace("{n}", String(amount)).replace("{product}", name(low.id));
+      await page.getByRole("link", { name: words(t.actions.restockLabel) }).click();
+      const form = page.getByRole("dialog");
+      await expect(form.getByLabel(dictionaries[lang].stock.form.quantityLabels.restock)).toHaveValue(String(amount));
+      await expect(form.getByLabel(dictionaries[lang].stock.form.productLabel, { exact: true })).toContainText(name(low.id));
+      await page.goto(`/${lang}/dashboard`);
+      await page.getByRole("link", { name: words(t.actions.sellLabel) }).click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/sales/new$`));
+      await expect(page.locator("[data-line]")).toHaveCount(1);
+      await expect(page.locator("[data-line]")).toContainText(name(low.id));
+
+      // A day's bar opens that day's sales; a product's bar opens its page.
+      await page.goto(`/${lang}/dashboard`);
+      await page.locator("#daily-sales ol a").first().click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/sales\\?day=${week.byDay[0].day}$`));
+      await page.goto(`/${lang}/dashboard`);
+      await page.locator("#top-sellers ol a").first().click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/products/${shop.topSellers[0].id}$`));
     });
 
     test("fits a phone", async ({ page }) => {

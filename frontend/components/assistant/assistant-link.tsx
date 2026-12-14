@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 
-import { getAssistantStatus } from "@/lib/assistant-api";
+import { rememberedAssistantStatus } from "@/lib/assistant-api";
 import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { useMe } from "@/lib/me";
 
@@ -20,7 +20,7 @@ export function AssistantLink({ href, label }: { href: string; label: string }) 
   useEffect(() => {
     if (USE_SAMPLE_DATA || !allowed) return;
     let stale = false;
-    getAssistantStatus()
+    rememberedAssistantStatus()
       .then((status) => {
         if (!stale) setAvailable(status.state === "available");
       })

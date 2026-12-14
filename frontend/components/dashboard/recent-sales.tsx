@@ -36,7 +36,7 @@ export function RecentSales({ id, title, tag, rows, cancelledLabel, link, empty 
       {rows.length === 0 ? (
         <EmptyState Icon={Receipt} {...empty} />
       ) : (
-        <ul>
+        <ul data-stagger>
           {rows.map((row) => (
             <li key={row.id} className="flex min-h-15 items-center justify-between gap-3 border-t border-border py-2">
               <div className="min-w-0">

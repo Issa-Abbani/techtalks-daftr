@@ -88,7 +88,7 @@ The language is the first part of the URL (`/en`, `/ar`, `/fr`), which is why th
 
 Icons that point somewhere (arrows) need `rtl:-scale-x-100` so they flip. `ForwardArrow` already does this.
 
-Fonts: English uses Geist. Anything in Arabic uses IBM Plex Sans Arabic, chosen in `globals.css` with `:lang(ar)`. See the comment there for why the order matters.
+Fonts: English and French use Geist. Anything in Arabic uses IBM Plex Sans Arabic, chosen in `globals.css` with `:lang(ar)`. See the comment there for why the order matters. Dialogs, menus and dropdown lists float on a soft shadow (`surface-float`); cards stay flat.
 
 ### Colours and dark mode
 
@@ -108,6 +108,18 @@ Anything with a `data-reveal` attribute fades in when it's scrolled into view. `
 ```
 
 People who turned on "reduce motion" on their device, or who have JavaScript off, see everything straight away.
+
+In the signed-in app (`globals.css`, "Motion in the signed-in app"):
+
+- Each page's sections rise in one after another, from the app layout's `app-main` class.
+- Give a list `data-stagger` and its rows arrive in a short cascade whenever they appear (the next page, a new search).
+- Loading: a thin bar runs across the top while the next page loads (`components/app/page-loading-bar.tsx`), a signed-in page that isn't ready yet shows its skeleton (`app/[lang]/(app)/loading.tsx`), and lists show skeleton rows when their data takes more than 200ms (`SkeletonRows` with `useSlowLoading`, in `components/app/`).
+- Lists with pages (Products, Sales, Stock changes, Categories) slide to the next page and back (`components/app/use-page-turn.ts`, a View Transition): give the list the `page-list` class and change pages with `turnTo(next, setPage)`.
+- Dashboard numbers count up (`components/dashboard/count-up.tsx`) and chart bars grow in (`bar-in` with `animationOrder()`).
+- On phones and tablets the top bar slides away while you scroll down and back when you scroll up (`components/app/hiding-header.tsx`).
+- The mouse wheel glides (`components/app/smooth-scroll.tsx`, with [Lenis](https://github.com/darkroomengineering/lenis)). Lists and dialogs that scroll inside the page scroll on their own, and the page stays put while a dialog is open.
+
+These only fade things and move them up or down, never resize them, so the layout tests measure the same mid-animation. "Reduce motion" turns all of it off, Lenis included.
 
 ## How to...
 
@@ -149,9 +161,11 @@ npm run test:e2e     # browser tests (uses your installed Google Chrome)
 | `tests/e2e/auth-links.spec.ts` | Sign in and sign up buttons go to the right page in the same language; auth pages are fully translated |
 | `tests/e2e/errors.spec.ts` | The 404 page: real 404 status, right language and theme from the server, works without JavaScript, links and language switcher; a crashing page shows the error page (inside the app, with the navbar) and Try again recovers |
 | `tests/e2e/products.spec.ts` | Products: number reading (Arabic digits too), form checks matching the database's limits, expiry status, the API (10 per page, duplicate names and barcodes, categories and their counts), barcodes typed by a USB scanner or read by a simulated camera, generated barcodes and printed labels (which scan back to their product), pagination, search and category filter, the category list in the form, the Categories page (the navbar tab above Products, counts, pages, opening a category's products, adding with a duplicate-name warning, renaming, deleting one or several into No category), add/edit/delete modals with validation and focus, deleting several products at once, the compact phone form, no English on the Arabic page |
+| `tests/e2e/app-shell.spec.ts` | The search for everything, the phone's hiding top bar, the number of products that need attention, the dashboard's greeting and checklist, empty lists |
 | `tests/e2e/stock.spec.ts` | Stock changes: form checks (whole units, decimals, a correction that changes nothing), the API (stock moves, history newest first, filters, deleted products), the page from Products, search, type filter and pages, recording a delivery and a correction with the preview, Products showing the new stock, phones, no English on the Arabic page |
 | `tests/e2e/team.spec.ts` | Team: role and invite checks, the API (role counts, roles in use, the owner protected), the page from Settings, changing roles and removing people, the open-invitations count, adding, editing and deleting roles, phones, no English on the Arabic page |
 | `tests/e2e/invitations.spec.ts` | Invitations: the list and expiry, inviting with the link shown once (Copy, WhatsApp, email), new links, cancelling; joining from an invite link (lookup, the business, role and email, the password, unknown, missing and failed links); phones; in every language |
+| `tests/e2e/loading.spec.ts` | The loading bar during a slow page change (and not for links within the page); the Join page's skeleton while it checks an invitation |
 | `tests/e2e/app-responsive.spec.ts` | Every app and auth page at 14 screen sizes in every language (and dark mode): nothing overflows, text fits, 44px tap targets; the language switcher keeps the page; the light/dark button; product modals on small and landscape phones |
 | `tests/e2e/theme.spec.ts` | Light and dark mode, and the theme toggle |
 | `tests/e2e/motion.spec.ts` | Fade-in animations, reduced motion, no JavaScript |
@@ -169,6 +183,15 @@ Failures name the element and what's wrong with it. Screenshots for checking by 
 - Stock changes (Products > Stock changes, `/[lang]/products/stock`) records deliveries, waste and shelf-count corrections, each changing the product's stock, and lists them newest first. It goes through the same products API, as `adjustStock` (the backend's `POST /api/inventory/stock-adjustments`) and `listStockChanges`. The history is `GET /api/inventory/stock-adjustments`.
 - Team (Settings > Team, `/[lang]/settings/team`) lists the people in the business and the roles, with how many invitations are open. Invitations (Settings > Invitations, `/[lang]/settings/invitations`) is where people are invited with a role: the owner gets a link to send them by WhatsApp, email or copy, shown once (the database keeps only a hash of it), and can make a new link or cancel an invitation. Roles are named sets of the database's 9 permissions. Only people with `members.manage` (the owner, or a role with it) get the buttons that change the team. A business on the starter plan has room for its owner only, so inviting says to upgrade.
 - Invite links (`/signup?invite=<token>`, made by the backend) open the Join page (`/[lang]/join`, via `proxy.ts`). It checks the link with `POST /api/invitations/lookup`, shows the business, role and email, and joins with `POST /api/auth/signup { email, password, inviteToken }` (`lib/invitations-api.ts`). Without `NEXT_PUBLIC_API_URL` these calls go to this site's own `/api`. Joining then confirms the email with its code, like signing up.
+- On the Products page, clicking a product anywhere (row or card) opens its edit form. − and + change its stock by one, its price can be changed right in the table, and on a phone a card swipes to the product's page or away. Deleting asks first. In a sample build one product or category goes at once, with Undo (`components/app/toaster.tsx`): the backend can't undo a delete yet (`undoDelete` in `lib/products-api.ts`). The bar above the list changes the category or prices of the ticked products, and prints their labels.
+- Every product has its own page (`/[lang]/products/<id>`, opened by its Sales button): its sales over the last 7 days, details and latest stock changes (`components/products/product-page-view.tsx`).
+- Lists keep their search, filters and page in the address (`components/app/use-address.ts`), so a reload, Back or a shared link shows the same view. The dashboard links into them: a day's sales, a category's products, a product's page. `?product=` fills in the New sale page or the stock form, and `?new=1` opens the add form.
+- The number on Products in the navbar counts what needs attention: low, out of stock, expired or expiring within 7 days (`needsAttention()` in `lib/products.ts`). In the side rail it opens just those products (`?show=attention`); the button above the list does the same.
+- The New sale page offers the 8 best sellers as buttons and works out the change. A recorded sale can be undone, or sent as a receipt on WhatsApp.
+- Kept on the device (`lib/on-device.ts`): unfinished forms and sales (offered back as "Continue where you left off?"), the last product's category and unit, and whether the checklist is hidden. Logging out forgets them (`forgetDrafts()`).
+- The search (Ctrl+K, or the button in the top bar and side rail) finds products, barcodes, categories, pages and actions (`components/app/search-everywhere.tsx`). Add new pages and actions to its lists in `app/[lang]/(app)/layout.tsx`.
+- The dashboard's first-run checklist shows until every step is done. The steps' `done` values come from the sample shop; "Make it yours" stays open because saving the business isn't connected yet.
+- The backend still needs endpoints for: undoing a delete of products and of categories, changing several products at once, one product's sales and stock changes, best sellers, and the products that need attention. Until then `lib/products-api.ts` and `lib/sales-api.ts` work them out from the lists it has (except undo), which is slower in a big shop.
 - Products and categories can be ticked and deleted several at once, after one question. On Products the ticks cover the page on screen and clear when the page, search or filter changes.
 - The product form has the database's fields and limits (`supabase/migrations`): name (unique per shop, ignoring case and spaces), barcode or SKU (optional, unique per shop), category, stock and reorder level (up to 3 decimals; the reorder level is optional), expiry date (optional), and cost and price (cents). `lib/products-api.ts` says which table, column or function each call maps to.
 - Barcodes can be typed, entered with a USB or Bluetooth scanner (it types the code; its Enter doesn't submit the form), or scanned with the camera, in the form and in search. The camera scanner uses the browser's built-in BarcodeDetector where there is one (Chrome on Android) and otherwise loads ZXing (`@zxing/browser`) the first time it's opened. Browsers only allow the camera on https pages and localhost, so the Scan button is hidden elsewhere.

@@ -131,7 +131,7 @@ for (const lang of languages) {
       await pager(page).getByRole("button", { name: dict.products.pagination.next }).click();
       await expect.poll(() => rowNames(page)).toEqual(expectedNames(2));
 
-      await page.getByRole("link", { name: t.back }).click();
+      await page.getByRole("navigation", { name: dict.common.breadcrumb }).getByRole("link", { name: dict.products.heading }).click();
       await expect(page).toHaveURL(`/${lang}/products`);
     });
 
@@ -200,10 +200,37 @@ for (const lang of languages) {
       await expect(rows(page).first()).toContainText(fill(t.removed, { quantity: amount(milk, 4) }));
 
       // Products shows the new stock (moving inside the app keeps the shop's changes).
-      await page.getByRole("link", { name: t.back }).click();
+      await page.getByRole("navigation", { name: dict.common.breadcrumb }).getByRole("link", { name: dict.products.heading }).click();
       await page.getByLabel(dict.products.searchLabel, { exact: true }).fill(milk.name);
       const row = page.locator('[data-testid="product-table"] tbody tr:visible').filter({ hasText: milk.name }).first();
       await expect(row).toContainText(amount(milk, after - 4));
+    });
+
+    test("a delivery offers the last one's quantity, and an unfinished change can be continued after a reload", async ({ page }) => {
+      const milk = byId("milk");
+      const last = pageOfStockChanges(history, seed.products, { page: 1, search: "", type: "restock", productId: "milk" }).items[0];
+      await page.goto(`/${lang}/products/stock`);
+      await page.getByRole("button", { name: t.record }).click();
+      await choose(page, field(page, t.form.productLabel), milk.name);
+      const dialog = page.getByRole("dialog");
+      const same = dialog.getByRole("button", { name: fill(t.form.sameAsLast, { quantity: amount(milk, last.quantityDelta) }) });
+      await same.click();
+      await expect(field(page, t.form.quantityLabels.restock)).toHaveValue(String(last.quantityDelta));
+      await expect(same).toHaveCount(0);
+
+      await page.reload();
+      await page.getByRole("button", { name: t.record }).click();
+      const draft = page.getByTestId("draft");
+      await expect(draft).toContainText(t.form.draft);
+      await draft.getByRole("button", { name: dict.common.draft.continue }).click();
+      await expect(field(page, t.form.productLabel)).toHaveText(milk.name);
+      await expect(field(page, t.form.quantityLabels.restock)).toHaveValue(String(last.quantityDelta));
+      await dialog.getByRole("button", { name: t.form.save }).click();
+      await expect(dialog).toHaveCount(0);
+      // Saved: nothing left to continue.
+      await page.getByRole("button", { name: t.record }).click();
+      await expect(field(page, t.form.productLabel)).toHaveText(t.form.productPlaceholder);
+      await expect(draft).toHaveCount(0);
     });
 
     test("Escape closes the form without recording anything, back on the button", async ({ page }) => {
@@ -215,8 +242,9 @@ for (const lang of languages) {
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(record).toBeFocused();
       await expect.poll(() => rowNames(page)).toEqual(expectedNames(1));
-      // Opening again starts with an empty form.
+      // Opening again offers the unfinished one; the form itself starts empty.
       await record.click();
+      await expect(page.getByTestId("draft")).toBeVisible();
       await expect(field(page, t.form.productLabel)).toHaveText(t.form.productPlaceholder);
     });
   });
@@ -237,7 +265,7 @@ for (const lang of languages) {
         await page.getByRole("button", { name: t.record }).click();
         const dialog = page.getByRole("dialog");
         await dialog.getByRole("button", { name: t.form.save }).click();
-        await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((a) => a.finished)));
+        await dialog.evaluate((element) => Promise.allSettled(element.getAnimations({ subtree: true }).map((a) => a.finished)));
         const modal = await auditLayout(page, { minTarget: 44, scope: '[role="dialog"]' });
         expect(modal.leaking).toEqual([]);
         expect(modal.smallTargets).toEqual([]);

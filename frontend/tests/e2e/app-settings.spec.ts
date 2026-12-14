@@ -30,7 +30,13 @@ for (const lang of languages) {
       // The rail is hidden at this size, so the tabs are the only visible main navigation.
       const tabs = page.getByRole("navigation", { name: t.appNav.label });
       await expect(tabs).toHaveCount(1);
-      await expect(tabs.getByRole("link")).toHaveText([t.appNav.home, t.appNav.categories, t.appNav.products, t.appNav.sales, t.appNav.account]);
+      await expect(tabs.getByRole("link")).toHaveText([
+        t.appNav.home,
+        t.appNav.categories,
+        new RegExp(`^${t.appNav.products}`), // followed by how many need attention
+        t.appNav.sales,
+        t.appNav.account,
+      ]);
       const account = tabs.getByRole("link", { name: t.appNav.account });
       await expect(account).toHaveAttribute("href", `/${lang}/settings`);
       await expect(account).toHaveAttribute("aria-current", "page");
@@ -74,7 +80,7 @@ for (const lang of languages) {
   });
 
   test.describe(`${lang}: settings`, () => {
-    test("the list opens each settings page, and Back returns to it", async ({ page }) => {
+    test("the list opens each settings page, and the breadcrumb returns to it", async ({ page }) => {
       await page.goto(`/${lang}/settings`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.settings.heading);
 
@@ -82,7 +88,7 @@ for (const lang of languages) {
       await expect(page).toHaveURL(`/${lang}/settings/profile`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.settings.profile.title);
 
-      await page.getByRole("link", { name: t.settings.back }).click();
+      await page.getByRole("navigation", { name: t.common.breadcrumb }).getByRole("link", { name: t.settings.heading }).click();
       await expect(page).toHaveURL(`/${lang}/settings`);
 
       await page.getByRole("link", { name: t.settings.business.title }).click();

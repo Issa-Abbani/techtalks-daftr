@@ -96,6 +96,24 @@ export function todayIso(date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
+/** A product whose expiry date is this close (in days) gets a warning. */
+const EXPIRES_SOON_DAYS = 7;
+
+/** Whole days from `today` to `date`, both "YYYY-MM-DD". */
+export function daysUntil(today: string, date: string) {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}
+
+/** True within a week of the product's expiry date (or past it). */
+export function expiresSoon(product: Product, today: string) {
+  return product.expiresOn !== null && daysUntil(today, product.expiresOn) <= EXPIRES_SOON_DAYS;
+}
+
+/** Low, out of stock, expired or about to expire: the products the navbar's number counts. */
+export function needsAttention(product: Product, today: string) {
+  return productStatus(product, today) !== "healthy" || expiresSoon(product, today);
+}
+
 /* ---------- Search and filter ---------- */
 
 /**
@@ -222,6 +240,31 @@ export function parseAmount(raw: string): number | null {
 function decimalPlaces(value: number) {
   const [, decimals = ""] = String(value).split(".");
   return /e/i.test(String(value)) ? Infinity : decimals.length;
+}
+
+/** A price changed by a percentage (10 for 10% dearer, -10 for 10% cheaper), rounded to the cent. */
+export function repriced(price: number, percent: number) {
+  return Math.round(price * (100 + percent)) / 100;
+}
+
+/**
+ * A price for something that costs `unitCost`, at the shop's usual margin: the middle markup of the
+ * products in its category (or of all of them, when the category has fewer than 3 to go by),
+ * rounded to the nearest $0.25 ($0.05 under $1). Null when there's nothing to go by.
+ */
+export function suggestedPrice(products: Product[], categoryId: string, unitCost: number) {
+  // Products with a known cost: staff who may not see costs get no suggestion.
+  const priced = products.flatMap(({ unitCost: cost, unitPrice, categoryId: id }) =>
+    cost && unitPrice > 0 ? [{ categoryId: id, markup: unitPrice / cost }] : []
+  );
+  const sameCategory = priced.filter((product) => product.categoryId === categoryId);
+  const markups = (sameCategory.length >= 3 ? sameCategory : priced)
+    .map((product) => product.markup)
+    .sort((a, b) => a - b);
+  if (markups.length < 3 || unitCost <= 0) return null;
+  const price = unitCost * markups[Math.floor(markups.length / 2)];
+  const steps = price < 1 ? 20 : 4; // per dollar
+  return Math.round(price * steps) / steps || null;
 }
 
 /* ---------- The add/edit form ---------- */

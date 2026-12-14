@@ -8,6 +8,11 @@ import { mainButtonClass } from "@/components/app/button-styles";
 import { Card } from "@/components/app/card";
 import { EmptyState } from "@/components/app/empty-state";
 import { Pagination } from "@/components/app/pagination";
+import { SkeletonRows } from "@/components/app/skeleton";
+import { useSlowLoading } from "@/components/app/use-slow-loading";
+import { pageFrom, useAddress } from "@/components/app/use-address";
+import { usePageTurn } from "@/components/app/use-page-turn";
+import { LoadFailed } from "@/components/app/load-failed";
 import { SampleTag } from "@/components/app/sample-tag";
 import { ChoiceField } from "@/components/app/choice-field";
 import { TextField } from "@/components/auth/text-field";
@@ -57,7 +62,7 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel, dataStat
   const [dayFilter, setDayFilter] = useState<DayFilter>(ALL_DAYS);
   const [page, setPage] = useState(1);
   // The sample shop's first page is worked out right away, so the list shows with the page instead
-  // of after a request. With the backend, the list shows "Loading…" until the first answer.
+  // of after a request. With the backend, the list shows its skeleton until the first answer.
   const [data, setData] = useState<SalePage>(() =>
     USE_SAMPLE_DATA
       ? pageOfSales(seed.sales, { page: 1, search: "", day: ALL_DAYS }, namesOf(seed.products))
@@ -86,11 +91,18 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel, dataStat
   const focusMessageNext = useRef(false);
 
   // Fetch the page whenever what's asked for changes. A slow answer to an old request is ignored.
+  // What the list on screen is for, and what's asked for now: they differ while a request runs,
+  // and if that takes a while the list shows its skeleton (useSlowLoading).
+  const wantedKey = `${page}|${search}|${dayFilter}|${version}`;
+  const [shownKey, setShownKey] = useState(wantedKey);
+  const slow = useSlowLoading(wantedKey, shownKey);
+
   useEffect(() => {
     let stale = false;
     api.listSales({ page, search, day: dayFilter }).then((result) => {
       if (stale) return;
       setData(result);
+      setShownKey(wantedKey);
       setLoaded(true);
       setLoadFailed(false);
       if (result.page !== page) setPage(result.page);
@@ -100,7 +112,7 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel, dataStat
     return () => {
       stale = true;
     };
-  }, [api, page, search, dayFilter, version]);
+  }, [api, page, search, dayFilter, version, wantedKey]);
 
   useEffect(() => {
     let stale = false;
@@ -126,13 +138,25 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel, dataStat
     return () => clearTimeout(timer);
   }, [query, search]);
 
+  // The search, day and page are in the address too: a bar of the dashboard's chart opens its day.
+  useAddress(
+    { q: search, day: dayFilter === ALL_DAYS ? "" : dayFilter, page: page > 1 ? String(page) : "" },
+    (get, asked) => {
+      if (!asked && !get("q") && !get("day") && !get("page")) return; // the list stays as it was left
+      setQuery(get("q") ?? "");
+      setSearch(get("q") ?? "");
+      setDayFilter(get("day") ?? ALL_DAYS);
+      setPage(pageFrom(get("page")));
+    }
+  );
+
   // As on the Products screen: on a slow phone someone can type before React starts listening,
   // so read the search box once when the page is ready and listen to it directly too.
   useEffect(() => {
     const searchBox = searchRef.current;
     if (!searchBox) return;
     const syncSearch = () => setQuery(searchBox.value);
-    syncSearch();
+    if (searchBox.value) syncSearch();
     searchBox.addEventListener("input", syncSearch);
     return () => searchBox.removeEventListener("input", syncSearch);
   }, []);
@@ -150,8 +174,11 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel, dataStat
     setPage(1);
   }
 
+  const turnTo = usePageTurn(data.page);
+
   function goToPage(next: number) {
-    setPage(next);
+    // The list slides to the next page (or back) once it has loaded.
+    turnTo(next, setPage);
     // On a phone the Next button is far down; bring the top of the list back into view.
     const list = document.getElementById("sales");
     if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: "start" });
@@ -270,40 +297,33 @@ export function SalesManager({ lang, seed, strings, units, sampleLabel, dataStat
         </div>
 
         {loadFailed ? (
-          <div className="flex flex-col items-start gap-4">
-            <p role="alert" className="text-base text-danger">
-              {dataStatus.loadFailed}
-            </p>
-            <Button type="button" variant="outline" onClick={() => setVersion((current) => current + 1)} className={mainButtonClass}>
-              {dataStatus.retry}
-            </Button>
-          </div>
-        ) : !loaded ? (
-          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+          <LoadFailed strings={dataStatus} onRetry={() => setVersion((current) => current + 1)} />
+        ) : slow || !loaded ? (
+          <SkeletonRows count={SALES_PAGE_SIZE} label={strings.loading} />
         ) : data.total === 0 && !isFiltered ? (
-          <div className="flex flex-col items-start gap-4">
-            <EmptyState Icon={Receipt} title={strings.empty.title} line={strings.empty.line} />
+          <EmptyState Icon={Receipt} title={strings.empty.title} line={strings.empty.line} example>
             <Button asChild variant="outline" className={mainButtonClass}>
               <Link href={newSalePath(lang)}>{strings.record}</Link>
             </Button>
-          </div>
+          </EmptyState>
         ) : data.total === 0 ? (
-          <div className="flex flex-col items-start gap-4">
-            <EmptyState Icon={SearchX} title={fill(strings.noMatch.title, { query: search.trim() })} line={strings.noMatch.line} />
+          <EmptyState Icon={SearchX} title={fill(strings.noMatch.title, { query: search.trim() })} line={strings.noMatch.line}>
             <Button type="button" variant="outline" onClick={clearSearch} className={mainButtonClass}>
               {strings.noMatch.button}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
-            <SaleList
-              lang={lang}
-              sales={data.items}
-              products={productInfo}
-              strings={strings}
-              units={units}
-              onCancel={openCancel}
-            />
+            <div className="page-list">
+              <SaleList
+                lang={lang}
+                sales={data.items}
+                products={productInfo}
+                strings={strings}
+                units={units}
+                onCancel={openCancel}
+              />
+            </div>
             <Pagination page={data.page} pageCount={data.pageCount} onPageChange={goToPage} labels={strings.pagination} />
           </>
         )}

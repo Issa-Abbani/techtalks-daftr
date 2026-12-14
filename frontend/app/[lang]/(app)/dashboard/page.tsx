@@ -6,6 +6,8 @@ import { SampleTag } from "@/components/app/sample-tag";
 import { AssistantLink } from "@/components/assistant/assistant-link";
 import { StatusBadge } from "@/components/app/status-badge";
 import { BarChart, type BarChartRow } from "@/components/dashboard/bar-chart";
+import { FirstRunChecklist } from "@/components/dashboard/first-run-checklist";
+import { Greeting } from "@/components/dashboard/greeting";
 import { RecentSales } from "@/components/dashboard/recent-sales";
 import { RunningLowList } from "@/components/dashboard/running-low-list";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -13,11 +15,24 @@ import { summarizeShop } from "@/lib/dashboard";
 import { fill, formatAsOf, formatDay, formatList, formatMoney, formatPrice, formatQuantity, plural } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
-import { assistantPath, productsPath, salesPath } from "@/lib/routes";
-import { newestFirst, summarizeWeek } from "@/lib/sales";
+import {
+  assistantPath,
+  businessSettingsPath,
+  invitationsSettingsPath,
+  newSalePath,
+  productPath,
+  productsInCategoryPath,
+  productsPath,
+  restockPath,
+  salesOnDayPath,
+  salesPath,
+  sellPath,
+} from "@/lib/routes";
+import { dayOf, daysBefore, newestFirst, summarizeDay, summarizeWeek } from "@/lib/sales";
 import { sampleAsOf, sampleProducts, type SampleProductId } from "@/lib/sample-dashboard";
 import { sampleProductData } from "@/lib/sample-products";
 import { sampleSales } from "@/lib/sample-sales";
+import { sampleTeam } from "@/lib/sample-team";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/dashboard">): Promise<Metadata> {
   const { lang } = await params;
@@ -30,7 +45,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/dashboard"
 }
 
 /**
- * The dashboard (the navbar's Home tab). Ledger's dashboard pattern: at most four stat cards,
+ * The dashboard (the navbar's Home tab). A greeting with yesterday in one line and, until the shop
+ * is set up, what's left to do (FirstRunChecklist). Then Ledger's dashboard pattern: at most four stat cards,
  * most important first, then lists and charts:
  * - Total stock value, sold this week, profit this week, products running low
  * - Running low: the products to reorder, most urgent first
@@ -55,12 +71,45 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
   const categoryName = Object.fromEntries(catalogue.categories.map((category) => [category.id, category.name]));
   const week = summarizeWeek(sampleSales, categoryOf, sampleAsOf);
 
+  // The 7 days before those, to say how this week compares.
+  const weekBefore = summarizeWeek(sampleSales, categoryOf, new Date(sampleAsOf.getTime() - 7 * 24 * 60 * 60 * 1000));
+  const trendFrom = (now: number, before: number) => {
+    if (before <= 0) return undefined; // nothing to compare with
+    const percent = Math.round(((now - before) / before) * 100);
+    const direction = percent > 0 ? ("up" as const) : percent < 0 ? ("down" as const) : ("same" as const);
+    return { direction, text: fill(t.trend[direction], { percent: Math.abs(percent) }) };
+  };
   const time = formatAsOf(lang, sampleAsOf);
+  // Enough to get back to twice the reorder level: room before it runs low again.
+  const restockAmount = (product: { quantity: number; reorderLevel: number }) =>
+    Math.max(1, Math.ceil(product.reorderLevel * 2 - product.quantity));
   const name = (id: SampleProductId) => t.sampleProducts[id];
   const sampleTag = <SampleTag label={t.sampleData} />;
 
+  // The line under the greeting: "Yesterday (Thursday 3 December): $135 from 32 sales. Best seller: …".
+  const yesterday = summarizeDay(sampleSales, daysBefore(dayOf(sampleAsOf), 1));
+  const yesterdayDay = formatDay(lang, yesterday.day);
+  const yesterdayText = yesterday.bestSellerId
+    ? fill(t.greeting.yesterday, {
+        day: yesterdayDay,
+        amount: formatMoney(yesterday.total),
+        sales: plural(lang, yesterday.count, dict.sales.count),
+        product: productById[yesterday.bestSellerId]?.name ?? dict.sales.unknownProduct,
+      })
+    : fill(t.greeting.noSales, { day: yesterdayDay });
+  const firstName = dict.settings.profile.sampleName.split(" ")[0];
+
+  // What a new shop sets up first. The sample shop has done all but the last.
+  const steps = [
+    { label: t.checklist.products, href: productsPath(lang), done: catalogue.products.length > 0 },
+    { label: t.checklist.sale, href: newSalePath(lang), done: sampleSales.length > 0 },
+    { label: t.checklist.team, href: invitationsSettingsPath(lang), done: sampleTeam(dict).members.length > 1 },
+    { label: t.checklist.business, href: businessSettingsPath(lang), done: false },
+  ];
+
   const dailyRows: BarChartRow[] = week.byDay.map(({ day, total }) => ({
     id: day,
+    href: salesOnDayPath(lang, day),
     label: formatDay(lang, day, "short"),
     value: total,
     valueText: formatMoney(total),
@@ -69,6 +118,7 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
 
   const salesRows: BarChartRow[] = shop.topSellers.map((product) => ({
     id: product.id,
+    href: productPath(lang, product.id),
     label: name(product.id),
     value: product.sales,
     valueText: formatMoney(product.sales),
@@ -79,6 +129,7 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
     const days = Math.floor(product.daysLeft ?? 0);
     return {
       id: product.id,
+      href: productPath(lang, product.id),
       label: name(product.id),
       value: days,
       valueText: plural(lang, days, t.days),
@@ -91,6 +142,7 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
 
   const categoryRows: BarChartRow[] = week.byCategory.map(({ categoryId, total }) => ({
     id: categoryId,
+    href: productsInCategoryPath(lang, categoryId),
     label: categoryName[categoryId] ?? categoryId,
     value: total,
     valueText: formatMoney(total),
@@ -117,17 +169,30 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{t.heading}</h1>
-        <AssistantLink href={assistantPath(lang)} label={getDictionary(lang).assistant.openLink} />
+      <div className="flex flex-col items-start gap-1">
+        <Greeting name={firstName} strings={t.greeting} />
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+          {/* Focused when the checklist is hidden. */}
+          <h1 id="dashboard-title" tabIndex={-1} className="text-3xl font-semibold tracking-[-0.02em] text-ink outline-none!">
+            {t.heading}
+          </h1>
+          <AssistantLink href={assistantPath(lang)} label={dict.assistant.openLink} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-base text-muted-foreground">{yesterdayText}</p>
+          {sampleTag}
+        </div>
       </div>
 
+      {steps.every((step) => step.done) ? null : <FirstRunChecklist steps={steps} strings={t.checklist} />}
+
       {/* Stacked on phones, two per row from 640px, all four from 1280px (Ledger StatCard: never more than four). */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div data-stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           id="stock-value"
           label={t.stockValue.label}
-          value={formatMoney(shop.stockValue)}
+          value={shop.stockValue}
+          format="money"
           note={fill(t.stockValue.note, { products: plural(lang, shop.productCount, t.products), time })}
           tag={sampleTag}
           link={{ href: productsPath(lang), label: t.stockValue.link }}
@@ -135,23 +200,30 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
         <StatCard
           id="sold-this-week"
           label={t.sold.label}
-          value={formatMoney(week.revenue)}
+          value={week.revenue}
+          format="money"
           note={fill(t.sold.note, { time })}
           tag={sampleTag}
           link={{ href: salesPath(lang), label: t.sold.link }}
+          trend={trendFrom(week.revenue, weekBefore.revenue)}
+          days={{ values: week.byDay.map((day) => day.total), label: fill(t.trend.days, { label: t.sold.label }) }}
         />
         <StatCard
           id="profit-this-week"
           label={t.profit.label}
-          value={formatMoney(week.profit)}
+          value={week.profit}
+          format="money"
           note={fill(t.profit.note, { time })}
           tag={sampleTag}
           link={{ href: salesPath(lang), label: t.profit.link }}
+          trend={trendFrom(week.profit, weekBefore.profit)}
+          days={{ values: week.byDay.map((day) => Math.max(0, day.profit)), label: fill(t.trend.days, { label: t.profit.label }) }}
         />
         <StatCard
           id="low-count"
           label={t.lowCount.label}
-          value={String(shop.runningLow.length)}
+          value={shop.runningLow.length}
+          format="number"
           note={fill(t.lowCount.note, { time })}
           tag={sampleTag}
           link={{ href: "#running-low", label: t.lowCount.link }}
@@ -172,6 +244,16 @@ export default async function DashboardPage({ params }: PageProps<"/[lang]/dashb
               detail: fill(t.runningLow.left, { qty: product.quantity, level: product.reorderLevel }),
               status: product.status,
               statusLabel: statusWords[product.status],
+              href: productPath(lang, product.id),
+              restock: {
+                label: fill(t.actions.restock, { n: restockAmount(product) }),
+                spokenLabel: fill(t.actions.restockLabel, { n: restockAmount(product), product: name(product.id) }),
+                href: restockPath(lang, product.id, restockAmount(product)),
+              },
+              sell:
+                product.quantity > 0
+                  ? { label: t.actions.sell, spokenLabel: fill(t.actions.sellLabel, { product: name(product.id) }), href: sellPath(lang, product.id) }
+                  : undefined,
             }))}
             empty={{ title: t.runningLow.emptyTitle, line: t.runningLow.emptyLine }}
           />

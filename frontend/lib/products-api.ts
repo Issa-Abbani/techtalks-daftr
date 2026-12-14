@@ -7,6 +7,8 @@ import {
   findCategory,
   normalizeName,
   sortByName,
+  needsAttention,
+  suggestedPrice,
   type Category,
   type CategoryFilter,
   type Product,
@@ -39,14 +41,23 @@ import { filterStockChanges, roundQuantity, type NewStockChange, type StockChang
  *                  'adjustment' with the difference when an edit changes it. A unique violation
  *                  on product_org_name_active_key is "nameTaken", on product_org_sku_active_key
  *                  is "skuTaken", and a category deleted meanwhile (foreign key) "categoryGone".
- *   deleteProducts delete from product where id in (...) (needs products.delete)
+ *   updateProducts PUT /api/inventory/:id for each product, sending its other fields as they are
+ *                  (needs products.edit). Better: one endpoint for all of them in one transaction.
+ *                  The backend saves a product only with a category, so one without is left alone.
+ *   deleteProducts the backend archives them (needs products.delete): archived_at is set, so
+ *                  sales keep pointing at them.
+ *   undoDelete     the backend has no endpoints for this yet, so its deletes ask first. It needs
+ *                  POST /api/inventory/restore { ids } (clear archived_at again; products.delete),
+ *                  and one that inserts categories again and gives them their products back.
  *   adjustStock    POST /api/inventory/stock-adjustments, the database's adjust_stock(): a
  *                  stock_movement row and the new quantity in product_stock (needs stock.adjust).
  *                  Stock may go below 0, like in the database. A product deleted meanwhile is
  *                  "productGone" (404 product_not_found).
  *   listStockChanges GET /api/inventory/stock-adjustments: the stock_history view (stock_movement
  *                  where type in ('initial', 'restock', 'adjustment', 'waste'), for products still
- *                  in the list), newest first, .range() for the page.
+ *                  in the list), newest first, .range() for the page. It can't filter by product,
+ *                  so one product's changes are picked out of a search for it.
+ *   suggestPrice   worked out here from listAllProducts (suggestedPrice).
  *   newBarcode     the next number from a per-shop counter (a new sequence or table: the schema
  *                  has none yet), turned into a barcode with inStoreBarcode(). A counter, rather
  *                  than "the highest code + 1", so two phones adding products at once can't get
@@ -62,6 +73,8 @@ export type ProductQuery = {
   /** Matches product names and barcodes. */
   search: string;
   categoryId: CategoryFilter;
+  /** Today's date ("2026-12-04") to get only the products that need attention on it (needsAttention). */
+  attentionOn?: string;
 };
 
 export type ProductPage = {
@@ -88,6 +101,8 @@ export type StockQuery = {
   /** Matches product names and barcodes. */
   search: string;
   type: StockTypeFilter;
+  /** Only this product's changes, for its own page. */
+  productId?: string;
 };
 
 export type StockPage = {
@@ -103,6 +118,9 @@ export type StockResult =
   /** The product was deleted meanwhile. */
   | { ok: false; error: "productGone" };
 
+/** New values for some of a product's fields; the rest stay as they are. */
+export type ProductPatch = { id: string; unitPrice?: number; categoryId?: string };
+
 export type CategoryResult =
   | { ok: true; category: Category }
   /** Another category already has this name (`existing`), or the category was deleted meanwhile. */
@@ -116,8 +134,20 @@ export type ProductsApi = {
   countByCategory(): Promise<Record<string, number>>;
   /** Adds a product, or updates the one with `id`. */
   saveProduct(details: ProductDetails, id?: string): Promise<SaveResult>;
+  /**
+   * Changes only the given fields of products, one or several at once: a price, a category.
+   * Resolves to how many were changed (fewer if some were deleted meanwhile).
+   */
+  updateProducts(changes: ProductPatch[]): Promise<number>;
   /** Deletes these products: one, or several picked together. */
   deleteProducts(ids: string[]): Promise<void>;
+  /** Undoing deletes. Null when that isn't possible: the screens then ask before every delete. */
+  undoDelete: {
+    /** Brings deleted products back as they were, with their stock history. */
+    products(ids: string[]): Promise<void>;
+    /** Brings deleted categories back, with the products they had. */
+    categories(ids: string[]): Promise<void>;
+  } | null;
   /** Adds a category, or renames the one with `id`. `name` is already checked (validateCategoryName). */
   saveCategory(name: string, id?: string): Promise<CategoryResult>;
   /**
@@ -129,6 +159,13 @@ export type ProductsApi = {
   pageOf(id: string, query: Omit<ProductQuery, "page">): Promise<number | null>;
   /** A barcode for a product that has none: one of the shop's own (lib/barcode.ts), never handed out before. */
   newBarcode(): Promise<string>;
+  /** A price for this cost at the shop's usual margin, or null without enough products to go by (suggestedPrice). */
+  suggestPrice(categoryId: string, unitCost: number): Promise<number | null>;
+  /**
+   * Runs `listener` after products are added, changed, deleted or restocked through this API, for
+   * numbers shown elsewhere on the screen (the navbar's). Returns the function that stops it.
+   */
+  onStockChange(listener: () => void): () => void;
   /** Every product, by name, with what's in stock now: the Stock page's product list. */
   listAllProducts(): Promise<Product[]>;
   /** Records a delivery, waste or correction, and changes the product's stock by it. */
@@ -139,10 +176,17 @@ export type ProductsApi = {
 
 /** One page of the stock history, worked out from the full list (also used for the first render). */
 export function pageOfStockChanges(changes: StockChange[], products: Product[], query: StockQuery): StockPage {
-  const matching = filterStockChanges(changes, products, query.search, query.type);
-  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
-  const page = Math.min(Math.max(1, Math.floor(query.page) || 1), pageCount);
-  return { items: matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: matching.length, page, pageCount };
+  const matching = filterStockChanges(changes, products, query.search, query.type).filter(
+    (change) => !query.productId || change.productId === query.productId
+  );
+  return pageFrom(matching, query.page);
+}
+
+/** One page of a full list. A page past the end comes back as the last page. */
+function pageFrom<T>(all: T[], wanted: number) {
+  const pageCount = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+  const page = Math.min(Math.max(1, Math.floor(wanted) || 1), pageCount);
+  return { items: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: all.length, page, pageCount };
 }
 
 /**
@@ -150,15 +194,19 @@ export function pageOfStockChanges(changes: StockChange[], products: Product[], 
  * and by the page's first render so the list shows before any request runs.
  */
 export function pageOfProducts(products: Product[], query: ProductQuery, lang: string): ProductPage {
-  const matching = sortByName(filterProducts(products, query.search, query.categoryId), lang);
-  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
-  const page = Math.min(Math.max(1, Math.floor(query.page) || 1), pageCount);
-  return {
-    items: matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    total: matching.length,
-    page,
-    pageCount,
-  };
+  return pageFrom(sortByName(matchingProducts(products, query), lang), query.page);
+}
+
+/** The products a query is for. */
+function matchingProducts(products: Product[], { search, categoryId, attentionOn }: Omit<ProductQuery, "page">) {
+  const found = filterProducts(products, search, categoryId);
+  return attentionOn ? found.filter((product) => needsAttention(product, attentionOn)) : found;
+}
+
+/** The page a product is on in a full list, or null if it isn't there. */
+function pageWith(products: Product[], id: string) {
+  const index = products.findIndex((product) => product.id === id);
+  return index === -1 ? null : Math.floor(index / PAGE_SIZE) + 1;
 }
 
 /** What the in-memory API starts from: the sample shop. */
@@ -170,6 +218,11 @@ export function createSampleProductsApi(seed: SampleShop, lang: string): Product
   let categories = seed.categories.map((category) => ({ ...category }));
   let stockChanges = (seed.stockChanges ?? []).map((change) => ({ ...change }));
   let nextId = 1;
+  // What was deleted, kept so a delete can be undone.
+  const deletedProducts = new Map<string, { product: Product; changes: StockChange[] }>();
+  const deletedCategories = new Map<string, { category: Category; productIds: string[] }>();
+  const listeners = new Set<() => void>();
+  const stockChanged = () => listeners.forEach((listener) => listener());
   // The shop's own barcodes carry on from the highest one already used.
   let lastBarcode = Math.max(0, ...products.map((product) => (product.sku ? (inStoreNumber(product.sku) ?? 0) : 0)));
 
@@ -220,14 +273,60 @@ export function createSampleProductsApi(seed: SampleShop, lang: string): Product
         expiresOn: details.expiresOn,
       };
       products = id ? products.map((existing) => (existing.id === id ? product : existing)) : [...products, product];
+      stockChanged();
       return { ok: true, product: { ...product } };
+    },
+
+    async updateProducts(changes) {
+      const byId = new Map(changes.map(({ id, ...fields }) => [id, fields]));
+      let changed = 0;
+      products = products.map((product) => {
+        const fields = byId.get(product.id);
+        if (!fields) return product;
+        changed += 1;
+        return { ...product, ...fields };
+      });
+      return changed;
     },
 
     async deleteProducts(ids) {
       const gone = new Set(ids);
+      for (const product of products) {
+        if (gone.has(product.id)) {
+          deletedProducts.set(product.id, { product, changes: stockChanges.filter((change) => change.productId === product.id) });
+        }
+      }
       products = products.filter((product) => !gone.has(product.id));
       // Their history goes with them (stock_movement's foreign key: on delete cascade).
       stockChanges = stockChanges.filter((change) => !gone.has(change.productId));
+      stockChanged();
+    },
+
+    undoDelete: {
+      async products(ids) {
+        for (const id of ids) {
+          const deleted = deletedProducts.get(id);
+          if (!deleted || products.some((product) => product.id === id)) continue;
+          products = [...products, deleted.product];
+          stockChanges = [...stockChanges, ...deleted.changes];
+          deletedProducts.delete(id);
+        }
+        stockChanged();
+      },
+
+      async categories(ids) {
+        for (const id of ids) {
+          const deleted = deletedCategories.get(id);
+          if (!deleted || categories.some((category) => category.id === id)) continue;
+          categories = [...categories, deleted.category];
+          const had = new Set(deleted.productIds);
+          // Only products still without a category go back: one moved elsewhere meanwhile stays there.
+          products = products.map((product) =>
+            had.has(product.id) && product.categoryId === null ? { ...product, categoryId: id } : product
+          );
+          deletedCategories.delete(id);
+        }
+      },
     },
 
     async saveCategory(name, id) {
@@ -246,6 +345,14 @@ export function createSampleProductsApi(seed: SampleShop, lang: string): Product
 
     async deleteCategories(ids) {
       const gone = new Set(ids.filter((id) => categories.some((category) => category.id === id)));
+      for (const category of categories) {
+        if (gone.has(category.id)) {
+          deletedCategories.set(category.id, {
+            category,
+            productIds: products.filter((product) => product.categoryId === category.id).map((product) => product.id),
+          });
+        }
+      }
       categories = categories.filter((category) => !gone.has(category.id));
       products = products.map((product) =>
         product.categoryId !== null && gone.has(product.categoryId) ? { ...product, categoryId: null } : product
@@ -254,14 +361,21 @@ export function createSampleProductsApi(seed: SampleShop, lang: string): Product
     },
 
     async pageOf(id, query) {
-      const matching = sortByName(filterProducts(products, query.search, query.categoryId), lang);
-      const index = matching.findIndex((product) => product.id === id);
-      return index === -1 ? null : Math.floor(index / PAGE_SIZE) + 1;
+      return pageWith(sortByName(matchingProducts(products, query), lang), id);
     },
 
     async newBarcode() {
       lastBarcode += 1;
       return inStoreBarcode(lastBarcode);
+    },
+
+    onStockChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    async suggestPrice(categoryId, unitCost) {
+      return suggestedPrice(products, categoryId, unitCost);
     },
 
     async listAllProducts() {
@@ -275,6 +389,7 @@ export function createSampleProductsApi(seed: SampleShop, lang: string): Product
       products = products.map((candidate) => (candidate.id === product.id ? updated : candidate));
       const recorded: StockChange = { ...change, id: `stock-new-${nextId++}`, at: new Date().toISOString() };
       stockChanges = [...stockChanges, recorded];
+      stockChanged();
       return { ok: true, change: { ...recorded }, product: { ...updated } };
     },
 
@@ -283,6 +398,12 @@ export function createSampleProductsApi(seed: SampleShop, lang: string): Product
       return { ...result, items: result.items.map((change) => ({ ...change })) };
     },
   };
+}
+
+/** How many came in with the product's last delivery, or null if it never had one. */
+export async function lastDelivery(api: ProductsApi, productId: string) {
+  const { items } = await api.listStockChanges({ page: 1, search: "", type: "restock", productId });
+  return items[0]?.quantityDelta ?? null;
 }
 
 // One in-memory shop per language, kept while the visitor moves between pages (not across reloads).
@@ -303,8 +424,29 @@ export function sampleProductsApi(seed: SampleShop, lang: string): ProductsApi {
 
 /* ---------- The real API: the backend's /api/inventory and /api/categories ---------- */
 
+const stockListeners = new Set<() => void>();
+// The whole product list, kept for suggested prices until something changes.
+let knownProducts: Promise<Product[]> | null = null;
+
+/** Tells the screens that stock or products changed on the backend (a sale changes stock too). */
+export function backendStockChanged() {
+  knownProducts = null;
+  stockListeners.forEach((listener) => listener());
+}
+
+/** Every page of a backend list, put together. The backend gives at most 100 per request. */
+async function everyPage<T>(path: string, query: Record<string, string> = {}): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; ; page++) {
+    const result = await api<{ items: T[]; page: number; pageCount: number }>(path, { query: { ...query, page, pageSize: 100 } });
+    items.push(...result.items);
+    if (result.page >= result.pageCount) return items;
+  }
+}
+
 /** The products API on the backend, as the signed-in user. */
 export function createBackendProductsApi(): ProductsApi {
+  const listAllProducts = () => everyPage<Product>("/api/inventory");
   const filters = (query: Omit<ProductQuery, "page">) => ({
     pageSize: PAGE_SIZE,
     search: query.search.trim(),
@@ -312,7 +454,11 @@ export function createBackendProductsApi(): ProductsApi {
   });
 
   return {
-    listProducts: (query) => api<ProductPage>("/api/inventory", { query: { page: query.page, ...filters(query) } }),
+    async listProducts(query) {
+      // The backend doesn't know "needs attention", so those are picked out here.
+      if (query.attentionOn) return pageFrom(matchingProducts(await listAllProducts(), query), query.page);
+      return api<ProductPage>("/api/inventory", { query: { page: query.page, ...filters(query) } });
+    },
 
     listCategories: () => api<Category[]>("/api/categories"),
 
@@ -336,6 +482,7 @@ export function createBackendProductsApi(): ProductsApi {
           method: id ? "PUT" : "POST",
           body,
         });
+        backendStockChanged();
         return { ok: true, product };
       } catch (error) {
         if (error instanceof ApiError) {
@@ -347,6 +494,31 @@ export function createBackendProductsApi(): ProductsApi {
       }
     },
 
+    async updateProducts(changes) {
+      const results = await Promise.all(
+        changes.map(async ({ id, ...fields }) => {
+          try {
+            // As it is now: the backend takes a whole product. Without a quantity, stock stays as it is.
+            const { name, sku, categoryId, unit, reorderLevel, unitPrice, expiresOn } = {
+              ...(await api<Product>(`/api/inventory/${id}`)),
+              ...fields,
+            };
+            if (!categoryId) return false;
+            await api(`/api/inventory/${id}`, {
+              method: "PUT",
+              body: { name, sku, category: { id: categoryId }, unit, reorderLevel, unitPrice, expiresOn },
+            });
+            return true;
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 404) return false; // deleted meanwhile
+            throw error;
+          }
+        })
+      );
+      backendStockChanged();
+      return results.filter(Boolean).length;
+    },
+
     async deleteProducts(ids) {
       await Promise.all(
         ids.map((id) =>
@@ -356,7 +528,10 @@ export function createBackendProductsApi(): ProductsApi {
           })
         )
       );
+      backendStockChanged();
     },
+
+    undoDelete: null,
 
     async saveCategory(name, id) {
       try {
@@ -381,18 +556,25 @@ export function createBackendProductsApi(): ProductsApi {
     },
 
     async pageOf(id, query) {
+      if (query.attentionOn) return pageWith(matchingProducts(await listAllProducts(), query), id);
       const { page } = await api<{ page: number | null }>(`/api/inventory/${id}/page`, { query: filters(query) });
       return page;
     },
 
-    async listAllProducts() {
-      // The largest page the backend gives, until the last one.
-      const products: Product[] = [];
-      for (let page = 1; ; page++) {
-        const result = await api<ProductPage>("/api/inventory", { query: { page, pageSize: 100 } });
-        products.push(...result.items);
-        if (result.page >= result.pageCount) return products;
-      }
+    listAllProducts,
+
+    async suggestPrice(categoryId, unitCost) {
+      // Only a help: when the products can't be loaded, there's just no suggestion.
+      knownProducts ??= listAllProducts().catch(() => {
+        knownProducts = null;
+        return [];
+      });
+      return suggestedPrice(await knownProducts, categoryId, unitCost);
+    },
+
+    onStockChange(listener) {
+      stockListeners.add(listener);
+      return () => stockListeners.delete(listener);
     },
 
     async adjustStock(change) {
@@ -401,6 +583,7 @@ export function createBackendProductsApi(): ProductsApi {
           method: "POST",
           body: { ...change, reason: change.reason ?? undefined },
         });
+        backendStockChanged();
         // The backend answers with the product; the change itself shows when the history is fetched again.
         return { ok: true, change: { ...change, id: "", at: new Date().toISOString() }, product };
       } catch (error) {
@@ -410,10 +593,18 @@ export function createBackendProductsApi(): ProductsApi {
       }
     },
 
-    listStockChanges: (query) =>
-      api<StockPage>("/api/inventory/stock-adjustments", {
+    async listStockChanges(query) {
+      const path = "/api/inventory/stock-adjustments";
+      if (query.productId) {
+        // The history can be searched by name or barcode, but not asked for one product.
+        const { name, sku } = await api<Product>(`/api/inventory/${query.productId}`);
+        const found = await everyPage<StockChange>(path, { search: sku ?? name, type: query.type });
+        return pageFrom(found.filter((change) => change.productId === query.productId), query.page);
+      }
+      return api<StockPage>(path, {
         query: { page: query.page, pageSize: PAGE_SIZE, search: query.search.trim(), type: query.type },
-      }),
+      });
+    },
 
     async newBarcode() {
       const { barcode } = await api<{ barcode: string }>("/api/inventory/barcodes", { method: "POST" });

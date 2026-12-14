@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ErrorTextProvider } from "@/components/app/error-text";
+import { PageLoadingBar } from "@/components/app/page-loading-bar";
 import { BootScript } from "@/components/boot-script";
 import { fontVariables } from "@/lib/fonts";
 import { getDictionary } from "@/lib/i18n";
@@ -57,6 +58,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
     >
       <body className="flex min-h-full flex-col">
         <BootScript />
+        <PageLoadingBar />
         {/* The words for the error pages, which can't be given the dictionary directly. */}
         <ErrorTextProvider
           value={{ lang, brand: dict.brand, switchLanguage: dict.nav.switchLanguage, text: dict.errorPages.error }}

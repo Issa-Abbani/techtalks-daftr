@@ -29,7 +29,7 @@ type Extras = {
 const dashboardDetails: Record<SampleProductId, { category: SampleCategoryId; unit: UnitId } & Extras> = {
   espresso: { category: "coffee", unit: "packs", sku: "5280000010017", expiresOn: null },
   croissant: { category: "bakery", unit: "pcs", sku: "2000000000015", expiresOn: null },
-  milk: { category: "dairy", unit: "pcs", sku: "5280000010024", expiresOn: "2026-12-18" },
+  milk: { category: "dairy", unit: "pcs", sku: "5280000010024", expiresOn: "2026-12-07" },
   water: { category: "drinks", unit: "pcs", sku: "5280000010031", expiresOn: null },
   oatMilk: { category: "dairy", unit: "pcs", sku: "5280000010048", expiresOn: "2027-02-01" },
   chocolate: { category: "snacks", unit: "pcs", sku: "5280000010055", expiresOn: null },
