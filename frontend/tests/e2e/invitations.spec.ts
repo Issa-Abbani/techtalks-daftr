@@ -211,7 +211,7 @@ for (const lang of languages) {
     test("the Invitations page, its invite modal and the Join page fit small phones, with 44px tap targets", async ({ page }) => {
       await answerLookup(page, { status: 200, json: { email: "lina@buzzybeans.com", organizationName: "Buzzy Beans", roleName: roleName("role-cashier"), expiresAt: "2027-01-15T10:00:00Z" } });
       const check = async (scope?: string) => {
-        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+        await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
         const audit = await auditLayout(page, { minTarget: 44, ...(scope ? { scope } : {}) });
         if (!scope) expect(audit.pageOverflow.scrollWidth).toBeLessThanOrEqual(audit.pageOverflow.clientWidth);
         expect(audit.leaking).toEqual([]);

@@ -6,7 +6,6 @@ import { BusinessForm } from "@/components/settings/business-form";
 import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
-import { settingsPath } from "@/lib/routes";
 
 // Whether the person looking can change the business details. Roles come from the backend
 // later (NJTH-18); until then everyone is treated as the owner. Set it to false to see the
@@ -28,14 +27,15 @@ export async function generateMetadata({
 export default async function BusinessSettingsPage({ params }: PageProps<"/[lang]/settings/business">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { settings, appNav } = getDictionary(lang);
+  const dict = getDictionary(lang);
+  const { settings, appNav } = dict;
   const { business } = settings;
 
   // Sample details until the backend can tell us which business this is.
   const details = { name: appNav.sampleShopName, description: business.sampleDescription, colour: "teal" };
 
   return (
-    <SettingsSubpage backHref={settingsPath(lang)} backLabel={settings.back} heading={business.title}>
+    <SettingsSubpage lang={lang} dict={dict} heading={business.title}>
       {canEdit ? (
         <BusinessForm strings={business} {...details} />
       ) : (

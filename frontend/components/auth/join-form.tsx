@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CircleAlert, LoaderCircle, Users } from "lucide-react";
 
+import { Skeleton } from "@/components/app/skeleton";
 import { PasswordRules } from "@/components/auth/password-rules";
 import { TextField } from "@/components/auth/text-field";
 import { failedPasswordRules } from "@/components/auth/validation";
@@ -60,10 +61,20 @@ export function JoinForm({ lang, strings, auth }: JoinFormProps) {
 
   if (state.step === "checking") {
     return (
-      <p role="status" className="flex items-center gap-2 text-base text-muted-foreground">
-        <LoaderCircle className="size-5 shrink-0 motion-safe:animate-spin" aria-hidden />
-        {strings.checking}
-      </p>
+      <>
+        <p role="status" className="flex items-center gap-2 text-base text-muted-foreground">
+          <LoaderCircle className="size-5 shrink-0 motion-safe:animate-spin" aria-hidden />
+          {strings.checking}
+        </p>
+        {/* The shape of the join form, so the page doesn't jump when it arrives. */}
+        <div aria-hidden className="flex flex-col gap-4">
+          <Skeleton className="h-9 w-3/4" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="mt-2 h-13 w-full rounded-[8px]" />
+          <Skeleton className="h-13 w-full rounded-[8px]" />
+          <Skeleton className="h-13 w-full rounded-[8px]" />
+        </div>
+      </>
     );
   }
 

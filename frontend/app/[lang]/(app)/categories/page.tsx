@@ -38,6 +38,7 @@ export default async function CategoriesPage({ params }: PageProps<"/[lang]/cate
         strings={dict.products}
         countForms={dict.dashboard.products}
         sampleLabel={dict.dashboard.sampleData}
+        undoLabel={dict.common.undo}
         dataStatus={dict.dataStatus}
       />
     </div>

@@ -44,6 +44,7 @@ const TOP_BAR_HEIGHT = 56;
 const appPages = [
   "dashboard",
   "products",
+  "products/milk",
   "products/stock",
   "categories",
   "sales",
@@ -143,6 +144,23 @@ for (const lang of languages) {
     });
   }
 
+  test(`${lang}: the language menu opens even when it's pressed before the page has finished loading`, async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    // The checkout moves to its search box when it starts, which mustn't close the menu.
+    await page.goto(`/${lang}/sales/new`, { waitUntil: "commit" });
+    await page.getByTestId("language-switcher").locator("visible=true").first().click();
+    await expect(page.getByTestId("language-option-fr")).toBeHidden(); // nothing runs yet
+    release();
+    await expect(page.getByTestId("language-option-fr")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("language-option-fr")).toBeVisible();
+  });
+
   test(`${lang}: app pages fit in dark mode too`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     const problems: string[] = [];
@@ -169,7 +187,11 @@ for (const lang of languages) {
 
       for (const open of [
         () => page.getByRole("button", { name: t.add }).first().click(),
-        () => page.getByRole("button", { name: new RegExp(`^${t.deleteButton}`) }).locator("visible=true").first().click(),
+        async () => {
+          // One product is deleted at once, with Undo; several ask first.
+          await page.getByRole("checkbox", { name: t.selectAll }).check();
+          await page.getByRole("button", { name: t.deleteSelected }).click();
+        },
       ]) {
         await open();
         const dialog = page.getByRole("dialog");

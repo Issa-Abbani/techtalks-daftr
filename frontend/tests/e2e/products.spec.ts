@@ -16,12 +16,12 @@
  * Expected values come from the same code the page uses, so the tests stay in sync with it.
  */
 
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
 import { asEan13, checkDigit, ean13Stripes, inStoreBarcode, inStoreNumber } from "../../lib/barcode";
-import { fill, formatDate, formatPrice, plural } from "../../lib/format";
+import { fill, formatAsOf, formatDate, formatMoney, formatPrice, formatQuantity, plural } from "../../lib/format";
 import {
   ALL_CATEGORIES,
   NO_CATEGORY,
@@ -30,6 +30,8 @@ import {
   parseAmount,
   sortByName,
   productStatus,
+  repriced,
+  suggestedPrice,
   todayIso,
   validateCategoryName,
   validateProductForm,
@@ -37,7 +39,10 @@ import {
   type Product,
 } from "../../lib/products";
 import { PAGE_SIZE, createSampleProductsApi, pageOfProducts } from "../../lib/products-api";
+import { productWeek } from "../../lib/sales";
+import { sampleAsOf } from "../../lib/sample-dashboard";
 import { sampleProductData } from "../../lib/sample-products";
+import { sampleSales } from "../../lib/sample-sales";
 import { auditLayout, choose } from "./helpers";
 
 const dictionaries = { en, ar } as const;
@@ -313,7 +318,7 @@ function productRows(page: Page): Locator {
 
 async function rowNames(page: Page) {
   return productRows(page).evaluateAll((rows) =>
-    rows.map((row) => (row.querySelector("th span, p") as HTMLElement).innerText.trim())
+    rows.map((row) => (row.querySelector("[data-product-name]") as HTMLElement).innerText.trim())
   );
 }
 
@@ -369,7 +374,7 @@ for (const lang of languages) {
       await expect(pager(page)).toContainText(pageOf(1));
       for (const product of pageOfProducts(products, { page: 1, search: "", categoryId: ALL_CATEGORIES }, lang).items) {
         const row = productRows(page).filter({ hasText: product.name });
-        await expect(row).toContainText(dict.stockStatus[productStatus(product, todayIso())]);
+        await expect(row).toContainText(dict.stockStatus[productStatus(product, todayIso(sampleAsOf))]);
         await expect(row).toContainText(formatPrice(product.unitPrice));
         await expect(row).toContainText(categoryName(product.categoryId));
       }
@@ -396,6 +401,26 @@ for (const lang of languages) {
 
       await previous.click();
       await expect(pager(page)).toContainText(pageOf(pageCount - 1));
+    });
+
+    test("a click made while the page is still loading counts once it has, and the list stays put", async ({ page }) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/_next/static/**/*.js", async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(`/${lang}/products`, { waitUntil: "commit" });
+      const table = page.getByTestId("product-table");
+      const tick = table.getByRole("checkbox").first();
+      await tick.click();
+      await expect(tick).not.toBeChecked(); // nothing runs yet
+      const height = (await table.boundingBox())!.height;
+
+      release();
+      await expect(tick).toBeChecked();
+      await expect(table.getByRole("img").first()).toBeVisible(); // the week's charts arrive last
+      expect((await table.boundingBox())!.height).toBe(height);
     });
 
     test("search narrows the list from the first page, and a search with no match offers to clear it", async ({ page }) => {
@@ -489,7 +514,7 @@ for (const lang of languages) {
       await expect(list.getByRole("option")).toHaveText(sortByName(seed.categories, lang).map((c) => c.name));
       // Measure both once everything has settled. (While the list is open the rest of the page is
       // hidden from screen readers, so the field is found by its data-field-name here.)
-      await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)));
       const fieldBox = (await page.locator('button[data-field-name="category"]').boundingBox())!;
       const listBox = (await list.boundingBox())!;
       expect(Math.round(listBox.width)).toBe(Math.round(fieldBox.width));
@@ -540,15 +565,20 @@ for (const lang of languages) {
       await expect(productRows(page).filter({ hasText: first.name })).toContainText(dict.stockStatus.out);
     });
 
-    test("deleting asks first, and emptying the last page moves back a page", async ({ page }) => {
+    test("deleting one product is instant, with Undo; emptying the last page moves back a page", async ({ page }) => {
       await page.goto(`/${lang}/products`);
+      const toast = page.getByTestId("toast");
       const target = expectedNames(lang, 1)[0];
-      const deleteButton = page.getByRole("button", { name: t.deleteLabel.replace("{product}", target) });
-      await deleteButton.click();
-      const dialog = page.getByRole("dialog", { name: t.deleteDialog.title.replace("{product}", target) });
-      await expect(dialog.getByRole("button", { name: t.deleteDialog.cancel })).toBeFocused();
-      await dialog.getByRole("button", { name: t.deleteDialog.cancel }).click();
-      await expect(deleteButton).toBeFocused();
+      await page.getByRole("button", { name: t.deleteLabel.replace("{product}", target) }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0); // no question
+      await expect(toast).toContainText(fill(t.messages.deleted, { product: target }));
+      await expect.poll(() => rowNames(page)).toEqual(expectedNames(lang, 1).slice(1).concat(expectedNames(lang, 2)[0]));
+      // Focus moved to the row that took its place, not nowhere.
+      await expect.poll(() => page.evaluate(() => document.activeElement?.querySelector("[data-product-name]")?.textContent?.trim())).toBe(expectedNames(lang, 1)[1]);
+      // Undo brings it back where it was.
+      await toast.getByRole("button", { name: dict.common.undo }).click();
+      await expect(toast).toContainText(fill(t.restored, { product: target }));
+      await expect.poll(() => rowNames(page)).toEqual(expectedNames(lang, 1));
 
       // Go to the last page and delete everything on it.
       const next = pager(page).getByRole("button", { name: t.pagination.next });
@@ -557,13 +587,101 @@ for (const lang of languages) {
       const onLastPage = expectedNames(lang, pageCount);
       for (const name of onLastPage) {
         await page.getByRole("button", { name: t.deleteLabel.replace("{product}", name) }).click();
-        await page.getByRole("dialog").getByRole("button", { name: t.deleteDialog.confirm }).click();
-        await expect(page.getByRole("dialog")).toBeHidden();
+        await expect(toast).toContainText(fill(t.messages.deleted, { product: name }));
       }
       const remaining = pageCount - 1;
       await expect(pager(page)).toContainText(t.pagination.pageOf.replace("{page}", String(remaining)).replace("{pages}", String(remaining)));
       await expect(productRows(page)).toHaveCount(PAGE_SIZE);
-      await expect(page.getByRole("status")).toContainText(t.messages.deleted.replace("{product}", onLastPage.at(-1)!));
+    });
+
+    test("in the table: − and + change the stock, a price changes on the spot, and each row shows its week", async ({ page }) => {
+      await page.goto(`/${lang}/products`);
+      const milk = byId("milk");
+      await page.getByLabel(t.searchLabel, { exact: true }).fill(milk.name);
+      await expect.poll(() => rowNames(page)).toEqual([milk.name]);
+      const row = productRows(page).first();
+      const toast = page.getByTestId("toast");
+      const pcs = (n: number) => formatQuantity(lang, n, t.units.pcs.amount);
+
+      await row.getByRole("button", { name: fill(t.quick.increase, { product: milk.name }) }).click();
+      await expect(row).toContainText(pcs(milk.quantity + 1)); // at once
+      await expect(toast).toContainText(fill(t.quick.changed, { product: milk.name, quantity: pcs(milk.quantity + 1) }));
+      await row.getByRole("button", { name: fill(t.quick.decrease, { product: milk.name }) }).click();
+      await row.getByRole("button", { name: fill(t.quick.decrease, { product: milk.name }) }).click();
+      await expect(toast).toContainText(fill(t.quick.changed, { product: milk.name, quantity: pcs(milk.quantity - 1) }));
+      await expect(page.getByRole("dialog")).toHaveCount(0); // and the row's edit form stayed closed
+
+      // The price: click, type, Enter. A price that isn't one stays open, marked; Escape leaves it.
+      const editPrice = row.getByRole("button", { name: fill(t.inline.editPrice, { product: milk.name }) });
+      await editPrice.click();
+      const input = page.getByLabel(fill(t.inline.label, { product: milk.name }), { exact: true });
+      await expect(input).toBeFocused();
+      await input.fill("abc");
+      await input.press("Enter");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await input.press("Escape");
+      await expect(editPrice).toContainText(formatPrice(milk.unitPrice));
+      await editPrice.click();
+      await input.fill(lang === "ar" ? "٢٫٣" : "2.3");
+      await input.press("Enter");
+      await expect(toast).toContainText(fill(t.inline.saved, { product: milk.name, price: formatPrice(2.3) }));
+      await expect(editPrice).toContainText(formatPrice(2.3));
+
+      // Its week as a tiny chart, worked out from the same sales as the dashboard.
+      const week = productWeek(sampleSales, "milk", sampleAsOf);
+      await expect(row.getByRole("img", { name: fill(t.weekSold, { quantity: pcs(week.units) }) })).toBeVisible();
+    });
+
+    test("ticked products move to another category, change price by a percentage, and print labels together", async ({ page }) => {
+      await page.goto(`/${lang}/products`);
+      const toast = page.getByTestId("toast");
+      const names = expectedNames(lang, 1).slice(0, 2);
+      const chosen = names.map((name) => products.find((p) => p.name === name)!);
+      const tick = async () => {
+        for (const name of names) await page.getByRole("checkbox", { name: fill(t.selectLabel, { product: name }), exact: true }).check();
+      };
+      const two = plural(lang, 2, dict.dashboard.products);
+
+      await tick();
+      await page.getByRole("button", { name: t.bulk.category, exact: true }).click();
+      const move = page.getByRole("dialog", { name: fill(t.bulk.categoryTitle, { products: two }) });
+      await move.getByRole("button", { name: t.bulk.categorySave, exact: true }).click();
+      await expect(move.getByText(t.bulk.categoryRequired)).toBeVisible();
+      await choose(page, move.getByLabel(t.bulk.categoryLabel, { exact: true }), categoryName("snacks"));
+      await move.getByRole("button", { name: t.bulk.categorySave, exact: true }).click();
+      await expect(toast).toContainText(fill(t.bulk.moved, { products: two, category: categoryName("snacks") }));
+      for (const name of names) await expect(productRows(page).filter({ hasText: name })).toContainText(categoryName("snacks"));
+
+      await tick();
+      await page.getByRole("button", { name: t.bulk.price, exact: true }).click();
+      const price = page.getByRole("dialog", { name: fill(t.bulk.priceTitle, { products: two }) });
+      const percent = price.getByLabel(t.bulk.percentLabel, { exact: true });
+      await percent.fill("0");
+      await price.getByRole("button", { name: t.bulk.priceSave, exact: true }).click();
+      await expect(price.getByText(t.bulk.percentInvalid)).toBeVisible();
+      await percent.fill("10");
+      // The new prices show before saving.
+      await expect(price.getByText(fill(t.bulk.preview, { product: chosen[0].name, from: formatPrice(chosen[0].unitPrice), to: formatPrice(repriced(chosen[0].unitPrice, 10)) }))).toBeVisible();
+      await price.getByRole("button", { name: t.bulk.priceSave, exact: true }).click();
+      await expect(toast).toContainText(fill(t.bulk.repriced, { products: two, percent: 10 }));
+      for (const product of chosen) {
+        await expect(productRows(page).filter({ hasText: product.name })).toContainText(formatPrice(repriced(product.unitPrice, 10)));
+      }
+
+      // Labels: so many of each, for every ticked product that has a printable barcode.
+      await page.addInitScript(() => (window.print = () => {}));
+      const printable = products.filter((p) => p.sku && asEan13(p.sku)).slice(0, 2);
+      await page.goto(`/${lang}/products`);
+      const onPage = expectedNames(lang, 1);
+      const withBarcode = printable.filter((p) => onPage.includes(p.name));
+      for (const product of withBarcode) await page.getByRole("checkbox", { name: fill(t.selectLabel, { product: product.name }), exact: true }).check();
+      await page.getByRole("button", { name: t.bulk.labels, exact: true }).click();
+      await page.getByRole("dialog").getByLabel(t.labels.copiesLabel, { exact: true }).fill("2");
+      await page.evaluate(() => (window.print = () => {}));
+      await page.getByRole("dialog").getByRole("button", { name: t.labels.print }).click();
+      await page.emulateMedia({ media: "print" });
+      await expect(page.locator("[data-print-labels] > div")).toHaveCount(withBarcode.length * 2);
+      await page.emulateMedia({ media: "screen" });
     });
 
     test("ticking several products deletes them together; changing page clears the ticks", async ({ page }) => {
@@ -715,6 +833,126 @@ for (const lang of languages) {
       await expect(labels.first()).toBeHidden();
       await page.keyboard.press("Escape");
       await expect(labels).toHaveCount(0);
+    });
+
+    test("a product's Sales button shows its week; clicking the product anywhere edits it", async ({ page }) => {
+      await page.goto(`/${lang}/products`);
+      const milk = byId("milk");
+      await page.getByLabel(t.searchLabel, { exact: true }).fill(milk.name);
+      await expect.poll(() => rowNames(page)).toEqual([milk.name]);
+      const row = productRows(page).first();
+
+      // The product's page: the same 7 days as the dashboard, worked out by the same code.
+      await row.getByRole("link", { name: fill(t.stats.buttonLabel, { product: milk.name }) }).click();
+      await expect(page).toHaveURL(`/${lang}/products/milk`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(milk.name);
+      const sales = page.getByRole("region", { name: t.page.sales, exact: true });
+      await expect(sales).toContainText(fill(t.stats.line, { time: formatAsOf(lang, sampleAsOf) }));
+      const week = productWeek(sampleSales, "milk", sampleAsOf);
+      const pcs = (n: number) => formatQuantity(lang, n, t.units.pcs.amount);
+      expect(week.units).toBeGreaterThan(0);
+      await expect(sales).toContainText(pcs(week.units));
+      await expect(sales).toContainText(formatMoney(week.revenue));
+      await expect(sales).toContainText(formatMoney(week.profit));
+      await expect(sales).toContainText(fill(t.stats.lasts, { days: plural(lang, Math.floor(milk.quantity / (week.units / 7)), dict.dashboard.days) }));
+      // One column per day, each with its units.
+      await expect(sales.getByTestId("product-daily").getByRole("listitem")).toHaveCount(7);
+      for (const [index, entry] of week.byDay.entries()) {
+        await expect(sales.getByTestId("product-daily").getByRole("listitem").nth(index)).toContainText(String(entry.units));
+      }
+      // Its latest 5 sales, newest first.
+      await expect(sales.getByTestId("product-recent-sales").getByRole("listitem")).toHaveCount(5);
+
+      // Edit opens its form here too, and the new name shows on the page and in its breadcrumb.
+      await page.getByRole("button", { name: t.page.edit, exact: true }).click();
+      await expect(page.getByRole("dialog", { name: t.form.editTitle })).toBeVisible();
+      await field(page, t.form.nameLabel).fill(`${milk.name} 2`);
+      await field(page, t.form.nameLabel).press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${milk.name} 2`);
+      const breadcrumb = page.getByRole("navigation", { name: dict.common.breadcrumb });
+      await expect(breadcrumb.locator("[aria-current=page]")).toHaveText(`${milk.name} 2`);
+
+      // A delivery recorded here is first in its stock changes.
+      await page.getByRole("button", { name: t.page.restock }).click();
+      await field(page, dict.stock.form.quantityLabels.restock).fill("6");
+      await field(page, dict.stock.form.quantityLabels.restock).press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByTestId("product-stock").getByRole("listitem").first()).toContainText(
+        fill(dict.stock.added, { quantity: pcs(6) })
+      );
+
+      // The browser's Back returns to the list as it was: still searched for milk.
+      await page.goBack();
+      await expect(page.getByLabel(t.searchLabel, { exact: true })).toHaveValue(milk.name);
+      await expect.poll(() => rowNames(page)).toEqual([`${milk.name} 2`]);
+
+      // Clicking anywhere on the product (here its price) opens the form too...
+      const price = row.locator("td").nth(3);
+      const box = (await price.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.getByRole("dialog", { name: t.form.editTitle })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      // ...but its tick box only ticks it.
+      await row.getByRole("checkbox").check();
+      await expect(row.getByRole("checkbox")).toBeChecked();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+
+    test("adding starts with the last choices, suggests a price, and an unfinished product can be continued", async ({ page }) => {
+      const add = page.getByRole("button", { name: t.add }).first();
+      const dialog = page.getByRole("dialog");
+      const draft = page.getByTestId("draft");
+      await page.goto(`/${lang}/products`);
+      await add.click();
+      await expect(draft).toHaveCount(0);
+      const dairy = byId("milk").categoryId!;
+      await fillProduct(page, { name: "Labneh 500g", category: categoryName(dairy), quantity: "6", reorder: "2", cost: "", price: "" });
+
+      // The cost brings up a price at the shop's usual margin; one tap fills it in.
+      const price = suggestedPrice(products, dairy, 2)!;
+      expect(price).toBeGreaterThan(2);
+      await field(page, t.form.costLabel).fill("2");
+      await dialog.getByRole("button", { name: fill(t.form.suggestPrice, { price: formatPrice(price) }) }).click();
+      await expect(field(page, t.form.priceLabel)).toHaveValue(String(price));
+      await expect(field(page, t.form.priceLabel)).toBeFocused();
+
+      // Closed by accident, then even a reload: it offers to continue, with everything as it was.
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await page.reload();
+      await add.click();
+      await expect(draft).toContainText(fill(t.form.draft, { product: "Labneh 500g" }));
+      await draft.getByRole("button", { name: dict.common.draft.continue }).click();
+      await expect(draft).toHaveCount(0);
+      await expect(field(page, t.form.nameLabel)).toHaveValue("Labneh 500g");
+      await expect(field(page, t.form.nameLabel)).toBeFocused();
+      await expect(field(page, t.form.categoryLabel)).toContainText(categoryName(dairy));
+      await expect(field(page, t.form.quantityLabel)).toHaveValue("6");
+      await expect(field(page, t.form.priceLabel)).toHaveValue(String(price));
+      await choose(page, field(page, t.form.unitLabel), t.units.kg.label);
+      await dialog.getByRole("button", { name: t.form.submitAdd }).click();
+      await expect(dialog).toHaveCount(0);
+
+      // The next one starts in the same category and unit, with nothing else filled in.
+      await add.click();
+      await expect(draft).toHaveCount(0);
+      await expect(field(page, t.form.categoryLabel)).toContainText(categoryName(dairy));
+      await expect(field(page, t.form.unitLabel)).toContainText(t.units.kg.label);
+      await expect(field(page, t.form.nameLabel)).toHaveValue("");
+
+      // Starting fresh forgets the unfinished one; so does Cancel.
+      await field(page, t.form.nameLabel).fill("Half typed");
+      await page.keyboard.press("Escape");
+      await add.click();
+      await draft.getByRole("button", { name: dict.common.draft.discard }).click();
+      await expect(field(page, t.form.nameLabel)).toHaveValue("");
+      await field(page, t.form.nameLabel).fill("Half typed");
+      await dialog.getByRole("button", { name: t.form.cancel }).click();
+      await add.click();
+      await expect(field(page, t.form.nameLabel)).toBeVisible();
+      await expect(draft).toHaveCount(0);
     });
 
     test("Escape and the X close a modal and return focus to the button that opened it", async ({ page }) => {
@@ -886,39 +1124,26 @@ for (const lang of languages) {
       for (const row of await productRows(page).all()) await expect(row).toContainText(renamed);
     });
 
-    test("the bin deletes one: asks first, says how many products it has, and keeps them under No category", async ({ page }) => {
+    test("the bin deletes one at once, says where its products went, and Undo brings it back with them", async ({ page }) => {
       await page.goto(`/${lang}/products?category=dairy`);
       await expect(filterSelect(page)).toHaveText(categoryName("dairy"));
       await goToCategories(page);
+      const toast = page.getByTestId("toast");
       const dairy = categoryName("dairy");
       const dairyProducts = products.filter((p) => p.categoryId === "dairy");
-      const question = (name: string) => page.getByRole("dialog", { name: fill(c.deleteTitle, { category: name }) });
 
       await rowButton(page, c.deleteLabel, dairy).click();
-      await expect(question(dairy)).toContainText(fill(c.used, { products: count(dairyProducts.length) }));
-      // Cancel comes first and has focus, so Enter by reflex doesn't delete.
-      await expect(question(dairy).getByRole("button", { name: c.cancel, exact: true })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(question(dairy)).toBeHidden();
-      await expect(rowButton(page, c.deleteLabel, dairy)).toBeFocused();
-      await expect(categoryRows(page)).toHaveCount(seed.categories.length);
-
-      await rowButton(page, c.deleteLabel, dairy).click();
-      await question(dairy).getByRole("button", { name: c.confirmDelete, exact: true }).click();
-      await expect(question(dairy)).toBeHidden();
-      await expect(notice(page).getByText(fill(c.deleted, { category: dairy }), { exact: true })).toBeFocused();
+      await expect(page.getByRole("dialog")).toHaveCount(0); // no question
+      await expect(toast).toContainText(fill(c.deleted, { category: dairy }));
+      await expect(toast).toContainText(fill(c.used, { products: count(dairyProducts.length) }));
       await expect(categoryLink(page, dairy)).toHaveCount(0);
+      await toast.getByRole("button", { name: dict.common.undo }).click();
+      await expect(toast).toContainText(fill(c.restored, { category: dairy }));
+      await expect(categoryLink(page, dairy)).toContainText(count(dairyProducts.length));
+      await expect(categoryLink(page, t.noCategory)).toHaveCount(0);
 
-      // A category no product uses says so.
-      const spare = lang === "en" ? "Spare shelf" : "رف احتياطي";
-      await page.getByRole("button", { name: c.add, exact: true }).click();
-      await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).fill(spare);
-      await page.getByRole("dialog").getByLabel(c.nameLabel, { exact: true }).press("Enter");
-      await expect(page.getByRole("dialog")).toBeHidden();
-      await rowButton(page, c.deleteLabel, spare).click();
-      await expect(question(spare)).toContainText(c.unused);
-      await question(spare).getByRole("button", { name: c.confirmDelete, exact: true }).click();
-      await expect(categoryLink(page, spare)).toHaveCount(0);
+      await rowButton(page, c.deleteLabel, dairy).click();
+      await expect(categoryLink(page, dairy)).toHaveCount(0);
 
       // The page now lists "No category" (with no box to tick) with the products that were in Dairy, and it opens them.
       await expect(categoryRows(page)).toHaveCount(seed.categories.length); // the others, plus No category
@@ -977,8 +1202,6 @@ for (const lang of languages) {
       const moved = lastId ? inCategory(lastId) : 0;
       await next.click();
       await rowButton(page, c.deleteLabel, last).click();
-      await page.getByRole("dialog").getByRole("button", { name: c.confirmDelete, exact: true }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
       await expect(pager(page)).toHaveCount(0);
       await expect(categoryLink(page, last)).toHaveCount(0);
       await expect(categoryRows(page)).toHaveCount(PAGE_SIZE + (moved > 0 ? 1 : 0));
@@ -1048,7 +1271,7 @@ for (const lang of languages) {
     test("the Categories page, its selection bar and its modals fit small phones, with 44px tap targets", async ({ page }) => {
       const c = t.categories;
       const dialog = page.getByRole("dialog");
-      const settle = () => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      const settle = () => page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
       const checkPage = async () => {
         await settle();
         const audit = await auditLayout(page, { minTarget: 44 });
@@ -1096,8 +1319,6 @@ for (const lang of languages) {
         await checkModal();
 
         await page.getByRole("button", { name: fill(c.renameLabel, { category: bakery }), exact: true }).click();
-        await checkModal();
-        await page.getByRole("button", { name: fill(c.deleteLabel, { category: bakery }), exact: true }).click();
         await checkModal();
         await page.getByRole("button", { name: c.deleteSelected, exact: true }).click();
         await expect(dialog.getByRole("button", { name: c.confirmDeleteMany, exact: true })).toBeVisible();
@@ -1320,11 +1541,14 @@ test("the Arabic products page, its modals and messages have no English left", a
   await page.getByRole("button", { name: fill(c.renameLabel, { category: dairy }), exact: true }).click();
   expect(await englishWords()).toEqual([]);
   await page.keyboard.press("Escape");
+  // Deleting one: the note with Undo.
   await page.getByRole("button", { name: fill(c.deleteLabel, { category: dairy }), exact: true }).click();
   const inDairy = seedFor("ar").products.filter((p) => p.categoryId === "dairy").length;
-  await expect(page.getByRole("dialog")).toContainText(fill(c.used, { products: plural("ar", inDairy, ar.dashboard.products) }));
+  const toast = page.getByTestId("toast");
+  await expect(toast).toContainText(fill(c.used, { products: plural("ar", inDairy, ar.dashboard.products) }));
   expect(await englishWords()).toEqual([]);
-  await page.keyboard.press("Escape");
+  await toast.getByRole("button", { name: ar.common.undo }).click();
+  await expect(page.getByTestId("category-rows").getByText(dairy, { exact: true })).toBeVisible();
   await page.getByRole("checkbox", { name: fill(c.selectLabel, { category: dairy }), exact: true }).check();
   await page.getByRole("checkbox", { name: fill(c.selectLabel, { category: bakery }), exact: true }).check();
   await page.getByRole("button", { name: c.deleteSelected, exact: true }).click();
@@ -1333,4 +1557,131 @@ test("the Arabic products page, its modals and messages have no English left", a
   await page.getByRole("dialog").getByRole("button", { name: c.confirmDeleteMany, exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   expect(await englishWords()).toEqual([]);
+});
+
+test("Next and Previous slide the list to the new page, and switch instantly with reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Records each View Transition: its direction and whether the list got its own slide.
+  const watchTurns = () =>
+    page.evaluate(() => {
+      const real = document.startViewTransition.bind(document);
+      Object.assign(window, { turns: [] as { direction?: string; listMoved: boolean }[] });
+      document.startViewTransition = ((update: ViewTransitionUpdateCallback) => {
+        const transition = real(update);
+        transition.ready.then(() =>
+          requestAnimationFrame(() =>
+            (window as unknown as { turns: { direction?: string; listMoved: boolean }[] }).turns.push({
+              direction: document.documentElement.dataset.pageTurn,
+              listMoved: document
+                .getAnimations()
+                .some((animation) => (animation.effect as KeyframeEffect | null)?.pseudoElement === "::view-transition-new(page-list)"),
+            })
+          )
+        );
+        return transition;
+      }) as typeof document.startViewTransition;
+    });
+  const turns = () => page.evaluate(() => (window as unknown as { turns: unknown[] }).turns);
+  const pager = page.getByRole("navigation", { name: en.products.pagination.label });
+
+  // The rows' tiny charts arrive once the page has started: only then does a click turn the page.
+  const ready = () => expect(productRows(page).first().getByRole("img")).toBeVisible();
+  await page.goto("/en/products");
+  await ready();
+  await watchTurns();
+  await pager.getByRole("button", { name: en.products.pagination.next }).click();
+  await expect.poll(turns).toEqual([{ direction: "forward", listMoved: true }]);
+  await expect.poll(() => rowNames(page)).toEqual(expectedNames("en", 2));
+  await pager.getByRole("button", { name: en.products.pagination.previous }).click();
+  await expect.poll(turns).toEqual([
+    { direction: "forward", listMoved: true },
+    { direction: "back", listMoved: true },
+  ]);
+  await expect.poll(() => rowNames(page)).toEqual(expectedNames("en", 1));
+  // The direction mark is gone once the slide is over.
+  await expect(page.locator("html")).not.toHaveAttribute("data-page-turn");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/en/products");
+  await ready();
+  await watchTurns();
+  await pager.getByRole("button", { name: en.products.pagination.next }).click();
+  await expect.poll(() => rowNames(page)).toEqual(expectedNames("en", 2));
+  expect(await turns()).toEqual([]);
+});
+
+test("a product's page fits small phones in every language, with 44px tap targets", async ({ page }) => {
+  for (const lang of ["en", "ar"] as const) {
+    const t = dictionaries[lang].products;
+    const milk = seedFor(lang).products.find((p) => p.id === "milk")!;
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/${lang}/products/milk`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(milk.name);
+      await expect(page.getByRole("region", { name: t.page.sales, exact: true }).getByTestId("product-recent-sales")).toBeVisible();
+      const audit = await auditLayout(page, { minTarget: 44 });
+      expect(audit.pageOverflow.scrollWidth).toBe(audit.pageOverflow.clientWidth);
+      expect(audit.leaking).toEqual([]);
+      expect(audit.smallTargets).toEqual([]);
+      expect(audit.overflowingText).toEqual([]);
+    }
+  }
+});
+
+test("a product's last week before expiring says so, and a card swipes to its sales or away", async ({ page, browser }) => {
+  // The whole milk expires 3 days after the sample shop's own date.
+  await page.goto("/en/products");
+  const milk = seedFor("en").products.find((p) => p.id === "milk")!;
+  await page.getByLabel(en.products.searchLabel, { exact: true }).fill(milk.name);
+  await expect(productRows(page).first()).toContainText(fill(en.products.expiresIn, { days: plural("en", 3, en.dashboard.days) }));
+
+  const phone = await browser.newContext(devices["iPhone 13"]);
+  const touch = await phone.newPage();
+  await touch.goto("/en/products");
+  const name = expectedNames("en", 1)[0];
+  const card = touch.getByTestId("product-cards").locator("> li").first();
+  // A finger dragging sideways: touch pointer events, as a phone sends them.
+  const swipe = async (dx: number) => {
+    await card.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = (await card.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + 30];
+    const client = await phone.newCDPSession(touch);
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 8; step++) {
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * step) / 8, y }] });
+    }
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await swipe(40); // not far enough: it slides back
+  await expect(card).toContainText(name);
+  await swipe(150);
+  await expect(touch).toHaveURL(/\/en\/products\/[^/]+$/); // its page, with its sales
+  await expect(touch.getByRole("heading", { level: 1 })).toHaveText(name);
+  await touch.goBack();
+  await expect(card).toContainText(name);
+  await swipe(-150);
+  await expect(touch.getByTestId("toast")).toContainText(fill(en.products.messages.deleted, { product: name }));
+  await phone.close();
+});
+
+test("the address remembers the search and page, and an unknown product says so", async ({ page }) => {
+  // Page 2, then a reload: still page 2.
+  await page.goto("/en/products");
+  await expect(productRows(page).first().getByRole("img")).toBeVisible(); // the page has started
+  await page.getByRole("navigation", { name: en.products.pagination.label }).getByRole("button", { name: en.products.pagination.next }).click();
+  await expect(page).toHaveURL(/\/en\/products\?page=2$/);
+  await page.reload();
+  await expect.poll(() => rowNames(page)).toEqual(expectedNames("en", 2));
+
+  // A link with a search in it opens the list searched.
+  const milk = seedFor("en").products.find((p) => p.id === "milk")!;
+  await page.goto(`/en/products?q=${encodeURIComponent(milk.name)}`);
+  await expect(page.getByLabel(en.products.searchLabel, { exact: true })).toHaveValue(milk.name);
+  await expect.poll(() => rowNames(page)).toEqual([milk.name]);
+
+  // An old link to a deleted product explains itself and leads back to the list.
+  await page.goto("/en/products/not-a-product");
+  await expect(page.getByText(en.products.page.goneLine)).toBeVisible();
+  await page.getByRole("link", { name: en.products.page.goneButton }).click();
+  await expect(page).toHaveURL(/\/en\/products$/);
 });

@@ -9,9 +9,14 @@ import { Card } from "@/components/app/card";
 import { ConfirmDeleteDialog } from "@/components/app/confirm-delete-dialog";
 import { EmptyState } from "@/components/app/empty-state";
 import { Pagination } from "@/components/app/pagination";
+import { usePageTurn } from "@/components/app/use-page-turn";
+import { LoadFailed } from "@/components/app/load-failed";
 import { SampleTag } from "@/components/app/sample-tag";
 import { SelectBox } from "@/components/app/select-box";
 import { SelectionBar } from "@/components/app/selection-bar";
+import { SkeletonRows } from "@/components/app/skeleton";
+import { useToast } from "@/components/app/toaster";
+import { useSlowLoading } from "@/components/app/use-slow-loading";
 import { CategoryNameDialog } from "@/components/products/category-name-dialog";
 import { Button } from "@/components/ui/button";
 import { fill, plural, type PluralForms } from "@/lib/format";
@@ -31,6 +36,8 @@ type CategoriesOverviewProps = {
   /** "{n} products" in every plural form. */
   countForms: PluralForms;
   sampleLabel: string;
+  /** "Undo", on the note after deleting a category. */
+  undoLabel: string;
   dataStatus: Dictionary["dataStatus"];
 };
 
@@ -56,11 +63,11 @@ const iconButton =
  * It uses the same products API as the Products page (productsApiFor), so a category added
  * here is in the product form's list there.
  */
-export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabel, dataStatus }: CategoriesOverviewProps) {
+export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabel, undoLabel, dataStatus }: CategoriesOverviewProps) {
   const text = strings.categories;
   const [api] = useState(() => productsApiFor(seed, lang));
   // A sample build's first render works from the seed, so the list shows with the page instead of
-  // after a request. With the backend, the list shows "Loading…" until the first answer.
+  // after a request. With the backend, the list shows its skeleton until the first answer.
   const [categories, setCategories] = useState<Category[]>(() => sortByName(seed.categories, lang));
   const [counts, setCounts] = useState<Record<string, number>>(() => countsOf(seed.products));
   // Bumped after every change, to fetch the categories and counts again.
@@ -78,6 +85,9 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
   // The delete confirmation: one category, or the ticked ones. Stays set while the modal animates closed.
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState<Category[]>([]);
+  const many = deleting.length > 1;
+
+  const toast = useToast();
 
   // "Dairy deleted." and similar, announced to screen readers and shown above the list.
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string }>();
@@ -88,12 +98,18 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
   // Ignores a second tap on Delete while the first delete is still running.
   const busy = useRef(false);
 
+  // Which reload the lists on screen come from: while a reload runs (after a change) and takes a
+  // while, the lists show their skeleton.
+  const [shownVersion, setShownVersion] = useState(version);
+  const slow = useSlowLoading(String(version), String(shownVersion));
+
   useEffect(() => {
     let stale = false;
     Promise.all([api.listCategories(), api.countByCategory()]).then(([list, byCategory]) => {
       if (stale) return;
       setCategories(list);
       setCounts(byCategory);
+      setShownVersion(version);
       setLoaded(true);
       setLoadFailed(false);
     }, () => {
@@ -106,6 +122,7 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
 
   const pageCount = Math.max(1, Math.ceil(categories.length / PAGE_SIZE));
   const shownPage = Math.min(page, pageCount);
+  const turnTo = usePageTurn(shownPage);
   const onPage = categories.slice((shownPage - 1) * PAGE_SIZE, shownPage * PAGE_SIZE);
   // Only ticks on categories still on this page count (one may have been deleted meanwhile).
   const selectedIds = onPage.filter((category) => selected.has(category.id)).map((category) => category.id);
@@ -122,7 +139,41 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
     setNameOpen(true);
   }
 
+  /** Deletes one category straight away, with a few seconds to undo. Its products stay, uncategorized. */
+  async function deleteOne(category: Category) {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await api.deleteCategories([category.id]);
+      setCategories((current) => current.filter((existing) => existing.id !== category.id));
+      setSelected((current) => new Set([...current].filter((id) => id !== category.id)));
+      const used = counts[category.id] ?? 0;
+      const deleted = fill(text.deleted, { category: category.name });
+      toast({
+        // Where its products went, when it had some.
+        text: used > 0 ? `${deleted} ${fill(text.used, { products: countText(used) })}` : deleted,
+        action: {
+          label: undoLabel,
+          onAction: async () => {
+            await api.undoDelete?.categories([category.id]);
+            setVersion((current) => current + 1);
+            toast({ text: fill(text.restored, { category: category.name }) });
+          },
+        },
+      });
+      // Its buttons are gone: focus moves to the list's heading area rather than nowhere.
+      document.getElementById("categories")?.focus();
+    } catch {
+      toast({ text: text.errors.failed, tone: "danger" });
+    } finally {
+      busy.current = false;
+    }
+    setVersion((current) => current + 1); // its products now count under "No category"
+  }
+
   function openDelete(chosen: Category[]) {
+    // One category goes straight away when that can be undone; otherwise, and for several, ask first.
+    if (chosen.length === 1 && api.undoDelete) return void deleteOne(chosen[0]);
     setDeleting(chosen);
     setDeleteOpen(true);
   }
@@ -130,8 +181,11 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
   /** Shows another page. Ticks belong to the page they were made on, so they're cleared. */
   function goToPage(next: number) {
     if (next === shownPage) return;
-    setPage(next);
-    setSelected(new Set());
+    // The list slides to the next page (or back).
+    turnTo(next, (page) => {
+      setPage(page);
+      setSelected(new Set());
+    });
     // On a phone the Next button is far down; bring the top of the list back into view.
     const list = document.getElementById("categories");
     if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: "start" });
@@ -179,10 +233,9 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
       await api.deleteCategories(ids);
       setNotice({
         tone: "success",
-        text:
-          deleting.length === 1
-            ? fill(text.deleted, { category: deleting[0].name })
-            : fill(text.deletedMany, { categories: plural(lang, deleting.length, text.count) }),
+        text: many
+          ? fill(text.deletedMany, { categories: plural(lang, deleting.length, text.count) })
+          : fill(text.deleted, { category: deleting[0].name }),
       });
       setCategories((current) => current.filter((category) => !ids.includes(category.id)));
       setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
@@ -203,9 +256,8 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
     noticeRef.current?.focus();
   }
 
-  // What the delete question says: one category or several, and what happens to their products.
+  // What the question says before deleting: what goes, and what happens to its products.
   const deletingProducts = deleting.reduce((sum, category) => sum + (counts[category.id] ?? 0), 0);
-  const many = deleting.length > 1;
   const deleteTitle = many
     ? fill(text.deleteTitleMany, { categories: plural(lang, deleting.length, text.count) })
     : fill(text.deleteTitle, { category: deleting[0]?.name ?? "" });
@@ -253,23 +305,15 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
         </div>
 
         {loadFailed ? (
-          <div className="flex flex-col items-start gap-4">
-            <p role="alert" className="text-base text-danger">
-              {dataStatus.loadFailed}
-            </p>
-            <Button type="button" variant="outline" onClick={() => setVersion((current) => current + 1)} className={mainButtonClass}>
-              {dataStatus.retry}
-            </Button>
-          </div>
-        ) : !loaded ? (
-          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+          <LoadFailed strings={dataStatus} onRetry={() => setVersion((current) => current + 1)} />
+        ) : slow || !loaded ? (
+          <SkeletonRows count={Math.min(PAGE_SIZE, Math.max(categories.length, 3))} label={text.loading} />
         ) : categories.length === 0 && uncategorized === 0 ? (
-          <div className="flex flex-col items-start gap-4">
-            <EmptyState Icon={Tags} title={text.empty.title} line={text.empty.line} />
+          <EmptyState Icon={Tags} title={text.empty.title} line={text.empty.line} example>
             <Button type="button" variant="outline" onClick={openAdd} className={mainButtonClass}>
               {text.add}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
             {categories.length > 0 ? (
@@ -282,7 +326,7 @@ export function CategoriesOverview({ lang, seed, strings, countForms, sampleLabe
                 strings={text}
               />
             ) : null}
-            <ul className="flex flex-col divide-y divide-border" data-testid="category-rows">
+            <ul className="page-list flex flex-col divide-y divide-border" data-testid="category-rows">
               {onPage.map((category, index) => (
                 <li
                   key={category.id}

@@ -18,7 +18,7 @@ export type SettingsLink = {
  */
 export function SettingsList({ links }: { links: SettingsLink[] }) {
   return (
-    <ul className="overflow-hidden rounded-lg border border-border bg-surface">
+    <ul data-stagger className="overflow-hidden rounded-lg border border-border bg-surface">
       {links.map(({ href, title, description }) => (
         <li key={href} className="border-t border-border first:border-t-0">
           <Link

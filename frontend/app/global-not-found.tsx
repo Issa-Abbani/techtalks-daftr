@@ -95,7 +95,7 @@ function SwitchLanguage({ from, label }: { from: Locale; label: string }) {
         </span>
         <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <ul className="absolute end-0 top-12 z-50 flex min-w-48 flex-col rounded-lg border border-border bg-surface p-1">
+      <ul className="surface-float absolute end-0 top-12 z-50 flex min-w-48 flex-col rounded-lg border border-border bg-surface p-1">
         {locales.map((to) => (
           <li key={to}>
             <a

@@ -5,7 +5,6 @@ import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import { TeamManager } from "@/components/team/team-manager";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
-import { settingsPath } from "@/lib/routes";
 import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { sampleTeam } from "@/lib/sample-team";
 import { EMPTY_TEAM } from "@/lib/team-api";
@@ -30,7 +29,7 @@ export default async function TeamSettingsPage({ params }: PageProps<"/[lang]/se
   const dict = getDictionary(lang);
 
   return (
-    <SettingsSubpage backHref={settingsPath(lang)} backLabel={dict.settings.back} heading={dict.settings.team.title}>
+    <SettingsSubpage lang={lang} dict={dict} heading={dict.settings.team.title}>
       <TeamManager
         lang={lang}
         seed={USE_SAMPLE_DATA ? sampleTeam(dict) : EMPTY_TEAM}

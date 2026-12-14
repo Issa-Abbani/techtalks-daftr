@@ -1,4 +1,25 @@
 {
+  "search": {
+    "button": "Rechercher",
+    "title": "Tout rechercher",
+    "placeholder": "Produit, code-barres, catégorie ou page",
+    "shortcut": "Ctrl K",
+    "actions": "Actions rapides",
+    "products": "Produits",
+    "categories": "Catégories",
+    "pages": "Pages",
+    "none": "Rien ne correspond à « {query} »."
+  },
+  "common": {
+    "draft": {
+      "question": "Reprendre là où vous en étiez ?",
+      "continue": "Reprendre",
+      "discard": "Recommencer"
+    },
+    "breadcrumb": "Vous êtes ici",
+    "undo": "Annuler",
+    "close": "Fermer"
+  },
   "meta": {
     "title": "Daftr | Gestion de stock simple pour les petits commerces",
     "description": "Daftr remplace les cahiers et les tableurs par une application de stock simple et abordable pour les cafés, les supérettes et les snacks."
@@ -289,6 +310,14 @@
     }
   },
   "appNav": {
+    "needAttention": {
+      "zero": "{n} produit demande votre attention",
+      "one": "{n} produit demande votre attention",
+      "two": "{n} produits demandent votre attention",
+      "few": "{n} produits demandent votre attention",
+      "many": "{n} produits demandent votre attention",
+      "other": "{n} produits demandent votre attention"
+    },
     "label": "Principale",
     "home": "Accueil",
     "categories": "Catégories",
@@ -298,7 +327,6 @@
     "sampleShopName": "Buzzy Beans"
   },
   "dataStatus": {
-    "loading": "Chargement…",
     "loadFailed": "Impossible de charger ces données. Vérifiez votre connexion et réessayez.",
     "saveFailed": "L'enregistrement a échoué. Vérifiez votre connexion et réessayez.",
     "retry": "Réessayer"
@@ -311,7 +339,6 @@
     },
     "metaTitle": "Réglages | Daftr",
     "heading": "Réglages",
-    "back": "Retour aux réglages",
     "team": {
       "title": "Équipe",
       "description": "Personnes, invitations et rôles"
@@ -359,6 +386,36 @@
     "expired": "Périmé"
   },
   "dashboard": {
+    "greeting": {
+      "hello": "Bonjour, {name}",
+      "morning": "Bonjour, {name}",
+      "afternoon": "Bon après-midi, {name}",
+      "evening": "Bonsoir, {name}",
+      "yesterday": "Hier ({day}) : {amount} en {sales}. Meilleure vente : {product}.",
+      "noSales": "Aucune vente hier ({day})."
+    },
+    "checklist": {
+      "title": "Configurez votre boutique",
+      "progress": "{done} sur {total} terminés",
+      "done": "Fait :",
+      "products": "Ajoutez vos produits",
+      "sale": "Enregistrez votre première vente",
+      "team": "Invitez votre équipe",
+      "business": "Personnalisez-la : nom, description et couleur",
+      "hide": "Masquer cette liste"
+    },
+    "trend": {
+      "up": "{percent} % de plus que la semaine précédente",
+      "down": "{percent} % de moins que la semaine précédente",
+      "same": "Comme la semaine précédente",
+      "days": "{label}, chacun des 7 derniers jours"
+    },
+    "actions": {
+      "restock": "Réassort {n}",
+      "restockLabel": "Enregistrer une livraison de {n} pour {product}",
+      "sell": "Vendre",
+      "sellLabel": "Commencer une vente avec {product}"
+    },
     "metaTitle": "Accueil | Daftr",
     "heading": "Votre boutique aujourd'hui",
     "sampleData": "Données d'exemple",
@@ -456,6 +513,83 @@
     }
   },
   "products": {
+    "allGood": {
+      "title": "Rien ne demande votre attention",
+      "line": "Aucun produit ici n'est bientôt épuisé, épuisé, périmé ou proche de sa date.",
+      "button": "Voir tous les produits"
+    },
+    "page": {
+      "metaTitle": "Produit | Daftr",
+      "sales": "Ventes",
+      "edit": "Modifier le produit",
+      "restock": "Enregistrer un mouvement de stock",
+      "facts": "Détails",
+      "price": "Prix",
+      "cost": "Coût",
+      "reorder": "Seuil",
+      "expiry": "Expire le",
+      "barcode": "Code-barres",
+      "none": "Non défini",
+      "stockTitle": "Mouvements de stock",
+      "stockAll": "Tous les mouvements",
+      "noStock": "Aucun mouvement de stock enregistré pour l'instant.",
+      "goneTitle": "Ce produit n'est pas là",
+      "goneLine": "Il a peut-être été supprimé, ou le lien est mal saisi.",
+      "goneButton": "Voir tous les produits"
+    },
+    "quick": {
+      "decrease": "Retirer 1 à {product}",
+      "increase": "Ajouter 1 à {product}",
+      "changed": "{product} : le stock est maintenant de {quantity}.",
+      "failed": "{product} a été supprimé entre-temps."
+    },
+    "restored": "{product} est de retour.",
+    "expiresIn": "Expire dans {days}",
+    "expiresToday": "Expire aujourd'hui",
+    "weekSold": "Vendu ces 7 derniers jours : {quantity}",
+    "inline": {
+      "editPrice": "Changer le prix de {product}",
+      "label": "Nouveau prix de {product} ($)",
+      "saved": "{product} est maintenant à {price}."
+    },
+    "bulk": {
+      "category": "Changer la catégorie",
+      "price": "Changer le prix",
+      "labels": "Imprimer des étiquettes",
+      "cancel": "Annuler",
+      "categoryTitle": "Déplacer {products} vers une autre catégorie",
+      "categoryLabel": "Nouvelle catégorie",
+      "categoryPlaceholder": "Choisissez une catégorie",
+      "categoryRequired": "Choisissez une catégorie.",
+      "categorySave": "Déplacer",
+      "moved": "{products} déplacés vers {category}.",
+      "priceTitle": "Changer le prix de {products}",
+      "priceLine": "10 les augmente de 10 % ; -10 les baisse de 10 %. Les prix sont arrondis au centime.",
+      "percentLabel": "Variation (%)",
+      "percentInvalid": "Saisissez un pourcentage entier de -90 à 500, sauf 0.",
+      "preview": "{product} : {from} devient {to}",
+      "more": "et {count} de plus",
+      "priceSave": "Changer les prix",
+      "repriced": "Les prix de {products} ont changé de {percent} %.",
+      "noLabels": "Aucun de ces produits n'a de code-barres imprimable.",
+      "failed": "Certains produits n'ont pas pu être modifiés : ils ont été supprimés ou n'ont pas encore de catégorie."
+    },
+    "stats": {
+      "inStock": "En stock : {quantity}",
+      "button": "Ventes",
+      "buttonLabel": "Ventes de {product}",
+      "line": "Ventes des 7 derniers jours, au {time}.",
+      "sold": "Vendu",
+      "revenue": "Ventes",
+      "profit": "Bénéfice",
+      "lasts": "À ce rythme, le stock dure environ {days}.",
+      "notSold": "Pas vendu ces 7 derniers jours.",
+      "dailyTitle": "Vendu chaque jour",
+      "recentTitle": "Dernières ventes",
+      "noSales": "Pas encore de vente de ce produit.",
+      "loading": "Chargement des ventes…"
+    },
+    "loading": "Chargement des produits…",
     "metaTitle": "Produits | Daftr",
     "heading": "Produits",
     "subheading": "Tout ce qui est sur vos étagères, et ce qu'il en reste.",
@@ -494,6 +628,11 @@
     "allCategories": "Toutes les catégories",
     "noCategory": "Sans catégorie",
     "categories": {
+      "deleteTitle": "Supprimer {category} ?",
+      "unused": "Aucun produit ne l'utilise.",
+      "confirmDelete": "Supprimer la catégorie",
+      "restored": "{category} est de retour, avec ses produits.",
+      "loading": "Chargement des catégories…",
       "metaTitle": "Catégories | Daftr",
       "heading": "Catégories",
       "subheading": "Vos groupes de produits, et le nombre de produits dans chacun.",
@@ -514,13 +653,10 @@
       "selected": "{n} sélectionné(s)",
       "clearSelection": "Effacer",
       "deleteSelected": "Supprimer la sélection",
-      "deleteTitle": "Supprimer {category} ?",
       "deleteTitleMany": "Supprimer {categories} ?",
-      "unused": "Aucun produit ne l'utilise.",
       "unusedMany": "Aucun produit ne les utilise.",
       "used": "Ses produits restent, sans catégorie : {products}.",
       "usedMany": "Leurs produits restent, sans catégorie : {products}.",
-      "confirmDelete": "Supprimer la catégorie",
       "confirmDeleteMany": "Supprimer les catégories",
       "added": "{category} ajoutée.",
       "renamed": "{old} s'appelle maintenant {category}.",
@@ -547,6 +683,7 @@
       }
     },
     "columns": {
+      "week": "7 derniers jours",
       "product": "Produit",
       "inStock": "En stock",
       "reorderAt": "Seuil",
@@ -554,7 +691,6 @@
       "status": "État",
       "actions": "Actions"
     },
-    "editButton": "Modifier",
     "deleteButton": "Supprimer",
     "editLabel": "Modifier {product}",
     "deleteLabel": "Supprimer {product}",
@@ -637,6 +773,9 @@
       "button": "Afficher toutes les catégories"
     },
     "form": {
+      "draft": "Vous aviez commencé à ajouter {product}.",
+      "draftNoName": "Vous aviez commencé à ajouter un produit.",
+      "suggestPrice": "Mettre {price} : votre marge habituelle",
       "addTitle": "Ajouter un produit",
       "editTitle": "Modifier le produit",
       "addLine": "Indiquez ce que vous avez en rayon maintenant.",
@@ -739,6 +878,7 @@
     }
   },
   "sales": {
+    "loading": "Chargement des ventes…",
     "metaTitle": "Ventes | Daftr",
     "heading": "Ventes",
     "subheading": "Tout ce que vous avez vendu, du plus récent au plus ancien.",
@@ -780,8 +920,25 @@
       "button": "Effacer la recherche"
     },
     "checkout": {
+      "draft": "Vous avez une vente inachevée : {products}.",
+      "bestSellers": "Meilleures ventes",
+      "change": {
+        "label": "Le client a payé ($, facultatif)",
+        "paidLabel": "Le client a payé {amount}",
+        "give": "Monnaie à rendre : {amount}",
+        "short": "Il manque {amount}"
+      },
+      "complete": {
+        "change": "Monnaie à rendre",
+        "newSale": "Nouvelle vente",
+        "share": "Reçu par WhatsApp",
+        "undo": "Annuler la vente",
+        "undoReason": "Annulée juste après l'enregistrement",
+        "undone": "Vente annulée. Corrigez-la et enregistrez-la à nouveau, ou retirez ses produits.",
+        "receiptTotal": "Total : {total}",
+        "receiptThanks": "Merci !"
+      },
       "metaTitle": "Nouvelle vente | Daftr",
-      "back": "Retour aux ventes",
       "heading": "Nouvelle vente",
       "subheading": "Scannez chaque produit ou recherchez-le par son nom. Les prix viennent de vos produits.",
       "finderLabel": "Scanner ou rechercher un produit",
@@ -883,10 +1040,10 @@
     }
   },
   "stock": {
+    "loading": "Chargement des mouvements de stock…",
     "metaTitle": "Mouvements de stock | Daftr",
     "heading": "Mouvements de stock",
     "subheading": "Livraisons, pertes et inventaires. Chacun modifie le stock du produit.",
-    "back": "Retour aux produits",
     "record": "Enregistrer un mouvement",
     "historyTitle": "Historique",
     "searchLabel": "Rechercher par produit",
@@ -921,6 +1078,8 @@
       "button": "Afficher tous les mouvements"
     },
     "form": {
+      "draft": "Vous aviez commencé à noter un mouvement de stock.",
+      "sameAsLast": "Comme la dernière fois ({quantity})",
       "title": "Enregistrer un mouvement de stock",
       "line": "Une livraison ajoute du stock, une perte en retire, et une correction l'aligne sur ce qui est en rayon.",
       "productLabel": "Produit",
@@ -965,6 +1124,7 @@
     "link": "Mouvements de stock"
   },
   "team": {
+    "loading": "Chargement de votre équipe…",
     "metaTitle": "Équipe | Daftr",
     "subheading": "Les personnes qui utilisent Daftr dans votre boutique, et ce que chacune peut faire.",
     "invite": "Inviter quelqu'un",

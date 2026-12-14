@@ -74,6 +74,14 @@ export function formatDay(lang: Locale, day: string, style: "long" | "short" = "
   }).format(new Date(Date.UTC(year, month - 1, date)));
 }
 
+/** Just the day of the week, short, for narrow chart columns: "Sat" / "السبت" / "sam.". */
+export function formatWeekday(lang: Locale, day: string) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat(formatLocales[lang], { weekday: "short", timeZone: "UTC" }).format(
+    new Date(Date.UTC(year, month - 1, date))
+  );
+}
+
 /** A calendar date ("YYYY-MM-DD"), such as an expiry date: "18 Dec 2026" / "18 كانون الأول 2026". */
 export function formatDate(lang: Locale, isoDate: string) {
   return new Intl.DateTimeFormat(formatLocales[lang], {

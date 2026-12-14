@@ -6,6 +6,7 @@ import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { sampleProductData } from "@/lib/sample-products";
+import { sampleSales } from "@/lib/sample-sales";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/products">): Promise<Metadata> {
   const { lang } = await params;
@@ -40,6 +41,11 @@ export default async function ProductsPage({ params }: PageProps<"/[lang]/produc
         sampleLabel={dict.dashboard.sampleData}
         stockLinkLabel={dict.stock.link}
         dataStatus={dict.dataStatus}
+        // Each row's tiny chart: the product's sales over the last 7 days.
+        sales={USE_SAMPLE_DATA ? sampleSales : []}
+        dayForms={dict.dashboard.days}
+        common={dict.common}
+        attentionForms={dict.appNav.needAttention}
       />
     </div>
   );

@@ -5,7 +5,6 @@ import { PlanAndPayments } from "@/components/billing/plan-and-payments";
 import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
-import { settingsPath } from "@/lib/routes";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/settings/plan">): Promise<Metadata> {
   const { lang } = await params;
@@ -22,7 +21,7 @@ export default async function PlanSettingsPage({ params }: PageProps<"/[lang]/se
   if (!hasLocale(lang)) notFound();
   const dict = getDictionary(lang);
   return (
-    <SettingsSubpage backHref={settingsPath(lang)} backLabel={dict.settings.back} heading={dict.billing.title}>
+    <SettingsSubpage lang={lang} dict={dict} heading={dict.billing.title}>
       <PlanAndPayments lang={lang} strings={dict.billing} />
     </SettingsSubpage>
   );

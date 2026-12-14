@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { onSessionChange } from "@/lib/session";
 
 /*
  * The AI assistant (backend: /api/assistant). The backend runs the model and its tools; the app
@@ -29,8 +30,31 @@ export type Proposal =
 
 export type AssistantReply = { reply: string; proposals: Proposal[]; stopped: "refused" | "limit" | null };
 
-export function getAssistantStatus() {
-  return api<{ state: AssistantState }>("/api/assistant/status");
+type AssistantStatus = { state: AssistantState };
+
+// The last answer about the assistant, so the dashboard doesn't ask again on every visit.
+let cachedStatus: Promise<AssistantStatus> | null = null;
+
+// A new log in may be someone else.
+if (typeof window !== "undefined") {
+  onSessionChange(() => {
+    cachedStatus = null;
+  });
+}
+
+/** Asks the backend, and keeps the answer for rememberedAssistantStatus. */
+export function getAssistantStatus(): Promise<AssistantStatus> {
+  const asked = api<AssistantStatus>("/api/assistant/status").catch((error) => {
+    if (cachedStatus === asked) cachedStatus = null; // a failure isn't kept
+    throw error;
+  });
+  cachedStatus = asked;
+  return asked;
+}
+
+/** The last answer, or a new one when there's none yet: for the dashboard's link. The assistant's own page asks afresh. */
+export function rememberedAssistantStatus() {
+  return cachedStatus ?? getAssistantStatus();
 }
 
 export function askAssistant(question: string, history: ChatMessage[]) {

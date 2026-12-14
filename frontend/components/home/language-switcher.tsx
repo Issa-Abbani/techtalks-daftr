@@ -140,7 +140,7 @@ export function LanguageSwitcher({ lang, label, compact = false, flagOnly = fals
           collisionPadding={8}
           // It opens with a short zoom but closes at once: choosing a language changes the page
           // straight away, and a menu still fading out would be left behind on the old page.
-          className="z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-ink motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95"
+          className="surface-float z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-ink motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95"
         >
           {locales.map((locale) => {
             const current = locale === lang;

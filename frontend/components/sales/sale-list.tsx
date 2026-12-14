@@ -68,7 +68,7 @@ export function SaleList({ lang, sales, products, strings, units, onCancel }: Sa
 
   return (
     <>
-      <ul className="flex flex-col gap-3 md:hidden" data-testid="sale-cards">
+      <ul data-stagger className="flex flex-col gap-3 md:hidden" data-testid="sale-cards">
         {sales.map((sale) => (
           <li key={sale.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
             <div className="flex items-start justify-between gap-3">
@@ -124,7 +124,7 @@ export function SaleList({ lang, sales, products, strings, units, onCancel }: Sa
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody data-stagger>
             {sales.map((sale) => (
               <tr key={sale.id} className="border-b border-border align-top last:border-0">
                 <th scope="row" className="py-3 pe-4 text-start font-semibold whitespace-nowrap text-ink tabular-nums">

@@ -21,9 +21,12 @@ export function Card({ id, title, action, children }: CardProps) {
     <section
       id={id}
       aria-labelledby={titleId}
-      className="flex scroll-mt-6 flex-col gap-3 rounded-lg border border-border bg-surface p-4 sm:p-6"
+      // Code can send focus here (after deleting a row, whose buttons are gone); it's never a tab stop.
+      tabIndex={-1}
+      className="flex scroll-mt-6 outline-none! flex-col gap-3 rounded-lg border border-border bg-surface p-4 sm:p-6"
     >
-      <div className="flex items-center justify-between gap-3">
+      {/* Wraps when there's no room for both (a long title in a narrow phone), so nothing sticks out. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id={titleId} className="text-xl font-semibold text-ink">
           {title}
         </h2>

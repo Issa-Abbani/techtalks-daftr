@@ -53,6 +53,31 @@ export function productsInCategoryPath(lang: Locale, categoryId: string) {
   return `/${lang}/products?category=${encodeURIComponent(categoryId)}`;
 }
 
+/** The products that are low, out of stock, expired or about to expire: "/en/products?show=attention". */
+export function productsNeedingAttentionPath(lang: Locale) {
+  return `${productsPath(lang)}?show=attention`;
+}
+
+/** One product's own page (its sales, details and stock changes), e.g. "/en/products/milk". */
+export function productPath(lang: Locale, productId: string) {
+  return `/${lang}/products/${encodeURIComponent(productId)}`;
+}
+
+/** The Stock changes form open on a product, ready to record a delivery of `quantity`. */
+export function restockPath(lang: Locale, productId: string, quantity: number) {
+  return `${stockPath(lang)}?product=${encodeURIComponent(productId)}&quantity=${quantity}`;
+}
+
+/** The New sale page with a product already added. */
+export function sellPath(lang: Locale, productId: string) {
+  return `${newSalePath(lang)}?product=${encodeURIComponent(productId)}`;
+}
+
+/** One day's sales: the Sales page with its day filter set ("2026-12-04"). */
+export function salesOnDayPath(lang: Locale, day: string) {
+  return `${salesPath(lang)}?day=${day}`;
+}
+
 /** Stock changes (deliveries, waste, shelf counts), inside Products: "/en/products/stock". */
 export function stockPath(lang: Locale) {
   return `/${lang}/products/stock`;

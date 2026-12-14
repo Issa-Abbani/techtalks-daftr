@@ -19,17 +19,21 @@ import { expect, test } from "@playwright/test";
 
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
+import fr from "../../locales/fr.json" with { type: "json" };
 import { summarizeShop } from "../../lib/dashboard";
 import { fill, formatAsOf, formatDay, formatPrice, formatQuantity, plural } from "../../lib/format";
 import { sortByName } from "../../lib/products";
 import {
   ALL_DAYS,
   addToSale,
+  bestSellers,
+  changeFor,
   checkSaleTime,
   dateTimeValue,
   dayOf,
   daysWithSales,
   filterSales,
+  likelyPayments,
   newestFirst,
   priceText,
   productWithCode,
@@ -38,7 +42,7 @@ import {
   summarizeWeek,
   validateSaleLines,
 } from "../../lib/sales";
-import { PRODUCT_MATCHES, SALES_PAGE_SIZE, createSampleSalesApi } from "../../lib/sales-api";
+import { BEST_SELLERS, PRODUCT_MATCHES, SALES_PAGE_SIZE, createSampleSalesApi } from "../../lib/sales-api";
 import { sampleAsOf, sampleProducts } from "../../lib/sample-dashboard";
 import { sampleProductData } from "../../lib/sample-products";
 import { sampleSales } from "../../lib/sample-sales";
@@ -165,6 +169,23 @@ test.describe("rules", () => {
     expect(milks.map((product) => product.name)).toEqual(sortByName(milks, "en").map((product) => product.name));
   });
 
+  test("the checkout: best sellers, likely payments and the change", () => {
+    const popular = bestSellers(sampleSales, productsFor("en"), BEST_SELLERS);
+    const timesSold = (id: string) =>
+      sampleSales.filter((sale) => sale.status === "completed" && sale.items.some((item) => item.productId === id)).length;
+    expect(popular.length).toBeLessThanOrEqual(BEST_SELLERS);
+    for (const [i, product] of popular.slice(1).entries()) expect(timesSold(popular[i].id)).toBeGreaterThanOrEqual(timesSold(product.id));
+
+    expect(likelyPayments(8.5)).toEqual([10, 20, 50]);
+    expect(likelyPayments(23)).toEqual([25, 30, 40]);
+    expect(likelyPayments(20)).toEqual([50, 100]);
+    expect(likelyPayments(0)).toEqual([]);
+    expect(changeFor("20", 8.3)).toBe(11.7);
+    expect(changeFor("٢٠", 8.5)).toBe(11.5);
+    expect(changeFor("5", 8.5)).toBe(-3.5);
+    expect(changeFor("", 8.5)).toBeNull();
+  });
+
   test("the checkout: a changed sale time can't be empty or in the future", () => {
     const now = new Date(2026, 11, 11, 9, 30, 45); // 11 Dec 2026, 09:30:45 on the phone
     expect(dateTimeValue(now)).toBe("2026-12-11T09:30");
@@ -286,23 +307,95 @@ for (const lang of languages) {
 
       const total = formatPrice(saleTotal([{ quantity: 2, unitPrice: water.unitPrice }, { quantity: 2, unitPrice: croissant.unitPrice }]));
       await expect(page.getByTestId("sale-total")).toHaveText(total);
+      // The customer hands over 20: the change shows while ringing up and once it's recorded.
+      const given = formatPrice(20);
+      const change = formatPrice(20 - saleTotal([{ quantity: 2, unitPrice: water.unitPrice }, { quantity: 2, unitPrice: croissant.unitPrice }]));
+      await page.getByRole("button", { name: fill(c.change.paidLabel, { amount: given }) }).click();
+      await expect(page.getByTestId("change")).toHaveText(fill(c.change.give, { amount: change }));
+      await page.getByLabel(c.change.label).fill("1");
+      await expect(page.getByTestId("change")).toContainText(c.change.short.replace("{amount}", "").trim());
+      await page.getByLabel(c.change.label).fill("20");
+
       await submit.click();
-      await expect(page.getByRole("status").getByText(fill(t.messages.recorded, { total }))).toBeVisible();
-      await expect(lines).toHaveCount(0);
-      await expect(finder).toBeFocused();
+      const recorded = page.getByRole("status").getByText(fill(t.messages.recorded, { total }));
+      await expect(recorded).toBeVisible();
+      await expect(page.getByTestId("change-due")).toHaveText(change);
+      const newSale = page.getByRole("button", { name: c.complete.newSale });
+      await expect(newSale).toBeFocused();
+      // The receipt opens WhatsApp with the sale written out.
+      const receipt = new URL((await page.getByRole("link", { name: c.complete.share }).getAttribute("href"))!).searchParams.get("text")!;
+      expect(receipt).toContain(appNav.sampleShopName);
+      expect(receipt).toContain(`${fill(t.item, { product: water.name, quantity: formatQuantity(lang, 2, pcs) })}: ${formatPrice(2 * water.unitPrice)}`);
+      expect(receipt).toContain(fill(c.complete.receiptTotal, { total }));
+
+      // Undo puts the sale back in the till as it was; recording it again works.
+      await page.getByRole("button", { name: c.complete.undo }).click();
+      await expect(page.getByTestId("toast")).toContainText(c.complete.undone);
+      await expect(lines).toHaveCount(2);
+      await expect(quantity(water.name)).toHaveValue("2");
+      await expect(page.getByLabel(c.change.label)).toHaveValue("20");
+      await submit.click();
+      await expect(recorded).toBeVisible();
+
+      // Scanning the next product starts the next sale by itself.
+      await expect(newSale).toBeFocused();
+      await page.keyboard.type(water.sku!);
+      await page.keyboard.press("Enter");
+      await expect(recorded).toHaveCount(0);
+      await expect(lines).toHaveCount(1);
+      await expect(quantity(water.name)).toHaveValue("1");
+      await expect(page.getByLabel(c.change.label)).toHaveValue("");
 
       // Back on the list (same visit), the sale is first.
-      await page.getByRole("link", { name: c.back }).click();
+      await page.getByRole("navigation", { name: dictionaries[lang].common.breadcrumb }).getByRole("link", { name: t.heading }).click();
       const first = page.locator("[data-testid=sale-table] tbody tr").first();
       await expect(first).toContainText(names.croissant);
       await expect(first).toContainText(names.water);
-      await expect(page.getByTestId("sale-count")).toContainText(plural(lang, sampleSales.length + 1, t.count));
+      await expect(page.getByTestId("sale-count")).toContainText(plural(lang, sampleSales.length + 2, t.count)); // the undone one stays, marked Cancelled
 
       // And the search on the New sale page shows two croissants fewer in stock.
       await page.getByRole("link", { name: t.record }).first().click();
       await page.getByRole("combobox", { name: c.finderLabel }).fill(croissant.name);
       const left = formatQuantity(lang, croissant.quantity - 2, pcs);
       await expect(page.getByRole("option").filter({ hasText: fill(c.inStock, { quantity: left }) })).toBeVisible();
+    });
+
+    test("best sellers add with one tap, and each shows how many are in the sale", async ({ page }) => {
+      const popular = bestSellers(sampleSales, productsFor(lang), BEST_SELLERS);
+      await page.goto(`/${lang}/sales/new`);
+      const buttons = page.getByRole("region", { name: t.checkout.bestSellers }).getByRole("button");
+      await expect(buttons).toHaveCount(popular.length);
+      for (const [i, product] of popular.entries()) await expect(buttons.nth(i)).toContainText(product.name);
+      await expect(page.getByRole("combobox", { name: t.checkout.finderLabel })).toBeFocused(); // the page has started
+      await buttons.first().click();
+      await buttons.first().click();
+      await expect(buttons.first()).toContainText("×2");
+      await expect(page.getByLabel(fill(t.checkout.quantityLabel, { product: popular[0].name }), { exact: true })).toHaveValue("2");
+      // A scanner's Enter must not press the button again: the cursor is back in the box.
+      await expect(page.getByRole("combobox", { name: t.checkout.finderLabel })).toBeFocused();
+    });
+
+    test("a sale in progress survives a reload, if you want it", async ({ page }) => {
+      const water = productsFor(lang).find((candidate) => candidate.id === "water")!;
+      const common = dictionaries[lang].common;
+      const lines = page.locator("[data-line]");
+      const draft = page.getByTestId("draft");
+      await page.goto(`/${lang}/sales/new?product=water`);
+      await expect(lines).toHaveCount(1);
+      await page.getByLabel(fill(t.checkout.quantityLabel, { product: water.name }), { exact: true }).fill("7");
+      await page.reload();
+      await expect(draft).toContainText(fill(t.checkout.draft, { products: plural(lang, 1, t.checkout.productCount) }));
+      await expect(lines).toHaveCount(0);
+      await draft.getByRole("button", { name: common.draft.continue }).click();
+      await expect(draft).toHaveCount(0);
+      await expect(page.getByLabel(fill(t.checkout.quantityLabel, { product: water.name }), { exact: true })).toHaveValue("7");
+      // Starting fresh forgets it for good.
+      await page.reload();
+      await draft.getByRole("button", { name: common.draft.discard }).click();
+      await expect(draft).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByRole("combobox", { name: t.checkout.finderLabel })).toBeFocused();
+      await expect(draft).toHaveCount(0);
     });
 
     test("cancel a sale: Enter in the reason doesn't cancel; the sale stays, marked Cancelled", async ({ page }) => {
@@ -414,4 +507,26 @@ test("scans made while the New sale page is still loading are added once it star
   await expect(box).toHaveValue("Bott");
   await expect(page.getByRole("option", { name: new RegExp(names.water) })).toBeVisible();
   expect(navigations).toEqual(["GET"]);
+});
+
+test("the till and a completed sale fit small phones in every language, with 44px tap targets", async ({ page }) => {
+  const pages = { en, ar, fr } as const;
+  for (const lang of ["en", "ar", "fr"] as const) {
+    const c = pages[lang].sales.checkout;
+    for (const width of [280, 320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/${lang}/sales/new?product=milk`);
+      await expect(page.locator("[data-line]")).toHaveCount(1);
+      await page.getByRole("region", { name: c.bestSellers }).getByRole("button").first().click();
+      await page.getByLabel(c.change.label).fill("100");
+      const problems = async () => {
+        const audit = await auditLayout(page, { minTarget: 44 });
+        return { ...audit, page: audit.pageOverflow.scrollWidth - audit.pageOverflow.clientWidth };
+      };
+      expect(await problems(), `${lang} ${width} till`).toMatchObject({ page: 0, leaking: [], overflowingText: [], smallTargets: [] });
+      await page.getByRole("button", { name: c.submit }).click();
+      await expect(page.getByTestId("change-due")).toBeVisible();
+      expect(await problems(), `${lang} ${width} done`).toMatchObject({ page: 0, leaking: [], overflowingText: [], smallTargets: [] });
+    }
+  }
 });

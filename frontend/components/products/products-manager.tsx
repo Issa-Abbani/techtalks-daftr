@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { CircleCheck, Package, PackagePlus, Plus, ScanBarcode, SearchX } from "lucide-react";
+import { CircleCheck, Package, PackagePlus, Plus, ScanBarcode, SearchX, TriangleAlert, X } from "lucide-react";
 
 import { BarcodeScanner, useCanScan } from "@/components/app/barcode-scanner";
 import { mainButtonClass } from "@/components/app/button-styles";
@@ -10,15 +10,24 @@ import { Card } from "@/components/app/card";
 import { ConfirmDeleteDialog } from "@/components/app/confirm-delete-dialog";
 import { EmptyState } from "@/components/app/empty-state";
 import { Pagination } from "@/components/app/pagination";
+import { SkeletonRows } from "@/components/app/skeleton";
+import { useSlowLoading } from "@/components/app/use-slow-loading";
+import { LoadFailed } from "@/components/app/load-failed";
 import { SampleTag } from "@/components/app/sample-tag";
 import { ChoiceField } from "@/components/app/choice-field";
 import { SelectionBar } from "@/components/app/selection-bar";
+import { dropFromAddress, pageFrom, useAddress } from "@/components/app/use-address";
+import { useAttentionCount } from "@/components/app/use-attention-count";
+import { usePageTurn } from "@/components/app/use-page-turn";
 import { TextField } from "@/components/auth/text-field";
-import { LabelPrintDialog } from "@/components/products/label-print-dialog";
+import { useToast } from "@/components/app/toaster";
+import { LabelPrintDialog, type ProductLabel } from "@/components/products/label-print-dialog";
+import { BulkCategoryDialog, BulkPriceDialog } from "@/components/products/product-bulk-dialogs";
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { ProductList, type ProductRow } from "@/components/products/product-list";
 import { Button } from "@/components/ui/button";
-import { fill, plural, type PluralForms } from "@/lib/format";
+import { asEan13 } from "@/lib/barcode";
+import { fill, formatPrice, formatQuantity, plural, type PluralForms } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
 import {
@@ -29,13 +38,25 @@ import {
   todayIso,
   type Category,
   type CategoryFilter,
+  repriced,
   type Product,
   type ProductDetails,
 } from "@/lib/products";
 import { USE_SAMPLE_DATA } from "@/lib/data-source";
 import { canSeeCosts, useMe } from "@/lib/me";
-import { EMPTY_PRODUCT_PAGE, PAGE_SIZE, pageOfProducts, productsApiFor, type ProductPage, type SampleShop } from "@/lib/products-api";
+import {
+  EMPTY_PRODUCT_PAGE,
+  PAGE_SIZE,
+  pageOfProducts,
+  productsApiFor,
+  type ProductPage,
+  type ProductPatch,
+  type SampleShop,
+} from "@/lib/products-api";
 import { stockPath } from "@/lib/routes";
+import { dayOf, daysBefore, productWeek, type Sale } from "@/lib/sales";
+import { roundQuantity } from "@/lib/stock";
+import { salesApiFor, shopNow } from "@/lib/sales-api";
 import { sampleAsOf } from "@/lib/sample-dashboard";
 
 type ProductsManagerProps = {
@@ -50,7 +71,23 @@ type ProductsManagerProps = {
   /** "Stock changes": the link to the Stock changes page. */
   stockLinkLabel: string;
   dataStatus: Dictionary["dataStatus"];
+  /** The sample shop's sales, for each row's tiny chart of its week. Real builds pass none and ask the backend. */
+  sales: Sale[];
+  /** "{n} days" in every plural form. */
+  dayForms: Dictionary["dashboard"]["days"];
+  common: Dictionary["common"];
+  /** "{n} products need attention" in every plural form. */
+  attentionForms: Dictionary["appNav"]["needAttention"];
 };
+
+/** A quiet button in the bar above the list, for the ticked products. */
+function BarAction({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <Button type="button" variant="ghost" onClick={onClick} className="h-11 rounded-[8px] px-3 text-sm font-semibold">
+      {children}
+    </Button>
+  );
+}
 
 /** How long typing has to pause before the search runs, so a real API isn't asked on every key. */
 const SEARCH_DELAY_MS = 250;
@@ -66,14 +103,29 @@ const noChanges = () => () => {};
  * that's an in-memory stand-in shared with the Categories page, so a reload goes back to the
  * sample products.
  */
-export function ProductsManager({ lang, seed, strings, statusWords, countForms, sampleLabel, stockLinkLabel, dataStatus }: ProductsManagerProps) {
+export function ProductsManager({
+  lang,
+  seed,
+  strings,
+  statusWords,
+  countForms,
+  sampleLabel,
+  stockLinkLabel,
+  dataStatus,
+  sales,
+  dayForms,
+  common,
+  attentionForms,
+}: ProductsManagerProps) {
   const [api] = useState(() => productsApiFor(seed, lang));
+  // The same sales the Sales page shows, so a sale recorded there counts here.
+  const [salesApi] = useState(() => salesApiFor({ sales, products: seed.products }, lang));
   const me = useMe(!USE_SAMPLE_DATA);
   // Only the owner sees and sets what products cost (the sample shop has no staff).
   const showCost = USE_SAMPLE_DATA || (me !== null && canSeeCosts(me));
-  // Today's date on this device, for expiry. The server renders the sample data's date, and the
+  // Today's date for expiry. The server renders the sample shop's date, and a real shop's
   // browser switches to its own right after loading.
-  const today = useSyncExternalStore(noChanges, () => todayIso(), () => todayIso(sampleAsOf));
+  const today = useSyncExternalStore(noChanges, () => todayIso(shopNow()), () => todayIso(sampleAsOf));
   const canScan = useCanScan();
   const [scanning, setScanning] = useState(false);
 
@@ -81,9 +133,12 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>(ALL_CATEGORIES);
+  // Only the products that need attention (the navbar's number links here with ?show=attention).
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const attentionCount = useAttentionCount(api);
   const [page, setPage] = useState(1);
   // The sample shop's first page is worked out right away, so the list shows with the page instead
-  // of after a request. With the backend, the list shows "Loading…" until the first answer.
+  // of after a request. With the backend, the list shows its skeleton until the first answer.
   const [data, setData] = useState<ProductPage>(() =>
     USE_SAMPLE_DATA ? pageOfProducts(seed.products, { page: 1, search: "", categoryId: ALL_CATEGORIES }, lang) : EMPTY_PRODUCT_PAGE
   );
@@ -104,17 +159,27 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product>();
 
-  // The delete confirmation: one product, or the ticked ones. `deleting` stays set while the modal
-  // animates closed, so its title doesn't blank.
+  // The question before deleting several ticked products (one goes straight away, with Undo).
+  // `deleting` stays set while the modal animates closed, so its title doesn't blank.
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState<Product[]>([]);
   // The ticked products, for the list they were ticked in: moving to another page, search or
   // category starts again with none, so nothing out of sight is deleted by surprise.
   const [selection, setSelection] = useState<{ view: string; ids: ReadonlySet<string> }>({ view: "", ids: new Set() });
 
-  // Printing barcode labels. `labelFor` stays set while the modal animates closed.
+  // Units sold each of the last 7 days, by product id, for the rows' tiny charts.
+  const [weekSold, setWeekSold] = useState<Record<string, number[]>>({});
+  // Changing the ticked products together: their category or their prices.
+  const [bulk, setBulk] = useState<"category" | "price">();
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkProducts, setBulkProducts] = useState<Product[]>([]);
+  const toast = useToast();
+  // After deleting a product, the row that takes its place gets focus (its button is gone).
+  const focusRowNext = useRef<number | null>(null);
+
+  // Printing barcode labels. `labelsFor` stays set while the modal animates closed.
   const [labelOpen, setLabelOpen] = useState(false);
-  const [labelFor, setLabelFor] = useState<{ product: Product; ean: string }>();
+  const [labelsFor, setLabelsFor] = useState<ProductLabel[]>([]);
 
   // "Butter croissant added." and similar, announced to screen readers and shown above the list.
   const [message, setMessage] = useState("");
@@ -125,11 +190,18 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   const focusMessageNext = useRef(false);
 
   // Fetch the page whenever what's asked for changes. A slow answer to an old request is ignored.
+  // What the list on screen is for, and what's asked for now: they differ while a request runs,
+  // and if that takes a while the list shows its skeleton (useSlowLoading).
+  const wantedKey = `${page}|${search}|${categoryFilter}|${attentionOnly}|${version}`;
+  const [shownKey, setShownKey] = useState(wantedKey);
+  const slow = useSlowLoading(wantedKey, shownKey);
+
   useEffect(() => {
     let stale = false;
-    api.listProducts({ page, search, categoryId: categoryFilter }).then((result) => {
+    api.listProducts({ page, search, categoryId: categoryFilter, attentionOn: attentionOnly ? today : undefined }).then((result) => {
       if (stale) return;
       setData(result);
+      setShownKey(wantedKey);
       setLoaded(true);
       setLoadFailed(false);
       if (result.page !== page) setPage(result.page); // e.g. the last page emptied after a delete
@@ -139,7 +211,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     return () => {
       stale = true;
     };
-  }, [api, page, search, categoryFilter, version]);
+  }, [api, page, search, categoryFilter, attentionOnly, today, version, wantedKey]);
 
   useEffect(() => {
     let stale = false;
@@ -172,45 +244,48 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     return () => clearTimeout(timer);
   }, [query, search]);
 
-  // A category in the address (?category=, from the Categories page's links) wins. It also covers
-  // coming back to this page: Next.js keeps the page as it was, so the list may still show the
-  // category from last time. (An effect event: it reads the filter as it is now.)
-  const followAddress = useEffectEvent(() => {
-    const fromAddress = new URLSearchParams(window.location.search).get("category");
-    if (fromAddress && fromAddress !== categoryFilter) {
-      setCategoryFilter(fromAddress);
-      setPage(1);
+  // The search, category and page live in the address too (useAddress). When the page opens or
+  // comes back with any of them there, they win: a Categories link shows just that category.
+  // ?new=1 (the search's "Add product") opens the form, once.
+  useAddress(
+    {
+      q: search,
+      category: categoryFilter === ALL_CATEGORIES ? "" : categoryFilter,
+      show: attentionOnly ? "attention" : "",
+      page: page > 1 ? String(page) : "",
+    },
+    (get, asked) => {
+      if (get("new")) {
+        openAdd();
+        dropFromAddress("new");
+        return;
+      }
+      if (!asked && !get("q") && !get("category") && !get("show") && !get("page")) return; // the list stays as it was left
+      setQuery(get("q") ?? "");
+      setSearch(get("q") ?? "");
+      setCategoryFilter(get("category") ?? ALL_CATEGORIES);
+      setAttentionOnly(get("show") === "attention");
+      setPage(pageFrom(get("page")));
     }
-  });
+  );
 
   // On a slow phone, someone can type a search while the page is still loading, before React
   // handles their typing. The browser keeps what they typed, but our state wouldn't know. So read
   // the box once when the page is ready, and also listen to it directly, which catches typing
   // React's own onChange can miss in the moments while it starts up.
   useEffect(() => {
-    // The address and the search box are outside React: bring both into the list's state.
-    const syncAddress = () => followAddress();
-    syncAddress();
     const searchBox = searchRef.current;
     if (!searchBox) return;
     const syncSearch = () => setQuery(searchBox.value);
-    syncSearch();
+    if (searchBox.value) syncSearch();
     searchBox.addEventListener("input", syncSearch);
     return () => searchBox.removeEventListener("input", syncSearch);
   }, []);
 
-  // Keep the address in step with the filter, so a reload or a shared link shows the same category.
-  useEffect(() => {
-    const address = new URL(window.location.href);
-    if (categoryFilter === ALL_CATEGORIES) address.searchParams.delete("category");
-    else address.searchParams.set("category", categoryFilter);
-    if (address.href !== window.location.href) window.history.replaceState(null, "", address);
-  }, [categoryFilter]);
-
   // Ticks belong to the list they were made in: a new page, search or filter clears them, so
   // coming back doesn't bring old ticks back. (Updating state while rendering is React's
   // "adjusting state when a prop changes" pattern: no render with stale ticks.)
-  const view = `${data.page}|${search}|${categoryFilter}`;
+  const view = `${data.page}|${search}|${categoryFilter}|${attentionOnly}`;
   if (selection.view !== view && selection.ids.size > 0) setSelection({ view, ids: new Set() });
   // Only products still on screen count.
   const selectedIds: ReadonlySet<string> = new Set(
@@ -227,6 +302,8 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   const rows: ProductRow[] = data.items.map((product) => ({ ...product, status: productStatus(product, today) }));
   const categoryNames = Object.fromEntries(categories.map((category) => [category.id, category.name]));
 
+  const turnTo = usePageTurn(data.page);
+
   function openAdd() {
     setEditing(undefined);
     setFormOpen(true);
@@ -237,13 +314,128 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     setFormOpen(true);
   }
 
+  // The rows' tiny charts: each visible product's last 7 days, from the same sales as the Sales page.
+  useEffect(() => {
+    if (data.items.length === 0) return;
+    let stale = false;
+    const asOf = shopNow();
+    salesApi.listSalesSince(daysBefore(dayOf(asOf), 6)).then(
+      (week) => {
+        if (stale) return;
+        setWeekSold(
+          Object.fromEntries(data.items.map(({ id }) => [id, productWeek(week, id, asOf).byDay.map((day) => day.units)]))
+        );
+      },
+      () => {} // the list works without its tiny charts
+    );
+    return () => {
+      stale = true;
+    };
+  }, [data.items, salesApi]);
+
+  // After a delete, focus the row that moved into its place, once the list has refreshed.
+  useEffect(() => {
+    if (focusRowNext.current === null) return;
+    const names = document.querySelectorAll<HTMLElement>("[data-product-name]");
+    const visible = [...names].filter((name) => name.offsetParent !== null);
+    visible[Math.min(focusRowNext.current, visible.length - 1)]?.closest("button")?.focus();
+    focusRowNext.current = null;
+  }, [data.items]);
+
+  /** A change that didn't reach the backend: say so, and show the list as it is there. */
+  function saveFailed() {
+    toast({ text: dataStatus.saveFailed, tone: "danger" });
+    setVersion((current) => current + 1);
+  }
+
+  /** − or + beside a product's stock: shows at once, saved as a stock correction. */
+  async function stepStock(product: ProductRow, delta: 1 | -1) {
+    setData((current) => ({
+      ...current,
+      items: current.items.map((item) => (item.id === product.id ? { ...item, quantity: roundQuantity(item.quantity + delta) } : item)),
+    }));
+    const result = await api.adjustStock({ productId: product.id, type: "adjustment", quantityDelta: delta, reason: null }).catch(() => null);
+    if (!result) saveFailed();
+    else toast(
+      result.ok
+        ? {
+            text: fill(strings.quick.changed, {
+              product: product.name,
+              quantity: formatQuantity(lang, result.product.quantity, strings.units[product.unit].amount),
+            }),
+          }
+        : { text: fill(strings.quick.failed, { product: product.name }), tone: "danger" }
+    );
+    setVersion((current) => current + 1);
+  }
+
+  async function savePrice(product: ProductRow, price: number) {
+    let changed: number;
+    try {
+      changed = await api.updateProducts([{ id: product.id, unitPrice: price }]);
+    } catch {
+      return saveFailed();
+    }
+    toast(
+      changed === 1
+        ? { text: fill(strings.inline.saved, { product: product.name, price: formatPrice(price) }) }
+        : { text: strings.bulk.failed, tone: "danger" }
+    );
+    setVersion((current) => current + 1);
+  }
+
+  /** Deletes one product straight away, with a few seconds to undo. */
+  async function deleteOne(product: Product, undo: (ids: string[]) => Promise<void>) {
+    focusRowNext.current = data.items.findIndex((item) => item.id === product.id);
+    await api.deleteProducts([product.id]);
+    setVersion((current) => current + 1);
+    toast({
+      text: fill(strings.messages.deleted, { product: product.name }),
+      action: {
+        label: common.undo,
+        onAction: async () => {
+          await undo([product.id]);
+          setVersion((current) => current + 1);
+          toast({ text: fill(strings.restored, { product: product.name }) });
+        },
+      },
+    });
+  }
+
+  function openBulk(kind: "category" | "price") {
+    setBulk(kind);
+    setBulkProducts(data.items.filter((product) => selectedIds.has(product.id)));
+    setBulkOpen(true);
+  }
+
+  async function changeSelected(changes: ProductPatch[], done: string) {
+    const changed = await api.updateProducts(changes).catch(() => null);
+    setBulkOpen(false);
+    if (changed === null) return saveFailed();
+    setSelection({ view: "", ids: new Set() });
+    setVersion((current) => current + 1);
+    toast(changed === changes.length ? { text: done } : { text: strings.bulk.failed, tone: "danger" });
+  }
+
+  function openLabels(products: Product[]) {
+    const labels = products.flatMap((product) => {
+      const ean = product.sku ? asEan13(product.sku) : null;
+      return ean ? [{ product, ean }] : [];
+    });
+    if (labels.length === 0) return toast({ text: strings.bulk.noLabels, tone: "danger" });
+    setLabelsFor(labels);
+    setLabelOpen(true);
+  }
+
   function openDelete(chosen: Product[]) {
+    // One product goes straight away when that can be undone; otherwise, and for several, ask first.
+    if (chosen.length === 1 && api.undoDelete) return void deleteOne(chosen[0], api.undoDelete.products);
     setDeleting(chosen);
     setDeleteOpen(true);
   }
 
   function openLabel(product: Product, ean: string) {
-    setLabelFor({ product, ean });
+    setLabelsFor([{ product, ean }]);
     setLabelOpen(true);
   }
 
@@ -253,7 +445,8 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
   }
 
   function goToPage(next: number) {
-    setPage(next);
+    // The list slides to the next page (or back) once it has loaded.
+    turnTo(next, setPage);
     // On a phone the Next button is far down; bring the top of the list back into view.
     const list = document.getElementById("products");
     if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: "start" });
@@ -273,15 +466,16 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
 
     // Show the page the product is now on. A new product that the search or filter would hide
     // clears them, so it's on screen; an edited one that no longer matches simply leaves the list.
-    let filters = { search: query, categoryId: categoryFilter };
+    let filters = { search: query, categoryId: categoryFilter, attentionOn: attentionOnly ? today : undefined };
     let productPage = await api.pageOf(product.id, filters);
     if (productPage === null && !editing) {
-      filters = { search: "", categoryId: ALL_CATEGORIES };
+      filters = { search: "", categoryId: ALL_CATEGORIES, attentionOn: undefined };
       productPage = await api.pageOf(product.id, filters);
     }
     setQuery(filters.search);
     setSearch(filters.search);
     setCategoryFilter(filters.categoryId);
+    setAttentionOnly(filters.attentionOn !== undefined);
     if (productPage !== null) setPage(productPage);
     setVersion((current) => current + 1);
 
@@ -328,6 +522,11 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     setPage(1);
   }
 
+  function showAttention(only: boolean) {
+    setAttentionOnly(only);
+    setPage(1);
+  }
+
   function clearSearch() {
     setQuery("");
     setSearch("");
@@ -335,7 +534,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
     searchRef.current?.focus();
   }
 
-  const isFiltered = search.trim() !== "" || categoryFilter !== ALL_CATEGORIES;
+  const isFiltered = search.trim() !== "" || categoryFilter !== ALL_CATEGORIES || attentionOnly;
   const first = (data.page - 1) * PAGE_SIZE + 1;
   const countText =
     data.total === 0
@@ -407,6 +606,22 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
           />
         </div>
 
+        {/* Turns the list into just the products that need attention, and back. */}
+        {attentionCount || attentionOnly ? (
+          <button
+            type="button"
+            aria-pressed={attentionOnly}
+            onClick={() => showAttention(!attentionOnly)}
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-full border border-border-strong px-4 text-start text-sm font-semibold text-ink hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary"
+          >
+            <TriangleAlert className="size-4 shrink-0" aria-hidden />
+            {plural(lang, attentionCount ?? 0, attentionForms)}
+            {attentionOnly ? <X className="size-4 shrink-0" aria-hidden /> : null}
+          </button>
+        ) : attentionCount === null ? (
+          <div className="h-11" /> // its room while counting, so the list below doesn't move
+        ) : null}
+
         {/* Which products are showing: "11–20 of 35 products". Polite live region: screen readers
             hear it after typing pauses or the page changes. */}
         <p aria-live="polite" className="text-sm text-muted-foreground tabular-nums" data-testid="product-count">
@@ -437,47 +652,43 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         </div>
 
         {loadFailed ? (
-          <div className="flex flex-col items-start gap-4">
-            <p role="alert" className="text-base text-danger">
-              {dataStatus.loadFailed}
-            </p>
-            <Button type="button" variant="outline" onClick={() => setVersion((current) => current + 1)} className={mainButtonClass}>
-              {dataStatus.retry}
-            </Button>
-          </div>
-        ) : !loaded || !categoriesLoaded ? (
-          <p className="text-base text-muted-foreground">{dataStatus.loading}</p>
+          <LoadFailed strings={dataStatus} onRetry={() => setVersion((current) => current + 1)} />
+        ) : slow || !loaded || !categoriesLoaded ? (
+          <SkeletonRows count={PAGE_SIZE} label={strings.loading} />
         ) : data.total === 0 && !isFiltered ? (
-          <div className="flex flex-col items-start gap-4">
-            <EmptyState Icon={Package} title={strings.empty.title} line={strings.empty.line} />
+          <EmptyState Icon={Package} title={strings.empty.title} line={strings.empty.line} example>
             <Button type="button" variant="outline" onClick={openAdd} className={mainButtonClass}>
               {strings.add}
             </Button>
-          </div>
+          </EmptyState>
         ) : data.total === 0 && search.trim() ? (
-          <div className="flex flex-col items-start gap-4">
-            <EmptyState
-              Icon={SearchX}
-              title={fill(strings.noMatch.title, { query: search.trim() })}
-              line={strings.noMatch.line}
-            />
+          <EmptyState
+            Icon={SearchX}
+            title={fill(strings.noMatch.title, { query: search.trim() })}
+            line={strings.noMatch.line}
+          >
             <Button type="button" variant="outline" onClick={clearSearch} className={mainButtonClass}>
               {strings.noMatch.button}
             </Button>
-          </div>
+          </EmptyState>
+        ) : data.total === 0 && attentionOnly ? (
+          <EmptyState Icon={CircleCheck} title={strings.allGood.title} line={strings.allGood.line}>
+            <Button type="button" variant="outline" onClick={() => showAttention(false)} className={mainButtonClass}>
+              {strings.allGood.button}
+            </Button>
+          </EmptyState>
         ) : data.total === 0 ? (
-          <div className="flex flex-col items-start gap-4">
-            <EmptyState
-              Icon={SearchX}
-              title={fill(strings.noneInCategory.title, {
-                category: categoryFilter === NO_CATEGORY ? strings.noCategory : (categoryNames[categoryFilter] ?? ""),
-              })}
-              line={strings.noneInCategory.line}
-            />
+          <EmptyState
+            Icon={SearchX}
+            title={fill(strings.noneInCategory.title, {
+              category: categoryFilter === NO_CATEGORY ? strings.noCategory : (categoryNames[categoryFilter] ?? ""),
+            })}
+            line={strings.noneInCategory.line}
+          >
             <Button type="button" variant="outline" onClick={() => changeCategory(ALL_CATEGORIES)} className={mainButtonClass}>
               {strings.noneInCategory.button}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
             <SelectionBar
@@ -488,27 +699,44 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
               }
               onClear={() => setSelection({ view, ids: new Set() })}
               onDelete={() => openDelete(data.items.filter((product) => selectedIds.has(product.id)))}
+              actions={
+                <>
+                  <BarAction onClick={() => openBulk("category")}>{strings.bulk.category}</BarAction>
+                  <BarAction onClick={() => openBulk("price")}>{strings.bulk.price}</BarAction>
+                  <BarAction onClick={() => openLabels(data.items.filter((product) => selectedIds.has(product.id)))}>
+                    {strings.bulk.labels}
+                  </BarAction>
+                </>
+              }
               strings={strings}
             />
-            <ProductList
-              lang={lang}
-              rows={rows}
-              strings={strings}
-              statusWords={statusWords}
-              categoryNames={categoryNames}
-              onEdit={openEdit}
-              onDelete={(product) => openDelete([product])}
-              onPrintLabel={openLabel}
-              selected={selectedIds}
-              onToggle={toggleProduct}
-            />
+            <div className="page-list">
+              <ProductList
+                lang={lang}
+                rows={rows}
+                strings={strings}
+                statusWords={statusWords}
+                categoryNames={categoryNames}
+                onEdit={openEdit}
+                today={today}
+                dayForms={dayForms}
+                weekSold={weekSold}
+                onStep={stepStock}
+                onPriceSave={savePrice}
+                onDelete={(product) => openDelete([product])}
+                onPrintLabel={openLabel}
+                selected={selectedIds}
+                onToggle={toggleProduct}
+              />
+            </div>
             <Pagination page={data.page} pageCount={data.pageCount} onPageChange={goToPage} labels={strings.pagination} />
           </>
         )}
       </Card>
 
       <ProductFormDialog
-        open={formOpen}
+        // Once the categories are there to choose from: a link can open it with the page.
+        open={formOpen && categoriesLoaded}
         onOpenChange={setFormOpen}
         product={editing}
         categories={categories}
@@ -517,7 +745,36 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         onNewBarcode={() => api.newBarcode()}
         showCost={showCost}
         saveFailedText={dataStatus.saveFailed}
+        onSuggestPrice={api.suggestPrice}
+        draftStrings={common.draft}
         onCloseAutoFocus={handleModalClosed}
+      />
+      <BulkCategoryDialog
+        open={bulkOpen && bulk === "category"}
+        onOpenChange={setBulkOpen}
+        products={bulkProducts}
+        productsText={plural(lang, bulkProducts.length, countForms)}
+        categories={categories}
+        strings={strings}
+        onMove={(category) =>
+          changeSelected(
+            bulkProducts.map((product) => ({ id: product.id, categoryId: category.id })),
+            fill(strings.bulk.moved, { products: plural(lang, bulkProducts.length, countForms), category: category.name })
+          )
+        }
+      />
+      <BulkPriceDialog
+        open={bulkOpen && bulk === "price"}
+        onOpenChange={setBulkOpen}
+        products={bulkProducts}
+        productsText={plural(lang, bulkProducts.length, countForms)}
+        strings={strings}
+        onReprice={(percent) =>
+          changeSelected(
+            bulkProducts.map((product) => ({ id: product.id, unitPrice: repriced(product.unitPrice, percent) })),
+            fill(strings.bulk.repriced, { products: plural(lang, bulkProducts.length, countForms), percent })
+          )
+        }
       />
       <ConfirmDeleteDialog
         open={deleteOpen}
@@ -534,7 +791,7 @@ export function ProductsManager({ lang, seed, strings, statusWords, countForms, 
         onConfirm={confirmDelete}
         onCloseAutoFocus={handleModalClosed}
       />
-      <LabelPrintDialog open={labelOpen} onOpenChange={setLabelOpen} label={labelFor} strings={strings} />
+      <LabelPrintDialog open={labelOpen} onOpenChange={setLabelOpen} labels={labelsFor} strings={strings} />
       <BarcodeScanner
         open={scanning}
         onOpenChange={setScanning}
