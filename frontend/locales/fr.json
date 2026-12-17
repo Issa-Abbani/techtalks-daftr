@@ -1422,6 +1422,36 @@
     "checkAgain": "Vérifier à nouveau"
   },
   "admin": {
+    "create": {
+      "button": "Nouvelle entreprise",
+      "title": "Nouvelle entreprise",
+      "line": "Le propriétaire peut se connecter tout de suite : ni e-mail de confirmation, ni demande.",
+      "nameLabel": "Nom de l'entreprise",
+      "emailLabel": "E-mail du propriétaire",
+      "passwordLabel": "Mot de passe",
+      "passwordHint": "Créé pour vous. Vous pouvez saisir le vôtre.",
+      "newPassword": "Créer un autre mot de passe",
+      "currencyLabel": "Devise",
+      "currencies": {
+        "USD": "Dollar américain (USD)",
+        "LBP": "Livre libanaise (LBP)"
+      },
+      "cancel": "Annuler",
+      "submit": "Créer",
+      "doneTitle": "{business} est prête",
+      "doneLine": "Envoyez ces informations au propriétaire. Le mot de passe ne sera plus affiché.",
+      "copy": "Copier",
+      "copied": "Copié.",
+      "copyFailed": "Impossible de copier. Sélectionnez les informations ci-dessus pour les copier.",
+      "done": "Terminé",
+      "errors": {
+        "name": "Saisissez le nom de l'entreprise.",
+        "email": "Vérifiez l'e-mail. Il doit ressembler à name@example.com.",
+        "emailTaken": "Un compte existe déjà avec cet e-mail.",
+        "password": "Utilisez 10 à 72 caractères avec une majuscule, une minuscule, un chiffre et un symbole, sans espace ni le nom de l'e-mail.",
+        "failed": "L'entreprise n'a pas été créée. Vérifiez votre connexion et réessayez."
+      }
+    },
     "metaTitle": "Tableau de bord général | Daftr",
     "heading": "Tableau de bord général",
     "subheading": "Les commerces qui ont demandé à utiliser Daftr.",

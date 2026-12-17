@@ -1405,6 +1405,36 @@
     "checkAgain": "Check again"
   },
   "admin": {
+    "create": {
+      "button": "New business",
+      "title": "New business",
+      "line": "The owner can log in straight away: no confirmation email, no application.",
+      "nameLabel": "Business name",
+      "emailLabel": "Owner's email",
+      "passwordLabel": "Password",
+      "passwordHint": "Made for you. You can type your own.",
+      "newPassword": "Make another password",
+      "currencyLabel": "Currency",
+      "currencies": {
+        "USD": "US dollar (USD)",
+        "LBP": "Lebanese pound (LBP)"
+      },
+      "cancel": "Cancel",
+      "submit": "Create",
+      "doneTitle": "{business} is ready",
+      "doneLine": "Send the owner these details. The password won't be shown again.",
+      "copy": "Copy details",
+      "copied": "Copied.",
+      "copyFailed": "Couldn't copy. Select the details above to copy them.",
+      "done": "Done",
+      "errors": {
+        "name": "Enter the business name.",
+        "email": "Check the email. It should look like name@example.com.",
+        "emailTaken": "An account with this email already exists.",
+        "password": "Use 10 to 72 characters with a capital letter, a lowercase letter, a number and a symbol. No spaces, and not the email name.",
+        "failed": "The business wasn't created. Check your connection and try again."
+      }
+    },
     "metaTitle": "God dashboard | Daftr",
     "heading": "God dashboard",
     "subheading": "Businesses that applied to use Daftr.",

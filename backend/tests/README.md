@@ -9,7 +9,7 @@ End-to-end tests for the backend, run against the real Supabase project.
 | [`sales.e2e.ts`](sales.e2e.ts) | Sales: record, list, search, edit, cancel, permissions: 43 checks |
 | [`subscriptions.e2e.ts`](subscriptions.e2e.ts) | Plans and manual payments: record, pay early, void, expiry back to Starter, the owner's payment list |
 | [`assistant.e2e.ts`](assistant.e2e.ts) | The AI assistant with a **scripted fake model** (no Anthropic calls, nothing billed): availability, tools per role, refused tools, proposals and Confirm, limits, the log |
-| [`admin.e2e.ts`](admin.e2e.ts) | Business approval and the God dashboard: applying, decline, re-apply, approve, plan, suspend, un-suspend |
+| [`admin.e2e.ts`](admin.e2e.ts) | Business approval and the God dashboard: applying, decline, re-apply, approve, plan, suspend, un-suspend, creating a business |
 | [`harness.ts`](harness.ts) | Shared by the suites: the step runner, HTTP helpers, test users, cleanup |
 | [`tsconfig.json`](tsconfig.json) | Lets `tsc` type-check the tests with the code they import, without putting tests in `dist/` |
 
@@ -460,6 +460,7 @@ All helpers come from `harness.ts`. If a step creates a business some other way,
 | Staff of the business | See the status, not the application; can't send one |
 | Suspend with a reason | Owner and staff are refused and see why |
 | Un-suspend | Approved again, reason cleared, data intact |
+| `POST /api/admin/businesses` | A business, approved, with its owner; the owner logs in without confirming the email. Bad fields 400 `validation_error`; an email that has an account 409 `already_exists` |
 
 ## What is tested: subscriptions suite (`subscriptions.e2e.ts`)
 

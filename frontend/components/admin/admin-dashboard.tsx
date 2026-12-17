@@ -7,9 +7,11 @@ import {
   LoaderCircle,
   MessageCircle,
   Phone,
+  Plus,
   Search,
 } from "lucide-react";
 
+import { NewBusinessDialog } from "@/components/admin/new-business-dialog";
 import { ChoiceField } from "@/components/app/choice-field";
 import { Modal } from "@/components/app/modal";
 import { Pagination } from "@/components/app/pagination";
@@ -18,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import {
   changePlan,
   changeStatus,
+  createBusiness,
   getBusiness,
   isPlatformAdmin,
   listBusinesses,
@@ -26,6 +29,7 @@ import {
   recordPayment,
   sampleChangePlan,
   sampleChangeStatus,
+  sampleCreateBusiness,
   sampleGetBusiness,
   sampleListBusinesses,
   sampleListExpiring,
@@ -56,6 +60,7 @@ const data = USE_SAMPLE_DATA
   ? {
       list: sampleListBusinesses,
       get: sampleGetBusiness,
+      create: sampleCreateBusiness,
       act: sampleChangeStatus,
       plan: sampleChangePlan,
       pay: sampleRecordPayment,
@@ -67,6 +72,7 @@ const data = USE_SAMPLE_DATA
   : {
       list: listBusinesses,
       get: getBusiness,
+      create: createBusiness,
       act: changeStatus,
       plan: changePlan,
       pay: recordPayment,
@@ -229,6 +235,7 @@ function BusinessList({
   onOpen: (id: string) => void;
 }) {
   const s = labels.admin;
+  const [creating, setCreating] = useState(false);
   const [tab, setTab] = useState<Tab>("pending");
   const status: BusinessStatus = tab === "renewals" ? "pending" : tab;
   const [renewals, setRenewals] = useState<AdminBusiness[] | null>(null);
@@ -281,12 +288,31 @@ function BusinessList({
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">
-          {s.heading}
-        </h1>
-        <p className="text-base text-muted-foreground">{s.subheading}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">
+            {s.heading}
+          </h1>
+          <p className="text-base text-muted-foreground">{s.subheading}</p>
+        </div>
+        <Button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="h-11 rounded-[8px] px-5 font-semibold"
+        >
+          <Plus className="size-5" aria-hidden />
+          {s.create.button}
+        </Button>
       </div>
+      <NewBusinessDialog
+        lang={lang}
+        open={creating}
+        strings={s.create}
+        closeLabel={labels.close}
+        create={data.create}
+        onClose={() => setCreating(false)}
+        onCreated={onOpen}
+      />
 
       <div
         role="tablist"
