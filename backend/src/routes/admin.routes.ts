@@ -5,6 +5,7 @@ import {
   getBusinessById,
   getBusinesses,
   getExpiring,
+  postBusiness,
   setAssistant,
   setPlan,
   statusAction,
@@ -18,6 +19,7 @@ export const adminRoutes = Router();
 adminRoutes.use(requireAuth, requirePlatformAdmin);
 adminRoutes.get("/me", getAdminMe);
 adminRoutes.get("/businesses", getBusinesses);
+adminRoutes.post("/businesses", postBusiness);
 adminRoutes.get("/businesses/:businessId", getBusinessById);
 adminRoutes.post("/businesses/:businessId/approve", statusAction("approve"));
 adminRoutes.post("/businesses/:businessId/decline", statusAction("decline"));

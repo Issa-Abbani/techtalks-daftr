@@ -18,10 +18,13 @@ import {
   equal,
   expectStatus,
   login,
+  PASSWORD,
   RUN_ID,
   runSuite,
   section,
   step,
+  trackOrg,
+  trackUser,
 } from "./harness.js";
 
 process.env.ADMIN_OPEN_FOR_TESTING = "false";
@@ -114,6 +117,7 @@ async function run() {
     const calls: [string, string, unknown?][] = [
       ["GET", "/api/admin/me"],
       ["GET", "/api/admin/businesses"],
+      ["POST", "/api/admin/businesses", { name: "X", ownerEmail: email("sneaky"), password: PASSWORD }],
       ["GET", `/api/admin/businesses/${id}`],
       ["POST", `/api/admin/businesses/${id}/approve`],
       ["POST", `/api/admin/businesses/${id}/decline`],
@@ -263,6 +267,42 @@ async function run() {
     const members = await api("GET", "/api/members", { token: owner.token });
     expectStatus(members, 200);
     equal(members.body.length, 2, "members kept");
+  });
+
+  // -------------------------------------------------------------------------
+  section("Creating a business from the God dashboard");
+
+  const newEmail = email("made-by-admin");
+  const create = (body: Record<string, unknown>) => api("POST", "/api/admin/businesses", { token: adminToken, body });
+
+  await step("a bad form is 400 validation_error, listing every field", async () => {
+    const res = await create({ name: " ", ownerEmail: "nope", password: PASSWORD });
+    expectStatus(res, 400, "validation_error");
+    equal(res.body.details.map((d: { field: string }) => d.field).sort(), ["name", "ownerEmail"], "fields");
+    const weak = await create({ name: "X", ownerEmail: newEmail, password: "short" });
+    expectStatus(weak, 400, "validation_error");
+    check(weak.body.details.every((d: { field: string }) => d.field === "password"), "password problems");
+  });
+
+  await step("creates the business approved, with its owner", async () => {
+    const res = await create({ name: `E2E Made by admin ${RUN_ID}`, ownerEmail: newEmail.toUpperCase(), password: PASSWORD, currency: "LBP" });
+    expectStatus(res, 201);
+    trackOrg(res.body.id);
+    const { data } = await admin.from("profiles").select("id").eq("org_id", res.body.id).single();
+    trackUser(data!.id);
+    equal([res.body.status, res.body.ownerEmail, res.body.memberCount, res.body.application], ["approved", newEmail, 1, null], "business");
+  });
+
+  await step("the owner logs in without confirming the email, and can use the app", async () => {
+    const token = await login(newEmail);
+    const me = await api("GET", "/api/organizations/me", { token });
+    expectStatus(me, 200);
+    equal([me.body.organization.status, me.body.organization.currency, me.body.profile.role], ["approved", "LBP", "owner"], "me");
+    expectStatus(await api("GET", "/api/inventory", { token }), 200);
+  });
+
+  await step("an email that already has an account is 409 already_exists", async () => {
+    expectStatus(await create({ name: "Twin", ownerEmail: newEmail, password: PASSWORD }), 409, "already_exists");
   });
 }
 

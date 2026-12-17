@@ -6,6 +6,7 @@
  * - Apply: each field's check, then sending moves to "being reviewed".
  * - God dashboard: tabs with counts, search, a business's details with Call and WhatsApp,
  *   approving, declining with a reason (asked in a modal), suspending and un-suspending.
+ * - New business: each field's check, an email already used, then the login details and the business.
  * - Phones: both pages fit, with 44px tap targets. Every language is covered.
  */
 
@@ -14,6 +15,7 @@ import { expect, test } from "@playwright/test";
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
 import fr from "../../locales/fr.json" with { type: "json" };
+import { failedPasswordRules } from "../../components/auth/validation";
 import { fill } from "../../lib/format";
 import { auditLayout, choose } from "./helpers";
 
@@ -121,6 +123,56 @@ for (const lang of languages) {
       await expect(page.getByText(fill(a.suspendedReason, { reason: "Unpaid" }))).toBeVisible();
 
       await page.getByRole("button", { name: g.unsuspend, exact: true }).click();
+      await expect(page.getByText(`${g.status}: ${g.tabs.approved}`)).toBeVisible();
+    });
+
+    test("creates a business that's ready to use, and shows the login details once", async ({ page, context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      const c = g.create;
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto(`/${lang}/admin`);
+      await page.getByRole("button", { name: c.button }).click();
+      const modal = page.getByRole("dialog");
+      const field = (label: string) => modal.getByLabel(label, { exact: true });
+
+      // A strong password is ready; the refresh button makes another.
+      const first = await field(c.passwordLabel).inputValue();
+      expect(failedPasswordRules(first, "lina@shop.com")).toEqual([]);
+      await modal.getByRole("button", { name: c.newPassword }).click();
+      const password = await field(c.passwordLabel).inputValue();
+      expect(password).not.toBe(first);
+
+      await modal.getByRole("button", { name: c.submit, exact: true }).click();
+      await expect(modal.getByText(c.errors.name)).toBeVisible();
+      await expect(modal.getByText(c.errors.email)).toBeVisible();
+      await expect(field(c.nameLabel)).toBeFocused();
+
+      await field(c.nameLabel).fill("Lina Flowers");
+      await field(c.emailLabel).fill("lina@shop.com");
+      await field(c.passwordLabel).fill("short");
+      await modal.getByRole("button", { name: c.submit, exact: true }).click();
+      await expect(modal.getByText(c.errors.password)).toBeVisible();
+      await field(c.passwordLabel).fill(password);
+
+      await field(c.emailLabel).fill("buzzy.beans@example.com");
+      await modal.getByRole("button", { name: c.submit, exact: true }).click();
+      await expect(modal.getByText(c.errors.emailTaken)).toBeVisible();
+
+      await field(c.emailLabel).fill("lina@shop.com");
+      const audit = await auditLayout(page, { minTarget: 44, scope: "[role=dialog]" });
+      expect(audit.overflowingText).toEqual([]);
+      expect(audit.smallTargets).toEqual([]);
+      await modal.getByRole("button", { name: c.submit, exact: true }).click();
+
+      await expect(modal.getByText(fill(c.doneTitle, { business: "Lina Flowers" }))).toBeVisible();
+      await expect(modal).toContainText(password);
+      await modal.getByRole("button", { name: c.copy }).click();
+      await expect(modal.getByText(c.copied)).toBeVisible();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      for (const part of [`/${lang}/login`, "lina@shop.com", password]) expect(copied).toContain(part);
+
+      await modal.getByRole("button", { name: c.done, exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Lina Flowers" })).toBeVisible();
       await expect(page.getByText(`${g.status}: ${g.tabs.approved}`)).toBeVisible();
     });
 

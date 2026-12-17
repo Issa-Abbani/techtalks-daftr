@@ -1,11 +1,13 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { adminOpenForTesting } from "../middleware/admin.middleware.js";
-import { idParams, parse, uuidSchema } from "../lib/validate.js";
+import { passwordProblems } from "../lib/password.js";
+import { emailSchema, idParams, parse, uuidSchema } from "../lib/validate.js";
 import {
   BUSINESS_STATUSES,
   changePlan,
   changeStatus,
+  createBusiness,
   CURRENCIES,
   getBusiness,
   listBusinesses,
@@ -32,6 +34,18 @@ const reasonBody = z
   .default({});
 
 const planBody = z.object({ plan: z.enum(PLANS, { error: "Plan must be starter, business or plus." }) });
+
+const newBusinessBody = z
+  .object({
+    name: z.string({ error: "Enter the business name." }).trim().min(1, { error: "Enter the business name." }).max(120, { error: "Use 120 characters or fewer." }),
+    ownerEmail: emailSchema,
+    password: z.string({ error: "Enter a password." }),
+    currency: z.enum(CURRENCIES, { error: "Currency must be USD or LBP." }).default("USD"),
+  })
+  // The same password rules as signing up.
+  .superRefine((b, ctx) => {
+    for (const message of passwordProblems(b.password, b.ownerEmail)) ctx.addIssue({ code: "custom", message, path: ["password"] });
+  });
 
 const businessParams = idParams("businessId");
 const paymentParams = z.object({ businessId: uuidSchema, paymentId: uuidSchema });
@@ -67,6 +81,12 @@ export function getAdminMe(_req: Request, res: Response) {
 export async function getBusinesses(req: Request, res: Response) {
   const { status, search, page } = parse(listQuery, req.query);
   res.json(await listBusinesses(status, search, page));
+}
+
+// POST /api/admin/businesses  { name, ownerEmail, password, currency? }
+// A business and its owner's login, confirmed and approved: the owner can log in straight away.
+export async function postBusiness(req: Request, res: Response) {
+  res.status(201).json(await createBusiness(parse(newBusinessBody, req.body)));
 }
 
 // GET /api/admin/businesses/:businessId

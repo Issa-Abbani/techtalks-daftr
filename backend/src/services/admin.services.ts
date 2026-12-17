@@ -38,6 +38,48 @@ export async function getBusiness(orgId: string) {
   return { ...(data as Record<string, unknown>), assistantEnabled: org?.assistant_enabled ?? true };
 }
 
+export type NewBusiness = { name: string; ownerEmail: string; password: string; currency: (typeof CURRENCIES)[number] };
+
+/**
+ * Creates a business with its owner's login, ready to use: the email counts as confirmed (no email
+ * is sent) and the business is approved without an application. The sign-up trigger creates the
+ * business, as for any new owner. If a later step fails, everything is removed again.
+ */
+export async function createBusiness({ name, ownerEmail, password, currency }: NewBusiness) {
+  const { data, error } = await supabase.auth.admin.createUser({
+    email: ownerEmail,
+    password,
+    email_confirm: true,
+    user_metadata: { organization_name: name, currency },
+  });
+  if (error) {
+    if (error.code === "email_exists" || error.code === "user_already_exists") {
+      throw new HttpError(409, "An account with this email already exists.", "already_exists");
+    }
+    if (error.code === "weak_password") throw new HttpError(400, error.message, "weak_password");
+    console.error("createBusiness failed:", error.code, error.message);
+    throw new HttpError(500, "Could not create the business. Please try again.", "create_failed");
+  }
+
+  let orgId: string | null = null;
+  try {
+    const { data: profile, error: profileError } = await supabase.from("profiles").select("org_id").eq("id", data.user.id).single();
+    if (profileError) throw fromPostgrestError(profileError);
+    orgId = profile.org_id as string;
+    const { error: approveError } = await supabase.from("organization").update({ status: "approved" }).eq("id", orgId);
+    if (approveError) throw fromPostgrestError(approveError);
+    return await getBusiness(orgId);
+  } catch (failure) {
+    if (orgId) {
+      const { error: orgError } = await supabase.from("organization").delete().eq("id", orgId);
+      if (orgError) console.error(`createBusiness: couldn't remove business ${orgId}:`, orgError.message);
+    }
+    const { error: userError } = await supabase.auth.admin.deleteUser(data.user.id);
+    if (userError) console.error(`createBusiness: couldn't remove login ${data.user.id}:`, userError.message);
+    throw failure;
+  }
+}
+
 /** Turns the AI assistant on or off for one business (on top of the global ASSISTANT_ENABLED switch). */
 export async function setAssistantEnabled(orgId: string, enabled: boolean) {
   const { data, error } = await supabase

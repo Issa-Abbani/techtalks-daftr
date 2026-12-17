@@ -128,6 +128,8 @@ const createdOrgIds = new Set<string>();
 
 /** Marks a business for deletion at the end of the run. */
 export const trackOrg = (orgId: string) => createdOrgIds.add(orgId);
+/** Marks a login the test made through the API for deletion at the end of the run. */
+export const trackUser = (userId: string) => createdUserIds.add(userId);
 /** Tells cleanup a user was already deleted by the test. */
 export const forgetUser = (userId: string) => createdUserIds.delete(userId);
 
@@ -145,10 +147,11 @@ export async function createUser(userEmail: string, metadata: SignUpMetadata, op
   return id;
 }
 
-/** Approves the business this user owns, with the admin key (test setup only). */
+/** Approves the business this user owns, with the admin key (test setup only), and marks it for deletion. */
 export async function approveBusinessOf(userId: string) {
   const { data: profile, error } = await admin.from("profiles").select("org_id").eq("id", userId).single();
   if (error) throw new Error(`finding the business of ${userId} failed: ${error.message}`);
+  trackOrg(profile.org_id);
   const { error: updateError } = await admin.from("organization").update({ status: "approved" }).eq("id", profile.org_id);
   if (updateError) throw new Error(`approving ${profile.org_id} failed: ${updateError.message}`);
 }

@@ -9,6 +9,7 @@ import { todayIso, type PaymentMethod } from "@/lib/billing";
  *   isPlatformAdmin   GET   /api/admin/me
  *   listBusinesses    GET   /api/admin/businesses?status&search&page
  *   getBusiness       GET   /api/admin/businesses/:id
+ *   createBusiness    POST  /api/admin/businesses
  *   changeStatus      POST  /api/admin/businesses/:id/{approve|decline|suspend|unsuspend}
  *   changePlan        PATCH /api/admin/businesses/:id/plan
  *   recordPayment     POST  /api/admin/businesses/:id/payments
@@ -63,6 +64,9 @@ export type PaymentInput = {
   paidOn: string;
 };
 
+/** A business to create with its owner's login, ready to use: no confirmation email, no application. */
+export type NewBusiness = { name: string; ownerEmail: string; password: string; currency: "USD" | "LBP" };
+
 export type BusinessPage = {
   items: AdminBusiness[];
   total: number;
@@ -96,6 +100,10 @@ export function getBusiness(id: string) {
   return api<AdminBusinessDetail>(
     `/api/admin/businesses/${encodeURIComponent(id)}`,
   );
+}
+
+export function createBusiness(input: NewBusiness) {
+  return api<AdminBusinessDetail>("/api/admin/businesses", { method: "POST", body: input });
 }
 
 export function changeStatus(
@@ -261,6 +269,33 @@ export function sampleGetBusiness(id: string): Promise<AdminBusinessDetail> {
   return found
     ? Promise.resolve(structuredClone(found))
     : Promise.reject(new ApiError(404, "Not found.", "business_not_found"));
+}
+
+export function sampleCreateBusiness({ name, ownerEmail }: NewBusiness): Promise<AdminBusinessDetail> {
+  if (sampleBusinesses.some((b) => b.ownerEmail === ownerEmail)) {
+    return Promise.reject(new ApiError(409, "An account with this email already exists.", "already_exists"));
+  }
+  const now = new Date().toISOString();
+  const created: AdminBusinessDetail = {
+    id: `sample-business-${sampleBusinesses.length + 1}`,
+    name,
+    plan: "starter",
+    paidPlan: "starter",
+    paidUntil: null,
+    status: "approved",
+    createdAt: now,
+    suspendedReason: null,
+    suspendedAt: null,
+    ownerEmail,
+    application: null,
+    memberCount: 1,
+    ownerSignedUpAt: now,
+    applications: [],
+    payments: [],
+    assistantEnabled: true,
+  };
+  sampleBusinesses = [created, ...sampleBusinesses];
+  return sampleGetBusiness(created.id);
 }
 
 export function sampleChangeStatus(
