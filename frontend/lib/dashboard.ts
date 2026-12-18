@@ -1,8 +1,9 @@
+import { expiresAtOf, type Product } from "@/lib/products";
 import { stockStatus, type StockLevel, type StockStatus } from "@/lib/stock-status";
 
 /*
  * Turns a shop's products into the numbers the dashboard shows. Pure maths with no
- * formatting, so it works the same with sample data now and real data from the backend later.
+ * formatting, so it works the same with the sample shop and the real one from the backend.
  */
 
 export type ProductFigures<Id extends string = string> = StockLevel & {
@@ -25,6 +26,23 @@ export type ProductSummary<Id extends string = string> = ProductFigures<Id> & {
 
 // Most urgent first: you can't sell expired or out-of-stock products at all.
 const urgency: Record<StockStatus, number> = { expired: 0, out: 1, low: 2, healthy: 3 };
+
+/**
+ * A shop's products as the dashboard counts them, with the units each sold in the last 7 days
+ * (summarizeWeek's unitsByProduct). No reorder level counts as 0: only "Out of stock" applies.
+ * Costs are 0 for people who may not see them; the dashboard then doesn't show stock value or profit.
+ */
+export function figuresOf(products: Product[], unitsSold: Record<string, number>): ProductFigures[] {
+  return products.map((product) => ({
+    id: product.id,
+    quantity: product.quantity,
+    reorderLevel: product.reorderLevel ?? 0,
+    expiresAt: expiresAtOf(product),
+    unitCost: product.unitCost ?? 0,
+    unitPrice: product.unitPrice,
+    soldLast7Days: unitsSold[product.id] ?? 0,
+  }));
+}
 
 export function summarizeShop<Id extends string>(products: ProductFigures<Id>[], asOf: Date) {
   const rows: ProductSummary<Id>[] = products.map((product) => {

@@ -115,6 +115,8 @@ for (const lang of languages) {
 
   for (const width of [390, 1280]) {
     test(`${lang} @ ${width}px: the language switcher keeps you on the same app page`, async ({ page }) => {
+      // 24 page loads: about 15s alone, but over the default 30s when the whole suite runs in parallel.
+      test.setTimeout(60_000);
       await page.setViewportSize({ width, height: 900 });
       const other = lang === "en" ? "ar" : "en";
       for (const path of appPages) {

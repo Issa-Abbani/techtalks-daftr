@@ -17,9 +17,10 @@ export type RunningLowRow = {
   statusLabel: string;
   /** The product's own page. */
   href: string;
-  /** "Restock 9": the Stock changes form, filled in with a delivery that gets it well above its reorder level. */
-  restock: { label: string; spokenLabel: string; href: string };
-  /** Start a sale with it, when there's any left to sell. */
+  /** "Restock 9": the Stock changes form, filled in with a delivery that gets it well above its reorder level.
+   * Left out for people who can't change stock. */
+  restock?: { label: string; spokenLabel: string; href: string };
+  /** Start a sale with it, when there's any left to sell (and they may sell). */
   sell?: { label: string; spokenLabel: string; href: string };
 };
 
@@ -53,8 +54,8 @@ export function RunningLowList({ id, title, tag, rows, empty }: RunningLowListPr
                 <p className="text-sm text-muted-foreground tabular-nums">{row.detail}</p>
               </div>
               <StatusBadge status={row.status} label={row.statusLabel} />
-              <div className="flex w-full gap-2 sm:w-auto">
-                {[row.restock, ...(row.sell ? [row.sell] : [])].map((action) => (
+              <div className="flex w-full gap-2 empty:hidden sm:w-auto">
+                {[row.restock, row.sell].filter((action) => action !== undefined).map((action) => (
                   <Button key={action.href} asChild variant="outline" className="h-11 min-w-11 flex-1 rounded-[8px] px-3 text-sm font-semibold sm:flex-none">
                     <Link href={action.href} aria-label={action.spokenLabel}>
                       {action.label}

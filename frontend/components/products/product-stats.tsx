@@ -92,7 +92,8 @@ export function ProductStats({
           { label: text.revenue, value: formatMoney(week.revenue) },
           ...(showCost ? [{ label: text.profit, value: formatMoney(week.profit) }] : []),
         ].map((stat) => (
-          <div key={stat.label} className="flex min-w-0 flex-col gap-1 rounded-[8px] bg-canvas p-3">
+          // Less padding on the narrowest phones (280px), so a long label (the Arabic for "Sales") fits three across.
+          <div key={stat.label} className="flex min-w-0 flex-col gap-1 rounded-[8px] bg-canvas p-2 min-[360px]:p-3">
             <dt className="text-sm text-muted-foreground">{stat.label}</dt>
             <dd className="text-xl font-semibold break-words text-ink tabular-nums sm:text-2xl">{stat.value}</dd>
           </div>

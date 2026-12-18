@@ -315,6 +315,7 @@
     "retry": "Try again"
   },
   "settings": {
+    "loading": "Loading…",
     "logout": "Log out",
     "invitations": {
       "title": "Invitations",
@@ -327,6 +328,7 @@
       "description": "People, invitations and roles"
     },
     "profile": {
+      "saved": "Your name is saved.",
       "title": "Your profile",
       "description": "Your name and email",
       "metaTitle": "Your profile | Daftr",
@@ -340,6 +342,7 @@
       "sampleEmail": "rana@buzzybeans.com"
     },
     "business": {
+      "saved": "Business details saved.",
       "title": "Your business",
       "description": "Name, description and brand colour",
       "metaTitle": "Your business | Daftr",
@@ -369,7 +372,14 @@
     "expired": "Expired"
   },
   "dashboard": {
+    "loading": "Loading your dashboard…",
     "greeting": {
+      "plain": {
+        "hello": "Hello",
+        "morning": "Good morning",
+        "afternoon": "Good afternoon",
+        "evening": "Good evening"
+      },
       "hello": "Hello, {name}",
       "morning": "Good morning, {name}",
       "afternoon": "Good afternoon, {name}",

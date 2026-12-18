@@ -315,6 +315,7 @@
     "retry": "حاول مرة أخرى"
   },
   "settings": {
+    "loading": "جارٍ التحميل…",
     "logout": "تسجيل الخروج",
     "invitations": {
       "title": "الدعوات",
@@ -327,6 +328,7 @@
       "description": "الأشخاص والدعوات والأدوار"
     },
     "profile": {
+      "saved": "تم حفظ اسمك.",
       "title": "ملفك الشخصي",
       "description": "اسمك وبريدك الإلكتروني",
       "metaTitle": "ملفك الشخصي | دفتر",
@@ -340,6 +342,7 @@
       "sampleEmail": "rana@buzzybeans.com"
     },
     "business": {
+      "saved": "تم حفظ تفاصيل عملك.",
       "title": "عملك",
       "description": "الاسم والوصف ولون العلامة التجارية",
       "metaTitle": "عملك | دفتر",
@@ -369,7 +372,14 @@
     "expired": "منتهي الصلاحية"
   },
   "dashboard": {
+    "loading": "جارٍ تحميل لوحتك…",
     "greeting": {
+      "plain": {
+        "hello": "مرحبًا",
+        "morning": "صباح الخير",
+        "afternoon": "طاب نهارك",
+        "evening": "مساء الخير"
+      },
       "hello": "مرحبًا، {name}",
       "morning": "صباح الخير، {name}",
       "afternoon": "طاب نهارك، {name}",
