@@ -141,6 +141,45 @@ async function run() {
     equal(res.body.currency, "LBP", "currency");
   });
 
+  await step("PATCH /api/organizations/me saves the description and brand colour, and GET shows them", async () => {
+    const res = await api("PATCH", "/api/organizations/me", {
+      token: ownerToken,
+      body: { description: "  Coffee and pastries.  ", brandColor: "#1d4ed8" },
+    });
+    expectStatus(res, 200);
+    equal(res.body.description, "Coffee and pastries.", "description, trimmed");
+    equal(res.body.brandColor, "#1d4ed8", "colour");
+    equal(res.body.name, `${orgName} Renamed`, "name unchanged");
+    const me = await api("GET", "/api/organizations/me", { token: ownerToken });
+    equal(me.body.organization.description, "Coffee and pastries.", "description in /me");
+    equal(me.body.organization.brandColor, "#1d4ed8", "colour in /me");
+  });
+
+  await step("PATCH /api/organizations/me with an empty description and no colour clears both", async () => {
+    const res = await api("PATCH", "/api/organizations/me", { token: ownerToken, body: { description: "", brandColor: null } });
+    expectStatus(res, 200);
+    equal(res.body.description, null, "description");
+    equal(res.body.brandColor, null, "colour");
+  });
+
+  await step("PATCH /api/organizations/me with a colour that isn't hex returns 400", async () => {
+    expectStatus(await api("PATCH", "/api/organizations/me", { token: ownerToken, body: { brandColor: "teal" } }), 400, "validation_error");
+  });
+
+  await step("PATCH /api/organizations/me/profile saves the owner's name, and GET shows it", async () => {
+    const before = await api("GET", "/api/organizations/me", { token: ownerToken });
+    equal(before.body.profile.name, null, "no name yet");
+    const res = await api("PATCH", "/api/organizations/me/profile", { token: ownerToken, body: { name: "  Rana Haddad " } });
+    expectStatus(res, 200);
+    equal(res.body.name, "Rana Haddad", "name, trimmed");
+    const me = await api("GET", "/api/organizations/me", { token: ownerToken });
+    equal(me.body.profile.name, "Rana Haddad", "name in /me");
+  });
+
+  await step("PATCH /api/organizations/me/profile without a name returns 400", async () => {
+    expectStatus(await api("PATCH", "/api/organizations/me/profile", { token: ownerToken, body: { name: " " } }), 400, "validation_error");
+  });
+
   await step("PATCH /api/organizations/me with nothing to change returns 400", async () => {
     expectStatus(await api("PATCH", "/api/organizations/me", { token: ownerToken, body: {} }), 400, "validation_error");
   });
@@ -336,6 +375,14 @@ async function run() {
 
   await step("change the business settings: 403", async () => {
     expectStatus(await api("PATCH", "/api/organizations/me", { token: employeeToken, body: { name: "Mine now" } }), 403, "forbidden");
+  });
+
+  await step("change their own name: 200, and only theirs", async () => {
+    const res = await api("PATCH", "/api/organizations/me/profile", { token: employeeToken, body: { name: "Sami" } });
+    expectStatus(res, 200);
+    equal(res.body.name, "Sami", "name");
+    const owner = await api("GET", "/api/organizations/me", { token: ownerToken });
+    equal(owner.body.profile.name, "Rana Haddad", "the owner's name is unchanged");
   });
 
   // -------------------------------------------------------------------------

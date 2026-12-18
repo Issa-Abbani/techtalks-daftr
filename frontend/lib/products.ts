@@ -72,6 +72,11 @@ function isUnitId(value: string): value is UnitId {
   return (UNIT_IDS as readonly string[]).includes(value);
 }
 
+/** When the product stops being sellable: the end of its expiry day, or undefined without one. */
+export function expiresAtOf(product: Pick<Product, "expiresOn">) {
+  return product.expiresOn ? new Date(`${product.expiresOn}T23:59:59.999`) : undefined;
+}
+
 /**
  * The product's stock status (Ledger StatusBadge): Expired, Out of stock, Low stock or Healthy.
  * `today` is "YYYY-MM-DD". A product with no reorder level is never "Low stock", only
@@ -83,8 +88,7 @@ export function productStatus(product: Product, today: string): StockStatus {
       quantity: product.quantity,
       // With no reorder level, 0 means only "Out of stock" applies (it's checked before Low stock).
       reorderLevel: product.reorderLevel ?? 0,
-      // It can be sold until the end of its expiry day.
-      expiresAt: product.expiresOn ? new Date(`${product.expiresOn}T23:59:59.999`) : undefined,
+      expiresAt: expiresAtOf(product),
     },
     // Midday today, so the comparison is about days, not hours.
     new Date(`${today}T12:00:00`)

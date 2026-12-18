@@ -2,7 +2,8 @@
  * The dashboard (/[lang]/dashboard, the navbar's Home tab).
  *
  * - Stat cards, the running-low list, the charts and recent sales show the numbers worked out from
- *   the sample data, in the right order (expected values come from the same code, so they stay in sync).
+ *   the sample shop's products and sales, in the right order (expected values come from the same
+ *   code, so they stay in sync).
  * - Every invented number is tagged "Sample data".
  * - Charts follow Ledger: bars reachable by keyboard with a tooltip, and "Show as table".
  * - It fits a 375px phone with 44px tap targets, and the Arabic page has no English left.
@@ -13,10 +14,10 @@ import { expect, test } from "@playwright/test";
 
 import en from "../../locales/en.json" with { type: "json" };
 import ar from "../../locales/ar.json" with { type: "json" };
-import { summarizeShop } from "../../lib/dashboard";
+import { figuresOf, summarizeShop } from "../../lib/dashboard";
 import { formatAsOf, formatDay, formatMoney } from "../../lib/format";
 import { newestFirst, summarizeWeek } from "../../lib/sales";
-import { sampleAsOf, sampleProducts } from "../../lib/sample-dashboard";
+import { sampleAsOf } from "../../lib/sample-dashboard";
 import { sampleProductData } from "../../lib/sample-products";
 import { sampleSales } from "../../lib/sample-sales";
 import { stockStatus } from "../../lib/stock-status";
@@ -24,15 +25,16 @@ import { auditLayout } from "./helpers";
 
 const dictionaries = { en, ar } as const;
 const languages = ["en", "ar"] as const;
-const shop = summarizeShop(sampleProducts, sampleAsOf);
 const catalogue = sampleProductData(en as never);
 const categoryOf = Object.fromEntries(catalogue.products.map((product) => [product.id, product.categoryId]));
 const week = summarizeWeek(sampleSales, categoryOf, sampleAsOf);
+const shop = summarizeShop(figuresOf(catalogue.products, week.unitsByProduct), sampleAsOf);
 
 for (const lang of languages) {
   const t = dictionaries[lang].dashboard;
   const status = dictionaries[lang].stockStatus;
-  const name = (id: keyof typeof t.sampleProducts) => t.sampleProducts[id];
+  const names = Object.fromEntries(sampleProductData(dictionaries[lang] as never).products.map((product) => [product.id, product.name]));
+  const name = (id: string) => names[id];
 
   test.describe(`${lang}: dashboard`, () => {
     test.use({ viewport: { width: 375, height: 812 } });

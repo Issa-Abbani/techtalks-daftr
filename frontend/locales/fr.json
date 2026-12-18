@@ -332,6 +332,7 @@
     "retry": "Réessayer"
   },
   "settings": {
+    "loading": "Chargement…",
     "logout": "Se déconnecter",
     "invitations": {
       "title": "Invitations",
@@ -344,6 +345,7 @@
       "description": "Personnes, invitations et rôles"
     },
     "profile": {
+      "saved": "Votre nom est enregistré.",
       "title": "Votre profil",
       "description": "Votre nom et votre e-mail",
       "metaTitle": "Votre profil | Daftr",
@@ -357,6 +359,7 @@
       "sampleEmail": "rana@buzzybeans.com"
     },
     "business": {
+      "saved": "Informations du commerce enregistrées.",
       "title": "Votre commerce",
       "description": "Nom, description et couleur de marque",
       "metaTitle": "Votre commerce | Daftr",
@@ -386,7 +389,14 @@
     "expired": "Périmé"
   },
   "dashboard": {
+    "loading": "Chargement de votre tableau de bord…",
     "greeting": {
+      "plain": {
+        "hello": "Bonjour",
+        "morning": "Bonjour",
+        "afternoon": "Bon après-midi",
+        "evening": "Bonsoir"
+      },
       "hello": "Bonjour, {name}",
       "morning": "Bonjour, {name}",
       "afternoon": "Bon après-midi, {name}",

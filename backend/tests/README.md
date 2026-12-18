@@ -115,6 +115,11 @@ E2E_SIGNUP_VIA_API=1 npm test
 | `PATCH /api/organizations/me` `{name, currency: "LBP"}` | 200, both changed |
 | `PATCH /api/organizations/me` `{}` | 400 |
 | `PATCH /api/organizations/me` `{currency: "EUR"}` | 400 |
+| `PATCH /api/organizations/me` `{description, brandColor: "#1d4ed8"}` | 200, the description trimmed; `GET /api/organizations/me` shows both |
+| `PATCH /api/organizations/me` `{description: "", brandColor: null}` | 200, both cleared (`null`) |
+| `PATCH /api/organizations/me` `{brandColor: "teal"}` | 400 (a hex colour only) |
+| `PATCH /api/organizations/me/profile` `{name}` | 200, the name trimmed; `GET /api/organizations/me` shows it as `profile.name` (`null` before) |
+| `PATCH /api/organizations/me/profile` `{name: " "}` | 400 |
 | `GET /api/permissions` | The 9 permissions |
 
 ### Roles
@@ -157,6 +162,7 @@ E2E_SIGNUP_VIA_API=1 npm test
 | Change their own role | 403 `forbidden` |
 | List or send invitations | 403 `forbidden` |
 | Change the business settings | 403 `forbidden` |
+| Change their own name (`PATCH /api/organizations/me/profile`) | 200, and the owner's name stays as it was |
 
 ### Another business can't see or touch this one
 | Check | Expected |

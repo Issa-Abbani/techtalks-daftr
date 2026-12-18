@@ -26,12 +26,26 @@ export type Me = {
     /** Only an approved business can use the app; the others are sent to /apply. */
     status: BusinessStatus;
     suspendedReason: string | null;
+    /** What the business says about itself, or null. */
+    description: string | null;
+    /** Its brand colour as hex ("#0b6b63"), or null for the default. */
+    brandColor: string | null;
   };
-  profile: { id: string; email: string; role: "owner" | "member"; roleId: string | null; roleName: string | null };
+  profile: {
+    id: string;
+    email: string;
+    /** The name they go by, or null until they set one in Settings > Your profile. */
+    name: string | null;
+    role: "owner" | "member";
+    roleId: string | null;
+    roleName: string | null;
+  };
   permissions: string[];
 };
 
 let cached: Promise<Me> | null = null;
+// Screens showing the answer, told to load it again after a change (a new business name).
+const listeners = new Set<() => void>();
 
 // A new log in may be someone else.
 if (typeof window !== "undefined") {
@@ -48,9 +62,10 @@ export function getMe(): Promise<Me> {
   return cached;
 }
 
-/** Forgets the cached answer, e.g. after the business is renamed. */
+/** Forgets the cached answer, e.g. after the business is renamed, and has the screens showing it load it again. */
 export function forgetMe() {
   cached = null;
+  listeners.forEach((listener) => listener());
 }
 
 /** Only the owner sees and sets what products cost the shop. */
@@ -63,19 +78,24 @@ export function canManageTeam(me: Me) {
   return me.permissions.includes("members.manage");
 }
 
-/** The signed-in user's details, or null until they've loaded (or when `enabled` is false). */
+/** The signed-in user's details, or null until they've loaded (or when `enabled` is false). Kept up to date after forgetMe. */
 export function useMe(enabled = true): Me | null {
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let stale = false;
-    getMe()
-      .then((result) => {
-        if (!stale) setMe(result);
-      })
-      .catch(() => {});
+    const load = () => {
+      getMe()
+        .then((result) => {
+          if (!stale) setMe(result);
+        })
+        .catch(() => {});
+    };
+    load();
+    listeners.add(load);
     return () => {
       stale = true;
+      listeners.delete(load);
     };
   }, [enabled]);
   return me;

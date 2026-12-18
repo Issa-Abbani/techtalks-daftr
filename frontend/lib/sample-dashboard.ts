@@ -2,9 +2,11 @@ import type { ProductFigures } from "@/lib/dashboard";
 import type { Dictionary } from "@/lib/i18n";
 
 /*
- * Made-up figures for the dashboard until the backend sends a shop's real stock and sales.
- * Every card showing them carries the "Sample data" tag (Ledger rule: mark invented numbers).
- * Product names live in the locale files (dashboard.sampleProducts) so they follow the page's language.
+ * The sample shop's main products, for sample builds (NEXT_PUBLIC_DATA_SOURCE=sample): the products
+ * in lib/sample-products.ts start from these, and lib/sample-sales.ts sells each one soldLast7Days
+ * times in the week up to sampleAsOf. Every dashboard card showing sample numbers carries the
+ * "Sample data" tag (Ledger rule: mark invented numbers). Product names live in the locale files
+ * (dashboard.sampleProducts) so they follow the page's language.
  */
 
 export type SampleProductId = keyof Dictionary["dashboard"]["sampleProducts"];
