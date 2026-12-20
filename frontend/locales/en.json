@@ -283,7 +283,7 @@
     "verifyEmail": {
       "metaTitle": "Verify email | Daftr",
       "heading": "Check your email",
-      "subheading": "Enter the 6-digit code we sent to your email.",
+      "subheading": "Open the link in the email we sent you, or enter its 6-digit code here.",
       "codeLabel": "Verification code",
       "digitLabels": ["Digit 1 of 6", "Digit 2 of 6", "Digit 3 of 6", "Digit 4 of 6", "Digit 5 of 6", "Digit 6 of 6"],
       "submit": "Verify email",
@@ -1646,5 +1646,13 @@
     "turnOff": "Turn off",
     "turnOn": "Turn on",
     "note": "It also needs a Business or Plus plan, the assistant permission, and the server's API key."
+  },
+  "emailLink": {
+    "expiredTitle": "This email link has expired or was already used",
+    "expiredBody": "If you already opened it once, your email is confirmed: just log in. Email apps sometimes open links on their own, which uses them up.",
+    "failedTitle": "That email link didn't work",
+    "failedBody": "Try logging in. If that doesn't work, open the newest email we sent you.",
+    "login": "Log in",
+    "close": "Close"
   }
 }

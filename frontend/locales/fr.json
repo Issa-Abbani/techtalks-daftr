@@ -300,7 +300,7 @@
     "verifyEmail": {
       "metaTitle": "Vérifier l'e-mail | Daftr",
       "heading": "Consultez vos e-mails",
-      "subheading": "Saisissez le code à 6 chiffres envoyé à votre adresse e-mail.",
+      "subheading": "Ouvrez le lien dans l'e-mail que nous vous avons envoyé, ou saisissez ici son code à 6 chiffres.",
       "codeLabel": "Code de vérification",
       "digitLabels": ["Chiffre 1 sur 6", "Chiffre 2 sur 6", "Chiffre 3 sur 6", "Chiffre 4 sur 6", "Chiffre 5 sur 6", "Chiffre 6 sur 6"],
       "submit": "Vérifier l'e-mail",
@@ -1663,5 +1663,13 @@
     "turnOff": "Désactiver",
     "turnOn": "Activer",
     "note": "Il faut aussi une formule Business ou Plus, la permission de l'assistant et la clé API du serveur."
+  },
+  "emailLink": {
+    "expiredTitle": "Ce lien a expiré ou a déjà été utilisé",
+    "expiredBody": "Si vous l'avez déjà ouvert une fois, votre e-mail est confirmé : connectez-vous simplement. Certaines messageries ouvrent les liens d'elles-mêmes, ce qui les utilise.",
+    "failedTitle": "Ce lien n'a pas fonctionné",
+    "failedBody": "Essayez de vous connecter. Si cela ne marche pas, ouvrez le dernier e-mail que nous vous avons envoyé.",
+    "login": "Se connecter",
+    "close": "Fermer"
   }
 }
