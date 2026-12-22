@@ -109,15 +109,13 @@ async function run() {
     expectStatus(await api("GET", "/api/organizations/me", { token: ownerToken }), 200);
   });
 
-  await step("a wrong email code is refused (verify-email, reset-password); bad requests are 400", async () => {
-    expectStatus(await api("POST", "/api/auth/verify-email", { body: { email: ownerEmail, code: "000000" } }), 400, "code_invalid");
-    expectStatus(await api("POST", "/api/auth/verify-email", { body: { email: ownerEmail, code: "12ab" } }), 400, "validation_error");
+  await step("a wrong reset link is refused; bad requests are 400", async () => {
     expectStatus(await api("POST", "/api/auth/resend-verification", { body: { email: "not-an-email" } }), 400, "validation_error");
-    const reset = await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, code: "000000", newPassword: "Another-Pass-2026" } });
+    const reset = await api("PATCH", "/api/auth/reset-password", { body: { token_hash: "not-a-real-token", newPassword: "Another-Pass-2026" } });
     expectStatus(reset, 400, "reset_invalid");
-    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, newPassword: "Another-Pass-2026" } }), 400);
-    // A weak new password is refused before the code is even checked.
-    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { email: ownerEmail, code: "000000", newPassword: "password123" } }), 400, "validation_error");
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { newPassword: "Another-Pass-2026" } }), 400);
+    // A weak new password is refused before the link is even checked.
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { token_hash: "not-a-real-token", newPassword: "password123" } }), 400, "validation_error");
     // The password is unchanged.
     expectStatus(await api("POST", "/api/auth/login", { body: { email: ownerEmail, password: PASSWORD } }), 200);
   });

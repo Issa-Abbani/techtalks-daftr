@@ -161,8 +161,8 @@ export function SignupForm({ lang, strings }: { lang: Locale; strings: SignupFor
       ) {
         throw new Error();
       }
-      // Registration can succeed without a session when email confirmation is on: the code in
-      // the email confirms it on the Verify email page. With a session, they're in straight away.
+      // Registration can succeed without a session when email confirmation is on: the link in
+      // the email confirms it (Check your email says so). With a session, they're in straight away.
       if (result.session) {
         saveSession(result.session);
         router.push(dashboardPath(lang));

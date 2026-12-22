@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { VerifyEmailForm } from "@/components/auth/verify-email-form";
+import { ResendVerification } from "@/components/auth/resend-verification";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
 
@@ -29,18 +29,12 @@ export default async function VerifyEmailPage({ params }: PageProps<"/[lang]/ver
         <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{verifyEmail.heading}</h1>
         <p className="text-base text-muted-foreground">{verifyEmail.subheading}</p>
       </div>
-      <VerifyEmailForm
-        lang={lang}
+      <ResendVerification
         strings={{
-          codeLabel: verifyEmail.codeLabel,
-          digitLabels: verifyEmail.digitLabels,
-          submit: verifyEmail.submit,
-          codeIncomplete: errors.codeIncomplete,
-          codeInvalid: errors.codeInvalid,
-          requestFailed: errors.requestFailed,
           resendPrompt: verifyEmail.resendPrompt,
           resendButton: verifyEmail.resendButton,
           resent: verifyEmail.resent,
+          requestFailed: errors.requestFailed,
           tooSoon: errors.tooSoon,
         }}
       />

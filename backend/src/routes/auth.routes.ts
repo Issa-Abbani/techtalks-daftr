@@ -7,7 +7,6 @@ import {
   resendVerificationEmail,
   resetPassword,
   signUp,
-  verifyEmail,
 } from "../controllers/auth.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 
@@ -21,8 +20,7 @@ router.post("/login", login);
 router.post("/forgot-password", forgotPassword);
 router.patch("/reset-password", resetPassword);
 router.post("/refresh", refresh);
-// Confirming a new account's email with the code it was sent, and sending a new one.
-router.post("/verify-email", verifyEmail);
+// Sending a new account's confirmation email again (its link confirms the email).
 router.post("/resend-verification", resendVerificationEmail);
 router.post("/logout", requireAuth, logout);
 

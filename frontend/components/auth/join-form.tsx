@@ -148,7 +148,7 @@ function ReadyForm({ lang, strings, auth, token, invitation }: JoinFormProps & {
       saveSession(result.session);
       router.push(dashboardPath(lang));
     } else {
-      // Like signing up: the new login confirms its email next, with the code it was sent.
+      // Like signing up: the new login confirms its email next, with the link it was sent.
       rememberPendingEmail(invitation.email);
       router.push(`/${lang}/verify-email`);
     }

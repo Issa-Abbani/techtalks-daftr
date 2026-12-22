@@ -7,6 +7,13 @@ type SignUpData =
   | { email: string; password: string; organizationName: string; currency?: "USD" | "LBP" | undefined }
   | { email: string; password: string; inviteToken: string };
 
+/**
+ * Where the link in the sign-up email lands once Supabase has confirmed the email: the site, with
+ * the new session after the "#" (the frontend's EmailLinkHandler signs them in). Supabase only
+ * goes there if the address is in its allowed Redirect URLs; otherwise it uses its Site URL.
+ */
+const confirmedRedirect = () => `${process.env.FRONTEND_URL}/login`;
+
 interface LoginData {
   email: string;
   password: string;
@@ -23,7 +30,7 @@ export async function signUpUser(input: SignUpData) {
   return await createAuthClient().auth.signUp({
     email: input.email,
     password: input.password,
-    options: { data },
+    options: { data, emailRedirectTo: confirmedRedirect() },
   });
 }
 
@@ -34,28 +41,19 @@ export async function loginUser({ email, password }: LoginData) {
   });
 }
 
+/** Sends the reset email. Its link (the "Reset password" template) opens /reset-password?token_hash=…. */
 export async function requestPasswordReset(email: string) {
   return await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${process.env.FRONTEND_URL}/reset-password`,
   });
 }
 
-/**
- * Checks a password reset and sets the new password. `proof` is the token hash
- * from a reset link, or the email and the 6-digit code from the reset email.
- */
-export async function completePasswordReset(
-  proof: { tokenHash: string } | { email: string; code: string },
-  newPassword: string
-) {
+/** Checks a password reset with the token hash from the reset link, and sets the new password. */
+export async function completePasswordReset(tokenHash: string, newPassword: string) {
   const recoveryClient = createRecoveryClient();
 
   // Verify the recovery token
-  const { data, error } = await recoveryClient.auth.verifyOtp(
-    "tokenHash" in proof
-      ? { token_hash: proof.tokenHash, type: "recovery" }
-      : { email: proof.email, token: proof.code, type: "recovery" }
-  );
+  const { data, error } = await recoveryClient.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
 
   if (error || !data.session) {
     return {
@@ -77,14 +75,9 @@ export async function refreshSession(refreshToken: string) {
   return await createAuthClient().auth.refreshSession({ refresh_token: refreshToken });
 }
 
-/** Confirms a new account's email with the 6-digit code from the sign-up email. Returns a session. */
-export async function verifyEmailCode(email: string, code: string) {
-  return await createAuthClient().auth.verifyOtp({ email, token: code, type: "email" });
-}
-
-/** Sends the sign-up email (with a new code) again, for an account not confirmed yet. */
+/** Sends the sign-up email (with a new link) again, for an account not confirmed yet. */
 export async function resendVerification(email: string) {
-  return await createAuthClient().auth.resend({ type: "signup", email });
+  return await createAuthClient().auth.resend({ type: "signup", email, options: { emailRedirectTo: confirmedRedirect() } });
 }
 
 /** Ends the session this access token belongs to: its refresh token stops working. */

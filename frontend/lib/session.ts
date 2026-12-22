@@ -57,8 +57,9 @@ export function onSessionChange(listener: () => void) {
 }
 
 /*
- * The email a new account was made with, between signing up (or joining) and typing the code
- * from its confirmation email. Kept for this tab only (sessionStorage), not in the address.
+ * The email a new account was made with, between signing up (or joining) and opening the link
+ * in its confirmation email, so Check your email can send a new link. Kept for this tab only
+ * (sessionStorage), not in the address.
  */
 const PENDING_EMAIL_KEY = "daftr.pendingEmail";
 
@@ -66,7 +67,7 @@ export function rememberPendingEmail(email: string) {
   try {
     window.sessionStorage.setItem(PENDING_EMAIL_KEY, email);
   } catch {
-    // Storage blocked: the Verify email page will say it can't check the code.
+    // Storage blocked: Check your email will say it can't send a new link.
   }
 }
 
