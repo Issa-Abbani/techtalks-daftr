@@ -108,8 +108,7 @@ E2E_SIGNUP_VIA_API=1 npm test
 | Sign up with `organizationName`, then log in | Business created, access token returned |
 | `POST /api/auth/refresh` `{refreshToken}` | A new session whose token works; a bad token 401 `session_expired`; none 400 |
 | `POST /api/auth/logout` | 204; that session's refresh token then gets 401 `session_expired`; other sessions carry on; no token 401 |
-| `POST /api/auth/verify-email` `{email, code}` | A wrong code 400 `code_invalid`; a code that isn't 6 digits 400 `validation_error` (a right code needs a real email, so it's tried by hand) |
-| `PATCH /api/auth/reset-password` `{email, code, newPassword}` | A wrong code 400 `reset_invalid` and the password stays; no code 400; a weak new password 400 `validation_error` |
+| `PATCH /api/auth/reset-password` `{token_hash, newPassword}` | A wrong token 400 `reset_invalid` and the password stays; no token 400; a weak new password 400 `validation_error` |
 | `POST /api/auth/resend-verification` | A bad email 400 (not sent for real: the project's email sending is rate-limited) |
 | `GET /api/organizations/me` | Business name, `starter` plan, `role: "owner"`, all 9 permissions |
 | `PATCH /api/organizations/me` `{name, currency: "LBP"}` | 200, both changed |

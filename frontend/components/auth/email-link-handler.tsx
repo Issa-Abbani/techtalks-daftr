@@ -13,12 +13,12 @@ import { forgetPendingEmail, saveSession } from "@/lib/session";
 type Strings = Dictionary["emailLink"];
 
 /*
- * Supabase's confirmation email can carry a link instead of (or as well as) the 6-digit code.
- * The link goes to Supabase, which confirms the email and sends the visitor back to the site with
+ * The link in Supabase's confirmation email (the only way to confirm one) goes to Supabase, which confirms the email and sends the visitor back to the site with
  * the result after the "#":
  *   #access_token=…&refresh_token=…&type=signup   it worked: sign them in and open the app
  *   #error=access_denied&error_code=otp_expired…  the link was used already or is too old
- * Password-reset links (type=recovery) are left to the reset page.
+ * Password-reset links carry a token_hash for the Choose a new password page instead; a
+ * recovery session here (type=recovery) is left alone.
  */
 
 function subscribe(onChange: () => void) {

@@ -259,10 +259,8 @@
       "passwordRequired": "Saisissez votre mot de passe.",
       "passwordWeak": "Votre mot de passe ne respecte pas encore toutes les règles ci-dessous.",
       "businessNameRequired": "Saisissez le nom de votre commerce.",
-      "codeIncomplete": "Saisissez les 6 chiffres.",
       "requestFailed": "Nous n'avons pas pu traiter votre demande. Veuillez réessayer.",
-      "codeInvalid": "Ce code est incorrect ou a expiré. Vérifiez l'e-mail ou demandez un nouveau code.",
-      "tooSoon": "Patientez une minute avant de demander un autre code."
+      "tooSoon": "Patientez une minute avant de demander un autre lien."
     },
     "login": {
       "metaTitle": "Connexion | Daftr",
@@ -288,25 +286,27 @@
     "resetPassword": {
       "metaTitle": "Réinitialiser le mot de passe | Daftr",
       "heading": "Réinitialisez votre mot de passe",
-      "subheading": "Saisissez votre e-mail et nous vous enverrons un code pour choisir un nouveau mot de passe.",
-      "submit": "Envoyer le code",
+      "subheading": "Saisissez votre e-mail et nous vous enverrons un lien pour choisir un nouveau mot de passe.",
+      "submit": "Envoyer le lien",
       "backToLogin": "Retour à la connexion",
-      "codeStep": "Nous avons envoyé un code à 6 chiffres à {email}. Saisissez-le et choisissez un nouveau mot de passe.",
       "newPasswordLabel": "Nouveau mot de passe",
       "newPasswordPlaceholder": "Choisissez un mot de passe solide",
       "submitNewPassword": "Enregistrer le mot de passe",
-      "done": "Votre mot de passe a été changé. Connectez-vous avec le nouveau."
+      "done": "Votre mot de passe a été changé. Connectez-vous avec le nouveau.",
+      "linkSent": "Si {email} a un compte, nous lui avons envoyé un lien pour choisir un nouveau mot de passe. Vérifiez vos e-mails.",
+      "sendAgain": "Renvoyer le lien",
+      "newPasswordMetaTitle": "Nouveau mot de passe | Daftr",
+      "newPasswordHeading": "Choisissez un nouveau mot de passe",
+      "linkInvalid": "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
+      "newLink": "Obtenir un nouveau lien"
     },
     "verifyEmail": {
       "metaTitle": "Vérifier l'e-mail | Daftr",
       "heading": "Consultez vos e-mails",
-      "subheading": "Ouvrez le lien dans l'e-mail que nous vous avons envoyé, ou saisissez ici son code à 6 chiffres.",
-      "codeLabel": "Code de vérification",
-      "digitLabels": ["Chiffre 1 sur 6", "Chiffre 2 sur 6", "Chiffre 3 sur 6", "Chiffre 4 sur 6", "Chiffre 5 sur 6", "Chiffre 6 sur 6"],
-      "submit": "Vérifier l'e-mail",
+      "subheading": "Nous vous avons envoyé un e-mail. Ouvrez le lien qu'il contient pour confirmer votre adresse et commencer à utiliser Daftr.",
       "resendPrompt": "Pas d'e-mail ? Regardez dans vos spams.",
-      "resendButton": "Envoyer un nouveau code",
-      "resent": "Nous avons envoyé un nouveau code. Vérifiez votre e-mail."
+      "resendButton": "Envoyer un nouveau lien",
+      "resent": "Nous avons envoyé un nouveau lien. Vérifiez votre e-mail."
     }
   },
   "appNav": {

@@ -3,7 +3,7 @@
  *
  * - Every Sign in control goes to /[lang]/login and every sign-up control to
  *   /[lang]/signup, always in the language the visitor is reading.
- * - The log in, sign up, forgot password and verify email pages are fully
+ * - The log in, sign up, forgot password, choose a new password and verify email pages are fully
  *   translated, and their language switcher keeps you on the same page.
  */
 
@@ -21,6 +21,7 @@ const authPages = [
   { path: "login", heading: (lang: "en" | "ar") => dictionaries[lang].auth.login.heading },
   { path: "signup", heading: (lang: "en" | "ar") => dictionaries[lang].auth.signup.heading },
   { path: "forgot-password", heading: (lang: "en" | "ar") => dictionaries[lang].auth.resetPassword.heading },
+  { path: "reset-password", heading: (lang: "en" | "ar") => dictionaries[lang].auth.resetPassword.newPasswordHeading },
   { path: "verify-email", heading: (lang: "en" | "ar") => dictionaries[lang].auth.verifyEmail.heading },
 ];
 

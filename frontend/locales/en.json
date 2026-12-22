@@ -242,10 +242,8 @@
       "passwordRequired": "Enter your password.",
       "passwordWeak": "Your password doesn't meet all the rules below yet.",
       "businessNameRequired": "Enter your business name.",
-      "codeIncomplete": "Enter all 6 digits.",
       "requestFailed": "We couldn't complete your request. Please try again.",
-      "codeInvalid": "That code is wrong or has expired. Check the email, or send a new code.",
-      "tooSoon": "Wait a minute before asking for another code."
+      "tooSoon": "Wait a minute before asking for another link."
     },
     "login": {
       "metaTitle": "Log in | Daftr",
@@ -271,25 +269,27 @@
     "resetPassword": {
       "metaTitle": "Reset password | Daftr",
       "heading": "Reset your password",
-      "subheading": "Enter your email and we'll send you a code to set a new password.",
-      "submit": "Send code",
+      "subheading": "Enter your email and we'll send you a link to choose a new password.",
+      "submit": "Send link",
       "backToLogin": "Back to log in",
-      "codeStep": "We sent a 6-digit code to {email}. Enter it and choose a new password.",
       "newPasswordLabel": "New password",
       "newPasswordPlaceholder": "Choose a strong password",
       "submitNewPassword": "Set new password",
-      "done": "Your password is changed. Log in with your new password."
+      "done": "Your password is changed. Log in with your new password.",
+      "linkSent": "If {email} has an account, we sent it a link to choose a new password. Check your email.",
+      "sendAgain": "Send the link again",
+      "newPasswordMetaTitle": "Choose a new password | Daftr",
+      "newPasswordHeading": "Choose a new password",
+      "linkInvalid": "This link has expired or was already used. Ask for a new one.",
+      "newLink": "Get a new link"
     },
     "verifyEmail": {
       "metaTitle": "Verify email | Daftr",
       "heading": "Check your email",
-      "subheading": "Open the link in the email we sent you, or enter its 6-digit code here.",
-      "codeLabel": "Verification code",
-      "digitLabels": ["Digit 1 of 6", "Digit 2 of 6", "Digit 3 of 6", "Digit 4 of 6", "Digit 5 of 6", "Digit 6 of 6"],
-      "submit": "Verify email",
+      "subheading": "We sent you an email. Open the link in it to confirm your email and start using Daftr.",
       "resendPrompt": "No email? Check your spam folder.",
-      "resendButton": "Send a new code",
-      "resent": "We sent a new code. Check your email."
+      "resendButton": "Send a new link",
+      "resent": "We sent a new link. Check your email."
     }
   },
   "appNav": {

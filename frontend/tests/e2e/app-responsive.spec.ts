@@ -55,7 +55,7 @@ const appPages = [
   "settings/team",
   "settings/invitations",
 ];
-const authPages = ["login", "signup", "forgot-password", "verify-email", "join"];
+const authPages = ["login", "signup", "forgot-password", "reset-password", "verify-email", "join"];
 
 /** Every responsiveness problem on the current page, as readable lines ("" when all is well). */
 async function problemsOnPage(page: Page, where: string, width: number) {

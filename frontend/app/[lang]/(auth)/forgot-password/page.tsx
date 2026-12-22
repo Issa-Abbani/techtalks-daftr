@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { ResetPasswordForm } from "@/components/auth/reset-password-form";
+import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 import { TextLink } from "@/components/auth/text-link";
 import { getDictionary } from "@/lib/i18n";
 import { alternateLanguages, hasLocale } from "@/lib/i18n-config";
@@ -22,7 +22,7 @@ export async function generateMetadata({
 export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/forgot-password">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { fields, errors, resetPassword, verifyEmail, passwordRules } = getDictionary(lang).auth;
+  const { fields, errors, resetPassword } = getDictionary(lang).auth;
 
   return (
     <>
@@ -30,27 +30,15 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
         <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink">{resetPassword.heading}</h1>
         <p className="text-base text-muted-foreground">{resetPassword.subheading}</p>
       </div>
-      <ResetPasswordForm
+      <ForgotPasswordForm
         strings={{
           emailLabel: fields.emailLabel,
           emailPlaceholder: fields.emailPlaceholder,
           submit: resetPassword.submit,
           emailRequired: errors.emailRequired,
           emailInvalid: errors.emailInvalid,
-          codeStep: resetPassword.codeStep,
-          codeLabel: verifyEmail.codeLabel,
-          digitLabels: verifyEmail.digitLabels,
-          codeIncomplete: errors.codeIncomplete,
-          codeInvalid: errors.codeInvalid,
-          newPasswordLabel: resetPassword.newPasswordLabel,
-          newPasswordPlaceholder: resetPassword.newPasswordPlaceholder,
-          showPassword: fields.showPassword,
-          hidePassword: fields.hidePassword,
-          passwordRequired: errors.passwordRequired,
-          passwordWeak: errors.passwordWeak,
-          passwordRules,
-          submitNewPassword: resetPassword.submitNewPassword,
-          done: resetPassword.done,
+          linkSent: resetPassword.linkSent,
+          sendAgain: resetPassword.sendAgain,
           requestFailed: errors.requestFailed,
         }}
       />

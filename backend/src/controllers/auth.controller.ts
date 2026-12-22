@@ -12,7 +12,6 @@ import {
   refreshSession,
   resendVerification,
   signOutSession,
-  verifyEmailCode,
 } from "../services/auth.services.js";
 
 const signUpSchema = z
@@ -52,10 +51,8 @@ interface ForgotPasswordBody {
 }
 
 interface ResetPasswordBody {
-  /** From a reset link. Or send email and code (from the reset email) instead. */
+  /** From the reset email's link (/reset-password?token_hash=…). */
   token_hash?: string;
-  email?: string;
-  code?: string;
   newPassword: string;
 }
 
@@ -176,18 +173,16 @@ export async function resetPassword(
   next: NextFunction,
 ) {
   try {
-    const { token_hash, email, code, newPassword } = req.body;
-    const withLink = typeof token_hash === "string" && token_hash.trim() !== "";
-    const withCode = typeof email === "string" && email.trim() !== "" && typeof code === "string" && /^\d{6}$/.test(code);
+    const { token_hash, newPassword } = req.body;
 
-    if ((!withLink && !withCode) || typeof newPassword !== "string") {
+    if (typeof token_hash !== "string" || token_hash.trim() === "" || typeof newPassword !== "string") {
       res.status(400).json({
-        message: "A recovery token (or the email and its 6-digit code) and a new password are required",
+        message: "The recovery token from the reset link and a new password are required",
       });
       return;
     }
 
-    const problems = passwordProblems(newPassword, withCode ? email : "");
+    const problems = passwordProblems(newPassword, "");
     if (problems.length) {
       throw new HttpError(
         400,
@@ -197,14 +192,11 @@ export async function resetPassword(
       );
     }
 
-    const { error } = await completePasswordReset(
-      withLink ? { tokenHash: token_hash!.trim() } : { email: email!.trim().toLowerCase(), code: code! },
-      newPassword
-    );
+    const { error } = await completePasswordReset(token_hash.trim(), newPassword);
 
     if (error) {
       res.status(400).json({
-        message: "Invalid or expired recovery link or code",
+        message: "Invalid or expired recovery link",
         code: "reset_invalid",
       });
       return;
@@ -234,32 +226,16 @@ export async function refresh(req: Request, res: Response) {
   res.json({ session: data.session });
 }
 
-const codeSchema = z.object({
-  email: emailSchema,
-  code: z.string({ error: "Enter the 6-digit code." }).regex(/^\d{6}$/, { error: "Enter the 6-digit code." }),
-});
-
-// POST /api/auth/verify-email  { email, code } -> { session }
-// Confirms a new account with the code from the sign-up email, and signs them in.
-export async function verifyEmail(req: Request, res: Response) {
-  const { email, code } = parse(codeSchema, req.body);
-  const { data, error } = await verifyEmailCode(email, code);
-  if (error || !data.session) {
-    throw new HttpError(400, "That code is wrong or has expired. Check the email, or send a new code.", "code_invalid");
-  }
-  res.json({ session: data.session });
-}
-
 // POST /api/auth/resend-verification  { email }
-// Sends the sign-up email again. Answers the same whether or not the account exists.
+// Sends the sign-up email, with a new confirmation link, again. Answers the same whether or not the account exists.
 export async function resendVerificationEmail(req: Request, res: Response) {
   const { email } = parse(z.object({ email: emailSchema }), req.body);
   const { error } = await resendVerification(email);
   if (error?.status === 429) {
-    throw new HttpError(429, "Wait a minute before asking for another code.", "too_many_requests");
+    throw new HttpError(429, "Wait a minute before asking for another link.", "too_many_requests");
   }
   if (error) console.error("resend failed:", error.code, error.message);
-  res.json({ message: "If that account is waiting for confirmation, a new code is on its way." });
+  res.json({ message: "If that account is waiting for confirmation, a new link is on its way." });
 }
 
 // POST /api/auth/logout  (signed in)
