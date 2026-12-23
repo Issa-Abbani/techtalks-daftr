@@ -3,8 +3,9 @@
  *
  * - Check your email (after sign-up): no code boxes, and "Send a new link".
  * - Forgot password: the email, then "we sent you a link", which can be sent again.
- * - Choose a new password (/reset-password?token_hash=…, the link in the reset email): sets it;
- *   a link that is missing, expired or used asks for a new one.
+ * - Choose a new password (/reset-password#access_token=…&type=recovery, where Supabase sends the
+ *   reset email's link): sets it; a link that is missing, expired or used asks for a new one; a
+ *   reset session that lands on another page is passed on there and signs nobody in.
  * The backend calls are answered here, as the sample build has no backend.
  */
 import { expect, test } from "@playwright/test";
@@ -15,6 +16,8 @@ import { fill } from "../../lib/format";
 
 const dictionaries = { en, ar } as const;
 const STRONG = "Fresh-Pass-2026!";
+// What Supabase puts after the "#" when the reset email's link works.
+const RECOVERY = "#access_token=recovery-abc&expires_in=3600&refresh_token=r1&token_type=bearer&type=recovery";
 
 for (const lang of ["en", "ar"] as const) {
   const { auth } = dictionaries[lang];
@@ -57,7 +60,7 @@ for (const lang of ["en", "ar"] as const) {
         sent = route.request().postDataJSON();
         await route.fulfill({ json: { message: "Password updated successfully" } });
       });
-      await page.goto(`/${lang}/reset-password?token_hash=pkce_abc123`);
+      await page.goto(`/${lang}/reset-password${RECOVERY}`);
       const field = page.getByLabel(auth.resetPassword.newPasswordLabel, { exact: true });
       await field.fill("weak");
       await page.getByRole("button", { name: auth.resetPassword.submitNewPassword }).click();
@@ -67,7 +70,9 @@ for (const lang of ["en", "ar"] as const) {
       await field.fill(STRONG);
       await page.getByRole("button", { name: auth.resetPassword.submitNewPassword }).click();
       await expect(page.getByRole("status")).toHaveText(auth.resetPassword.done);
-      expect(sent).toEqual({ token_hash: "pkce_abc123", newPassword: STRONG });
+      expect(sent).toEqual({ access_token: "recovery-abc", newPassword: STRONG });
+      // The used session is gone from the address bar.
+      await expect(page).toHaveURL(`/${lang}/reset-password`);
       await page.getByRole("link", { name: auth.resetPassword.backToLogin }).click();
       await expect(page).toHaveURL(`/${lang}/login`);
     });
@@ -76,12 +81,31 @@ for (const lang of ["en", "ar"] as const) {
       await page.route("**/api/auth/reset-password", (route) =>
         route.fulfill({ status: 400, json: { message: "Invalid or expired recovery link", code: "reset_invalid" } })
       );
-      await page.goto(`/${lang}/reset-password?token_hash=used`);
+      await page.goto(`/${lang}/reset-password${RECOVERY}`);
       await page.getByLabel(auth.resetPassword.newPasswordLabel, { exact: true }).fill(STRONG);
       await page.getByRole("button", { name: auth.resetPassword.submitNewPassword }).click();
       await expect(page.getByRole("alert").filter({ hasText: auth.resetPassword.linkInvalid })).toBeVisible();
       await page.getByRole("link", { name: auth.resetPassword.newLink }).click();
       await expect(page).toHaveURL(`/${lang}/forgot-password`);
+    });
+
+    test("a reset link Supabase refused asks for a new one, with no second message", async ({ page }) => {
+      await page.goto(`/${lang}/reset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`);
+      await expect(page.getByRole("alert").filter({ hasText: auth.resetPassword.linkInvalid })).toBeVisible();
+      await expect(page.getByTestId("email-link-error")).toHaveCount(0);
+      await expect(page.locator("input")).toHaveCount(0);
+      // The old "#…" doesn't follow them: no message about it on the next page.
+      await page.getByRole("link", { name: auth.resetPassword.newLink }).click();
+      await expect(page).toHaveURL(`/${lang}/forgot-password`);
+      await expect(page.getByLabel(auth.fields.emailLabel)).toBeVisible();
+      await expect(page.getByTestId("email-link-error")).toHaveCount(0);
+    });
+
+    test("a reset session sent to another page goes on to Choose a new password, signing nobody in", async ({ page }) => {
+      await page.goto(`/${lang}/login${RECOVERY}`);
+      await expect(page).toHaveURL(`/${lang}/reset-password${RECOVERY}`);
+      await expect(page.getByLabel(auth.resetPassword.newPasswordLabel, { exact: true })).toBeVisible();
+      expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("recovery-abc");
     });
 
     test("a reset page without a link says so", async ({ page }) => {

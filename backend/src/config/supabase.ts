@@ -48,7 +48,3 @@ export function createUserClient(accessToken: string): SupabaseClient {
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
   });
 }
-
-export function createRecoveryClient(): SupabaseClient {
-  return createClient(supabaseUrl!, supabaseKey!, serverOptions);
-}

@@ -9,6 +9,7 @@ import {
   admin,
   api,
   check,
+  createOwner,
   createUser,
   email,
   equal,
@@ -109,15 +110,36 @@ async function run() {
     expectStatus(await api("GET", "/api/organizations/me", { token: ownerToken }), 200);
   });
 
-  await step("a wrong reset link is refused; bad requests are 400", async () => {
+  await step("bad reset requests are 400; a normal login session can't reset a password", async () => {
     expectStatus(await api("POST", "/api/auth/resend-verification", { body: { email: "not-an-email" } }), 400, "validation_error");
-    const reset = await api("PATCH", "/api/auth/reset-password", { body: { token_hash: "not-a-real-token", newPassword: "Another-Pass-2026" } });
-    expectStatus(reset, 400, "reset_invalid");
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { access_token: "not-a-real-token", newPassword: "Another-Pass-2026" } }), 400, "reset_invalid");
     expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { newPassword: "Another-Pass-2026" } }), 400);
     // A weak new password is refused before the link is even checked.
-    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { token_hash: "not-a-real-token", newPassword: "password123" } }), 400, "validation_error");
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { access_token: "not-a-real-token", newPassword: "password123" } }), 400, "validation_error");
+    // A password login's session didn't come from a reset email.
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { access_token: ownerToken, newPassword: "Another-Pass-2026" } }), 400, "reset_invalid");
     // The password is unchanged.
     expectStatus(await api("POST", "/api/auth/login", { body: { email: ownerEmail, password: PASSWORD } }), 200);
+  });
+
+  await step("the reset email's link sets a new password once, then its session ends", async () => {
+    const resetter = await createOwner("reset", `E2E Reset ${RUN_ID}`);
+    // The link Supabase's built-in reset email contains; opening it redirects with the session after the "#".
+    const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email: resetter.email });
+    check(!error && data.properties?.action_link, `could not make a reset link: ${error?.message}`);
+    const opened = await fetch(data.properties.action_link, { redirect: "manual" });
+    const landing = new URL(opened.headers.get("location") ?? "", "http://x");
+    const fragment = new URLSearchParams(landing.hash.slice(1));
+    equal(fragment.get("type"), "recovery", "type after the #");
+    const recoveryToken = fragment.get("access_token");
+    check(recoveryToken, `no session after the #: ${landing.hash.slice(0, 40)}`);
+
+    const newPassword = "Another-Pass-2026";
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { access_token: recoveryToken, newPassword } }), 200);
+    expectStatus(await api("POST", "/api/auth/login", { body: { email: resetter.email, password: newPassword } }), 200);
+    expectStatus(await api("POST", "/api/auth/login", { body: { email: resetter.email, password: PASSWORD } }), 401);
+    // The link's session ended, so it can't set the password again.
+    expectStatus(await api("PATCH", "/api/auth/reset-password", { body: { access_token: recoveryToken, newPassword: "Third-Pass-2026" } }), 400, "reset_invalid");
   });
 
   await step("GET /api/organizations/me shows the business, owner role and every permission", async () => {

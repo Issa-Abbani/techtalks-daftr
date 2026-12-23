@@ -21,11 +21,12 @@ NEXT_PUBLIC_API_URL=http://localhost:5000
 
 The app's pages (the dashboard, Products, Categories, Stock changes, Sales, New sale, and every Settings page) use the backend as the signed-in user, so start it too (`cd ../backend && npm run dev`) and log in. Its `FRONTEND_URL` must be this site's address (`http://localhost:3000`), or the browser blocks the requests.
 
-Signing in is Supabase Auth, through the backend's `/api/auth` (the frontend has no Supabase client): log in, sign up, the link that confirms a new account's email (and a new link), forgot password (a link, then a new password), staying signed in (refresh) and Log out (Settings). There are no codes to type. In the Supabase dashboard (Authentication > Emails):
+Signing in is Supabase Auth, through the backend's `/api/auth` (the frontend has no Supabase client): log in, sign up, the link that confirms a new account's email (and a new link), forgot password (a link, then a new password), staying signed in (refresh) and Log out (Settings). There are no codes to type, and Supabase's built-in emails work as they are (both link with `{{ .ConfirmationURL }}`):
 
-- "Confirm signup" links with `{{ .ConfirmationURL }}`. Supabase confirms the email and sends the visitor to `<FRONTEND_URL>/login` with the session after the "#", which `components/auth/email-link-handler.tsx` signs in.
-- "Reset password" links to `{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}`: the Choose a new password page, which sends the token with the new password. The token is only used then, so an email app opening the link first doesn't use it up.
-- Neither template shows `{{ .Token }}` (the 6-digit code). Under URL Configuration, the Site URL is the site's address, and `<FRONTEND_URL>/**` is in the Redirect URLs (or Supabase sends confirmed sign-ups to the Site URL instead).
+- The sign-up email's link confirms the email and sends the visitor to `<FRONTEND_URL>/login` with the session after the "#", which `components/auth/email-link-handler.tsx` signs in.
+- The reset email's link sends them to `<FRONTEND_URL>/reset-password` with a short-lived session after the "#" (`type=recovery`). The Choose a new password page sends it with the new password, and the backend only accepts a session that started after a reset email in the last hour, then ends it. Opening the link uses it up, so an email app that opens links first can spoil it: ask for a new one.
+- In the Supabase dashboard (Authentication > URL Configuration), the Site URL is the site's address and `<FRONTEND_URL>/**` is in the Redirect URLs. Otherwise Supabase sends people to the Site URL, where the email-link handler still signs in sign-ups and passes reset links on to the reset page.
+- Supabase's built-in email service only sends to the project team's addresses, a few emails an hour. Real customers need a custom SMTP server (Authentication > Emails > SMTP Settings).
 
 **Test login.** `cd ../backend && npm run seed:test-account` makes a ready-to-use owner login on the demo Supabase project (email already confirmed, business on the plus plan) and saves it to `backend/.env` as `TEST_ACCOUNT_EMAIL` and `TEST_ACCOUNT_PASSWORD`. Running it again resets that login's password to the one in `.env`. Once the God dashboard exists, the same script makes this login a platform admin. Demo project only.
 

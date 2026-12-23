@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CircleAlert, X } from "lucide-react";
 
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n-config";
-import { dashboardPath, loginPath } from "@/lib/routes";
+import { dashboardPath, loginPath, resetPasswordPath } from "@/lib/routes";
 import { forgetPendingEmail, saveSession } from "@/lib/session";
 
 type Strings = Dictionary["emailLink"];
@@ -17,8 +17,9 @@ type Strings = Dictionary["emailLink"];
  * the result after the "#":
  *   #access_token=…&refresh_token=…&type=signup   it worked: sign them in and open the app
  *   #error=access_denied&error_code=otp_expired…  the link was used already or is too old
- * Password-reset links carry a token_hash for the Choose a new password page instead; a
- * recovery session here (type=recovery) is left alone.
+ * The reset email's link comes back the same way with type=recovery: that session belongs to the
+ * Choose a new password page, so it's passed on there (if Supabase sent it elsewhere) and never
+ * signs anyone in. That page shows its own message for a used or expired link.
  */
 
 function subscribe(onChange: () => void) {
@@ -35,7 +36,13 @@ function clearHash() {
 
 export function EmailLinkHandler({ lang, strings }: { lang: Locale; strings: Strings }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const onResetPage = pathname === resetPasswordPath(lang);
   const hash = useSyncExternalStore(subscribe, readHash, serverHash);
+  // Moving to another page changes the address without a "hashchange" event, so read the "#…"
+  // again once each page change is done (or an old one would show here on the next page).
+  const [, readAgain] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => readAgain(), [pathname]);
   const [dismissed, setDismissed] = useState(false);
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const accessToken = params.get("access_token");
@@ -57,7 +64,17 @@ export function EmailLinkHandler({ lang, strings }: { lang: Locale; strings: Str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signsIn, accessToken, refreshToken, lang, router]);
 
-  if (!errorCode || dismissed) return null;
+  // A reset session that landed on another page goes on to Choose a new password. The address is
+  // read here, not from `hash`, which can still be the last page's right after a page change.
+  useEffect(() => {
+    if (onResetPage) return;
+    const current = new URLSearchParams(window.location.hash.slice(1));
+    if (current.get("type") === "recovery" && current.get("access_token")) {
+      router.replace(resetPasswordPath(lang) + window.location.hash);
+    }
+  }, [onResetPage, hash, lang, router]);
+
+  if (!errorCode || dismissed || onResetPage) return null;
 
   const expired = errorCode === "otp_expired" || errorCode === "access_denied";
   return (
