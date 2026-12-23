@@ -16,6 +16,11 @@ export function signupPath(lang: Locale) {
   return `/${lang}/signup`;
 }
 
+/** Choose a new password, where the reset email's link lands, e.g. "/en/reset-password". */
+export function resetPasswordPath(lang: Locale) {
+  return `/${lang}/reset-password`;
+}
+
 /** The application form and its status (before a business is approved), e.g. "/en/apply". */
 export function applyPath(lang: Locale) {
   return `/${lang}/apply`;

@@ -1,4 +1,4 @@
-import { supabase, createAuthClient, createRecoveryClient } from "../config/supabase.js";
+import { supabase, createAuthClient } from "../config/supabase.js";
 
 // Exactly one of organizationName / inviteToken. The database trigger reads
 // these from the user's metadata: organization_name creates a new business
@@ -41,33 +41,50 @@ export async function loginUser({ email, password }: LoginData) {
   });
 }
 
-/** Sends the reset email. Its link (the "Reset password" template) opens /reset-password?token_hash=…. */
+/**
+ * Sends the reset email. Supabase's built-in email links to Supabase, which checks the link and
+ * sends the person to /reset-password with a short-lived session after the "#".
+ */
 export async function requestPasswordReset(email: string) {
   return await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${process.env.FRONTEND_URL}/reset-password`,
   });
 }
 
-/** Checks a password reset with the token hash from the reset link, and sets the new password. */
-export async function completePasswordReset(tokenHash: string, newPassword: string) {
-  const recoveryClient = createRecoveryClient();
+/** How long after the reset email its session may set a new password. */
+const RESET_WINDOW_SECONDS = 60 * 60;
 
-  // Verify the recovery token
-  const { data, error } = await recoveryClient.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+/**
+ * Whether this session came from the reset email: a reset was asked for in the last hour, and the
+ * session started from an email link after that. (Supabase marks a session from any email link as
+ * "otp", so the time of the reset email is what tells a reset link apart.)
+ */
+function startedFromResetEmail(accessToken: string, recoverySentAt: string | undefined) {
+  if (!recoverySentAt) return false;
+  const sentAt = Math.floor(Date.parse(recoverySentAt) / 1000);
+  if (!(Date.now() / 1000 - sentAt <= RESET_WINDOW_SECONDS)) return false;
+  // Supabase has already checked this token (getUser), so its claims can be read as they are.
+  const claims = JSON.parse(Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString("utf8"));
+  const methods: unknown = claims.amr;
+  return (
+    Array.isArray(methods) &&
+    methods.some((entry) => (entry?.method === "otp" || entry?.method === "recovery") && entry.timestamp >= sentAt)
+  );
+}
 
-  if (error || !data.session) {
-    return {
-      error: error ?? new Error("Could not establish recovery session"),
-    };
-  }
+/**
+ * Sets a new password with the session from the reset link, then ends that session so the
+ * person logs in with the new password. Returns false when the link's session isn't valid.
+ */
+export async function completePasswordReset(accessToken: string, newPassword: string): Promise<boolean> {
+  const { data, error } = await supabase.auth.getUser(accessToken);
+  if (error || !data.user || !startedFromResetEmail(accessToken, data.user.recovery_sent_at)) return false;
 
-  // Update password using the recovery session
-  const { error: updateError } =
-    await recoveryClient.auth.updateUser({
-      password: newPassword,
-    });
+  const { error: updateError } = await supabase.auth.admin.updateUserById(data.user.id, { password: newPassword });
+  if (updateError) throw updateError;
 
-  return { error: updateError };
+  await supabase.auth.admin.signOut(accessToken, "local");
+  return true;
 }
 
 /** A new session from a refresh token, for staying signed in after the access token expires. */

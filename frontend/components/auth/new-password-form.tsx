@@ -28,19 +28,30 @@ type NewPasswordFormStrings = {
   requestFailed: string;
 };
 
-// The reset email's link: /reset-password?token_hash=… (the Supabase "Reset password" template).
+// The reset email's link goes to Supabase, which sends the person here with a short-lived session after
+// the "#": #access_token=…&type=recovery, or #error_code=… when the link was used already or is too old.
 // Read in the browser, as the page is built once for everyone.
-const noChanges = () => () => {};
-const readTokenHash = () => new URLSearchParams(window.location.search).get("token_hash") ?? "";
-const noTokenHashYet = () => null;
+function subscribe(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+function readRecoveryToken() {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  return params.get("type") === "recovery" ? (params.get("access_token") ?? "") : "";
+}
+const noTokenYet = () => null;
+
+/** Removes the session from the address bar once it has been used. */
+function clearHash() {
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+}
 
 /**
  * Choose a new password, from the link in the reset email: PATCH /api/auth/reset-password with the
- * link's token_hash. The token is used only when the form is sent, so an email app opening the link
- * first doesn't use it up. A link that has expired or was used asks for a new one.
+ * link's session, which the backend then ends. A link that has expired or was used asks for a new one.
  */
 export function NewPasswordForm({ lang, strings }: { lang: Locale; strings: NewPasswordFormStrings }) {
-  const tokenHash = useSyncExternalStore(noChanges, readTokenHash, noTokenHashYet);
+  const recoveryToken = useSyncExternalStore(subscribe, readRecoveryToken, noTokenYet);
   const [state, setState] = useState<"form" | "done" | "invalid">("form");
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string>();
@@ -49,7 +60,7 @@ export function NewPasswordForm({ lang, strings }: { lang: Locale; strings: NewP
   const busyRef = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  if (tokenHash === null) return null; // still on the server: the address isn't known yet
+  if (recoveryToken === null) return null; // still on the server: the address isn't known yet
 
   if (state === "done") {
     return (
@@ -62,7 +73,7 @@ export function NewPasswordForm({ lang, strings }: { lang: Locale; strings: NewP
     );
   }
 
-  if (state === "invalid" || !tokenHash) {
+  if (state === "invalid" || !recoveryToken) {
     return (
       <div className="flex flex-col items-start gap-4">
         <p role="alert" className="text-base font-medium text-danger">
@@ -87,7 +98,8 @@ export function NewPasswordForm({ lang, strings }: { lang: Locale; strings: NewP
     setBusy(true);
     setRequestError(undefined);
     try {
-      await postPublic("/api/auth/reset-password", { token_hash: tokenHash, newPassword: password }, "PATCH");
+      await postPublic("/api/auth/reset-password", { access_token: recoveryToken, newPassword: password }, "PATCH");
+      clearHash();
       setState("done");
     } catch (problem) {
       if (problem instanceof ApiError && problem.code === "reset_invalid") setState("invalid");

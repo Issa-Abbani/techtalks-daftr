@@ -51,8 +51,8 @@ interface ForgotPasswordBody {
 }
 
 interface ResetPasswordBody {
-  /** From the reset email's link (/reset-password?token_hash=…). */
-  token_hash?: string;
+  /** The session the reset email's link brings back (/reset-password#access_token=…). */
+  access_token?: string;
   newPassword: string;
 }
 
@@ -173,11 +173,11 @@ export async function resetPassword(
   next: NextFunction,
 ) {
   try {
-    const { token_hash, newPassword } = req.body;
+    const { access_token, newPassword } = req.body;
 
-    if (typeof token_hash !== "string" || token_hash.trim() === "" || typeof newPassword !== "string") {
+    if (typeof access_token !== "string" || access_token.trim() === "" || typeof newPassword !== "string") {
       res.status(400).json({
-        message: "The recovery token from the reset link and a new password are required",
+        message: "The session from the reset link and a new password are required",
       });
       return;
     }
@@ -192,9 +192,7 @@ export async function resetPassword(
       );
     }
 
-    const { error } = await completePasswordReset(token_hash.trim(), newPassword);
-
-    if (error) {
+    if (!(await completePasswordReset(access_token.trim(), newPassword))) {
       res.status(400).json({
         message: "Invalid or expired recovery link",
         code: "reset_invalid",
